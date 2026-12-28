@@ -40,3 +40,14 @@ Ares freeArea(Parcel parcel, Iterable<Crop> season) {
 String? numberFromCadastralId(String id) =>
     RegExp(r'^\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?(\d+(?:/\d+)?)$')
         .firstMatch(id.trim())?[1];
+
+/// A TERYT identifier of a precinct only, without the parcel number.
+bool isPrecinctId(String id) => RegExp(r'^\d{6}_\d\.\d{4}$').hasMatch(id);
+
+/// [id] with [number] added when it names only the precinct.
+String completeCadastralId(String id, String number) {
+  final precinct = id.trim().replaceFirst(RegExp(r'\.$'), '');
+  return isPrecinctId(precinct) && number.trim().isNotEmpty
+      ? '$precinct.${number.trim()}'
+      : id.trim();
+}

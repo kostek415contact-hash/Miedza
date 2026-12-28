@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.1.4
+
+- Przycisk „Pobierz dane z GUGiK”: obręb, gmina i powierzchnia z mapy po identyfikatorze działki.
+- Niepełny identyfikator uzupełnia się o numer działki, a błędny jest zgłaszany.
+
 ## 0.1.3
 
 - Podpowiedzi upraw, odmian, obrębów i gmin.

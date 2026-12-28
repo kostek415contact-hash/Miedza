@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../data/uldk.dart';
 import '../domain/autofill.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
@@ -43,6 +44,55 @@ class _ParcelFormState extends State<ParcelForm> {
     super.dispose();
   }
 
+  bool _loading = false;
+
+  void _completeId() {
+    _cadastral.text = completeCadastralId(_cadastral.text, _number.text);
+  }
+
+  String? _checkId(String value) {
+    if (value.isEmpty) return null;
+    final id = completeCadastralId(value, _number.text);
+    final number = numberFromCadastralId(id);
+    if (number == null) return t('parcel.id_incomplete');
+    return number == _number.text.trim() ? null : t('parcel.id_mismatch');
+  }
+
+  /// Fills the form from the public parcel service, only when asked to.
+  Future<void> _fetch() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    _completeId();
+    final id = _cadastral.text;
+    if (numberFromCadastralId(id) == null) {
+      say(t('parcel.id_incomplete'));
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      final found = await fetchParcel(id);
+      if (!mounted) return;
+      if (found == null) {
+        say(t('uldk.not_found'));
+        return;
+      }
+      _number.text = found.number;
+      _precinct.text = found.precinct;
+      _commune.text = found.commune;
+      final area = found.mapArea;
+      if (area != null) {
+        // an area typed by the user stays
+        if (_area.text.trim().isEmpty) _area.text = formatHectares(area);
+        say(t('uldk.map_area', {'area': formatHectares(area)}));
+      }
+    } catch (_) {
+      if (mounted) say(t('uldk.error'));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   bool _duplicate() => widget.farm.parcels.any(
     (other) =>
         other.id != p?.id &&
@@ -51,6 +101,7 @@ class _ParcelFormState extends State<ParcelForm> {
   );
 
   void _save() {
+    _completeId();
     if (!_form.currentState!.validate()) return;
     widget.farm.saveParcel(
       Parcel(
@@ -152,12 +203,20 @@ class _ParcelFormState extends State<ParcelForm> {
             'parcel.cadastral_id',
             keyboard: TextInputType.visiblePassword,
             autocorrect: false,
+            check: _checkId,
             onChanged: (v) {
               final number = numberFromCadastralId(v);
               if (number != null && _number.text.trim().isEmpty) {
                 _number.text = number;
               }
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton(
+              onPressed: _loading ? null : _fetch,
+              child: Text(t(_loading ? 'uldk.loading' : 'uldk.fetch')),
+            ),
           ),
           _field(
             _name,

@@ -54,7 +54,9 @@ Menu: **Pola**, **Historia**, **Normy**, **Ustawienia** (na telefonie na dole, n
 komputerze z boku).
 
 1. **Pola → Dodaj działkę:** numer działki ewidencyjnej, powierzchnia w hektarach,
-   obręb i gmina.
+   obręb i gmina. Po wpisaniu identyfikatora (np. `302807_2.0026.236`) przycisk
+   **Pobierz dane z GUGiK** uzupełni resztę. Identyfikator trafia wtedy do publicznej
+   usługi ULDK. Powierzchnię z mapy porównaj z ewidencją.
 2. **Dodaj uprawę:** nazwa, rodzaj plonu, data siewu. Na działce może być kilka upraw,
    a jedna uprawa może leżeć na kilku działkach.
 3. **Zakończ uprawę:** zbiór, przyoranie albo likwidacja. Uprawa trafia do **Historii**.
