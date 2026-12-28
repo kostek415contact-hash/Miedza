@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../domain/other_use.dart';
+import '../domain/soil.dart';
 import '../domain/treatment.dart';
 import 'store.dart';
 
@@ -77,6 +79,28 @@ class Farm extends ChangeNotifier {
     store.delete('other_use', id);
     notifyListeners();
   }
+
+  /// Newest first.
+  List<SoilTest> get soilTests => [
+    for (final e in store.all('soil_test').entries)
+      SoilTest.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveSoilTest(SoilTest x) => _put('soil_test', x.id, x.toJson());
+
+  void deleteSoilTest(String id) {
+    store.delete('soil_test', id);
+    notifyListeners();
+  }
+
+  /// Plans by crop id.
+  Map<String, FertPlan> get fertPlans => {
+    for (final e in store.all('fert_plan').entries)
+      e.key: FertPlan.fromJson(e.value),
+  };
+
+  void saveFertPlan(String cropId, FertPlan plan) =>
+      _put('fert_plan', cropId, plan.toJson());
 
   /// Newest first.
   List<Fertilisation> get fertilisations => [

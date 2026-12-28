@@ -45,6 +45,8 @@ class _ParcelFormState extends State<ParcelForm> {
   }
 
   bool _loading = false;
+  late NearWater _water = p?.water ?? NearWater.none;
+  late bool _slope = p?.slope ?? false;
 
   void _completeId() {
     _cadastral.text = completeCadastralId(_cadastral.text, _number.text);
@@ -112,6 +114,8 @@ class _ParcelFormState extends State<ParcelForm> {
         commune: _commune.text.trim(),
         cadastralId: _cadastral.text.trim(),
         name: _name.text.trim(),
+        water: _water,
+        slope: _slope,
       ),
     );
     Navigator.pop(context);
@@ -223,6 +227,25 @@ class _ParcelFormState extends State<ParcelForm> {
             'parcel.name',
             capitalization: TextCapitalization.sentences,
           ),
+          DropdownButtonFormField<NearWater>(
+            initialValue: _water,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: t('parcel.water')),
+            items: [
+              for (final w in NearWater.values)
+                DropdownMenuItem(
+                  value: w,
+                  child: Text(t('parcel.water.${w.name}')),
+                ),
+            ],
+            onChanged: (v) => _water = v!,
+          ),
+          SwitchListTile(
+            title: Text(t('parcel.slope')),
+            value: _slope,
+            onChanged: (v) => setState(() => _slope = v),
+          ),
+          gap,
           FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (p != null) ...[
             gap,

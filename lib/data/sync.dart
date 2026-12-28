@@ -13,6 +13,8 @@ const syncedKinds = {
   'fertilisation',
   'work',
   'other_use',
+  'soil_test',
+  'fert_plan',
 };
 
 const _records = '/api/collections/records/records';

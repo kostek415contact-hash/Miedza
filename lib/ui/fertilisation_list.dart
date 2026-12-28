@@ -8,6 +8,8 @@ import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_form.dart';
+import 'plan_page.dart';
+import 'soil_pages.dart';
 import 'records_page.dart';
 import 'widgets.dart';
 
@@ -40,6 +42,19 @@ List<Widget> fertilisationList(BuildContext context, Farm farm) {
     gap,
     FilledButton(onPressed: () => open(null), child: Text(t('fert.add'))),
     gap,
+    for (final (label, page) in [
+      ('plan.title', PlanPage(farm: farm)),
+      ('soil.title', SoilPage(farm: farm)),
+    ]) ...[
+      OutlinedButton(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => page),
+        ),
+        child: Text(t(label)),
+      ),
+      gap,
+    ],
     if (all.isEmpty)
       Text(t('fert.empty'), textAlign: TextAlign.center)
     else ...[

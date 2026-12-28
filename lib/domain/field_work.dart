@@ -225,6 +225,10 @@ class Work {
     required this.date,
     required this.done,
     this.note = '',
+    this.plants = '',
+    this.tgw = '',
+    this.germination = '',
+    this.rate = '',
   });
 
   factory Work.fromJson(String id, Map<String, Object?> j) => Work(
@@ -235,6 +239,10 @@ class Work {
     date: DateTime.parse(j['date'] as String),
     done: j['done'] as bool,
     note: j['note'] as String? ?? '',
+    plants: j['plants_m2'] as String? ?? '',
+    tgw: j['tgw_g'] as String? ?? '',
+    germination: j['germination'] as String? ?? '',
+    rate: j['rate_kg_ha'] as String? ?? '',
   );
 
   final String id;
@@ -244,11 +252,19 @@ class Work {
   final bool done;
   final String note;
 
+  /// Sowing: plants per m², thousand grain weight, germination % and the
+  /// seed rate in kg/ha.
+  final String plants, tgw, germination, rate;
+
   Map<String, Object?> toJson() => {
     'crop_id': cropId,
     'kind': kind.name,
     'date': _day(date),
     'done': done,
     'note': note,
+    'plants_m2': plants,
+    'tgw_g': tgw,
+    'germination': germination,
+    'rate_kg_ha': rate,
   };
 }

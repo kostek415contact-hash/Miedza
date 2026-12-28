@@ -4,6 +4,7 @@ import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/field_work.dart';
 import '../domain/models.dart';
+import '../domain/sowing.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_form.dart';
@@ -41,6 +42,12 @@ List<FieldStep> cropSteps(Farm farm, Crop crop) {
             : t('work.kind.${w.kind.name}'),
         notes: [
           if (w.kind != WorkKind.other && w.note.isNotEmpty) w.note,
+          if (w.kind == WorkKind.sowing)
+            if (positive(w.rate) case final rate?)
+              t('sow.summary', {
+                'rate': w.rate,
+                'total': formatAmount(rate * crop.area / 100),
+              }),
           if (!w.done && w.date.isBefore(farm.today)) t('work.overdue'),
           if (!w.done &&
               w.kind == WorkKind.harvest &&
@@ -183,9 +190,66 @@ class _WorkFormState extends State<WorkForm> {
   late DateTime _date = w?.date ?? widget.farm.today;
   late bool _done = w?.done ?? true;
   late final _note = TextEditingController(text: w?.note);
+  late final _plants = TextEditingController(text: w?.plants);
+  late final _tgw = TextEditingController(text: w?.tgw);
+  late final _germination = TextEditingController(text: w?.germination);
+  late final _rate = TextEditingController(text: w?.rate);
+
+  /// The rate follows the three numbers once all are there.
+  void _calculate() {
+    final plants = positive(_plants.text), tgw = positive(_tgw.text);
+    final germination = positive(_germination.text);
+    if (plants != null &&
+        tgw != null &&
+        germination != null &&
+        germination <= 100) {
+      _rate.text = formatAmount(seedRate(plants, tgw, germination));
+    }
+    setState(() {});
+  }
+
+  List<Widget> _sowing() {
+    final crop = widget.farm.crops
+        .where((c) => c.id == widget.cropId)
+        .firstOrNull;
+    final rate = positive(_rate.text);
+    Widget field(
+      TextEditingController c,
+      String label,
+      ValueChanged<String> onChanged,
+    ) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        keyboardType: decimalKeyboard,
+        inputFormatters: decimalInput,
+        decoration: InputDecoration(labelText: t(label)),
+        onChanged: onChanged,
+      ),
+    );
+    return [
+      field(_plants, 'sow.plants', (_) => _calculate()),
+      field(_tgw, 'sow.tgw', (_) => _calculate()),
+      field(_germination, 'sow.germination', (_) => _calculate()),
+      field(_rate, 'sow.rate', (_) => setState(() {})),
+      if (crop != null && rate != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            t('sow.total', {
+              'kg': formatAmount(rate * crop.area / 100),
+              'area': formatHectares(crop.area),
+            }),
+          ),
+        ),
+    ];
+  }
 
   @override
   void dispose() {
+    for (final c in [_plants, _tgw, _germination, _rate]) {
+      c.dispose();
+    }
     _note.dispose();
     super.dispose();
   }
@@ -199,6 +263,10 @@ class _WorkFormState extends State<WorkForm> {
         date: _date,
         done: _done,
         note: _note.text.trim(),
+        plants: _kind == WorkKind.sowing ? _plants.text.trim() : '',
+        tgw: _kind == WorkKind.sowing ? _tgw.text.trim() : '',
+        germination: _kind == WorkKind.sowing ? _germination.text.trim() : '',
+        rate: _kind == WorkKind.sowing ? _rate.text.trim() : '',
       ),
     );
     Navigator.pop(context);
@@ -223,12 +291,13 @@ class _WorkFormState extends State<WorkForm> {
       children: [
         DropdownButtonFormField<WorkKind>(
           initialValue: _kind,
+          isExpanded: true,
           decoration: InputDecoration(labelText: t('work.kind')),
           items: [
             for (final k in WorkKind.values)
               DropdownMenuItem(value: k, child: Text(t('work.kind.${k.name}'))),
           ],
-          onChanged: (v) => _kind = v!,
+          onChanged: (v) => setState(() => _kind = v!),
         ),
         gap,
         DateField(
@@ -246,6 +315,7 @@ class _WorkFormState extends State<WorkForm> {
           value: _done,
           onChanged: (v) => setState(() => _done = v),
         ),
+        if (_kind == WorkKind.sowing) ..._sowing(),
         TextField(
           controller: _note,
           textCapitalization: TextCapitalization.sentences,

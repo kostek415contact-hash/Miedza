@@ -5,6 +5,7 @@ import '../data/store.dart';
 import '../domain/autofill.dart';
 import '../domain/fertiliser_catalog.dart';
 import '../domain/field_work.dart';
+import '../domain/water_rules.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
@@ -293,6 +294,21 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 label: Text(t('fert.catalog')),
               ),
               gap,
+              for (final part in _crop?.parts ?? const <CropPart>[])
+                for (final parcel in widget.farm.parcels.where(
+                  (p) => p.id == part.parcelId,
+                ))
+                  for (final (key, args) in waterRules(
+                    parcel,
+                    _type,
+                    perHa ?? 0,
+                  ))
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.water_drop_outlined),
+                        title: Text(t(key, args)),
+                      ),
+                    ),
               _number(_dose, t('fert.dose', {'unit': _type.unit})),
               Wrap(
                 spacing: 8,

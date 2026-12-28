@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.14.0
+
+- Siew: wysiew kg/ha z obsady, MTZ i zdolności kiełkowania, ilość na pole.
+- Badania gleby z oceną zasobności i potrzeb wapnowania.
+- Plan nawożenia z limitem azotu dla uprawy.
+- Ostrzeżenia o wodzie i stokach (ustawiane w działce).
+- Zaktualizuj wszystkie urządzenia: starsza wersja gubi nowe pola przy edycji.
+
 ## 0.13.0
 
 - Zaprawianie w porcjach: ile środka i wody na każdą.

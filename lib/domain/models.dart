@@ -18,6 +18,11 @@ String formatHectares(Ares ares) =>
 String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
 DateTime? _parseDate(Object? v) => v == null ? null : DateTime.parse('$v');
 
+/// Surface water next to a parcel, as far as it matters for fertiliser:
+/// [near] ditches, canals, streams, lakes up to 50 ha; [large] lakes over
+/// 50 ha, water intakes without a protection zone, the sea coast.
+enum NearWater { none, near, large }
+
 class Parcel {
   const Parcel({
     required this.id,
@@ -27,6 +32,8 @@ class Parcel {
     this.commune = '',
     this.cadastralId = '',
     this.name = '',
+    this.water = NearWater.none,
+    this.slope = false,
   });
 
   factory Parcel.fromJson(String id, Map<String, Object?> j) => Parcel(
@@ -37,6 +44,8 @@ class Parcel {
     commune: j['commune'] as String? ?? '',
     cadastralId: j['cadastral_id'] as String? ?? '',
     name: j['name'] as String? ?? '',
+    water: NearWater.values.asNameMap()[j['water']] ?? NearWater.none,
+    slope: j['slope'] as bool? ?? false,
   );
 
   final String id;
@@ -46,6 +55,10 @@ class Parcel {
   final String commune;
   final String cadastralId;
   final String name;
+  final NearWater water;
+
+  /// Steeper than 10% towards surface water.
+  final bool slope;
 
   Map<String, Object?> toJson() => {
     'number': number,
@@ -54,6 +67,8 @@ class Parcel {
     'commune': commune,
     'cadastral_id': cadastralId,
     'name': name,
+    'water': water.name,
+    'slope': slope,
   };
 }
 
