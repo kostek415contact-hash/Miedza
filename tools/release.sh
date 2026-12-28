@@ -12,7 +12,21 @@ fi
 
 # server collections and rules: tools/serwer-auto.sh takes them from here
 tar -czf dist/miedza-serwer.tar.gz -C server/pb_migrations .
+# Linux can update file by file: a list of the files and every file packed
+# under its checksum, so that the app fetches only what it does not have
+work=$(mktemp -d)
+tar -xzf "dist/miedza-$ver-linux.tar.gz" -C "$work"
+(cd "$work/bundle" && find . -type f | sed 's|^\./||' | sort) | while IFS= read -r f; do
+  sum=$(sha256sum "$work/bundle/$f" | cut -d' ' -f1)
+  x=-
+  [ -x "$work/bundle/$f" ] && x=x
+  gzip -9nc "$work/bundle/$f" > "dist/part-$sum.gz"
+  echo "$sum $x $f"
+done > "dist/miedza-$ver-linux.files"
+rm -rf "$work"
 (cd dist && sha256sum miedza-* > SHA256SUMS)
+# the app shows from it what an update brings
+cp CHANGELOG.md dist/
 awk -v h="## $ver" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
 for f in dist/*-TESTOWY.apk; do
   [ -e "$f" ] || continue

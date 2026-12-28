@@ -22,10 +22,15 @@ Future<void> checkForUpdate(
       if (manual) say(t('update.none'));
       return;
     }
+    final changes = await findChanges(update);
+    if (!context.mounted) return;
     if (!await confirm(
       context,
       t('update.title', {'version': update.version}),
-      t('update.question'),
+      [
+        if (changes.isNotEmpty) '${t('update.changes')}\n\n$changes',
+        t('update.question'),
+      ].join('\n\n'),
       t('update.install'),
     )) {
       return;

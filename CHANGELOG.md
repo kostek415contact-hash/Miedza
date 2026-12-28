@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.10.0
+
+- Przed instalacją aktualizacji widać, co nowego, także z pominiętych wersji.
+- Linux: aktualizacja pobiera tylko zmienione pliki (od następnej wersji).
+
 ## 0.9.1
 
 - Baza nawozów i podpowiedzi pokazują nawozy wybranego rodzaju, pogrupowane.

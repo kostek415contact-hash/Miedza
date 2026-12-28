@@ -68,6 +68,8 @@ const polish = <String, String>{
   'update.none': 'Brak nowszej wersji.',
   'update.title': 'Nowa wersja {version}',
   'update.question': 'Pobrać i zainstalować?',
+  'update.parts': 'Pobieranie zmienionych plików: {n} z {total}',
+  'update.changes': 'Co nowego:',
   'update.install': 'Zainstaluj',
   'update.connecting': 'Łączenie z GitHubem…',
   'update.downloading': 'Pobieranie: {got} MB',

@@ -12,8 +12,17 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../version.dart';
 
 class Update {
-  Update(this.version, this.fileName, this.url, this.sha256sum);
+  Update(
+    this.version,
+    this.fileName,
+    this.url,
+    this.sha256sum, {
+    this.filesSha256,
+  });
   final String version, fileName, url, sha256sum;
+
+  /// Checksum of the list of files, when the release can be taken in parts.
+  final String? filesSha256;
 }
 
 /// Plain download addresses, not the API: without a login GitHub's API limits
@@ -37,6 +46,67 @@ RegExp assetPattern(String os) => switch (os) {
   _ => RegExp(r'^miedza-\d+\.\d+\.\d+-linux\.tar\.gz$'),
 };
 
+String _fileList(String version) => 'miedza-$version-linux.files';
+
+typedef PartFile = ({String sha256sum, bool executable, String path});
+
+/// Lines "checksum x|- path", written by tools/release.sh.
+List<PartFile> parseFileList(String text) {
+  final out = <PartFile>[];
+  for (final line in const LineSplitter().convert(text)) {
+    final m = RegExp(r'^([0-9a-f]{64}) ([x-]) (.+)$').firstMatch(line);
+    if (m == null) throw const FormatException('file list');
+    final path = m[3]!;
+    // nothing may be written outside of the program's folder
+    if (p.posix.isAbsolute(path) || p.posix.split(path).contains('..')) {
+      throw const FormatException('file list');
+    }
+    out.add((sha256sum: m[1]!, executable: m[2] == 'x', path: path));
+  }
+  if (out.isEmpty) throw const FormatException('file list');
+  return out;
+}
+
+/// Puts the new version together in [target]: files that did not change come
+/// from [installed], the others are fetched, packed with gzip.
+Future<void> assembleFiles(
+  List<PartFile> files,
+  Directory installed,
+  Directory target,
+  Future<List<int>> Function(String sha256sum) fetch, [
+  OnProgress? onProgress,
+]) async {
+  final changed = <PartFile>[];
+  for (final f in files) {
+    final to = File(p.join(target.path, f.path));
+    await to.parent.create(recursive: true);
+    final old = File(p.join(installed.path, f.path));
+    if (await old.exists() &&
+        sha256.convert(await old.readAsBytes()).toString() == f.sha256sum) {
+      await old.copy(to.path);
+    } else {
+      changed.add(f);
+    }
+  }
+  for (var i = 0; i < changed.length; i++) {
+    final f = changed[i];
+    onProgress?.call(
+      Progress(
+        'update.parts',
+        args: {'n': i + 1, 'total': changed.length},
+        done: i / changed.length,
+      ),
+    );
+    final bytes = gzip.decode(await fetch(f.sha256sum));
+    if (sha256.convert(bytes).toString() != f.sha256sum) {
+      throw const FormatException('damaged part');
+    }
+    final to = File(p.join(target.path, f.path));
+    await to.writeAsBytes(bytes, flush: true);
+    if (f.executable) await Process.run('chmod', ['+x', to.path]);
+  }
+}
+
 /// The update for this system, if SHA256SUMS of the latest release lists a file
 /// newer than [current].
 Update? pickUpdate(String sums, String os, String current) {
@@ -47,9 +117,51 @@ Update? pickUpdate(String sums, String os, String current) {
     if (!assetPattern(os).hasMatch(name)) continue;
     final version = RegExp(r'\d+\.\d+\.\d+').firstMatch(name)!.group(0)!;
     if (compareVersions(version, current) <= 0) continue;
-    return Update(version, name, '$_releases/download/v$version/$name', f[0]);
+    final list = RegExp(
+      '^([0-9a-f]{64}) +\\*?${RegExp.escape(_fileList(version))}\$',
+      multiLine: true,
+    ).firstMatch(sums);
+    return Update(
+      version,
+      name,
+      '$_releases/download/v$version/$name',
+      f[0],
+      filesSha256: os == 'linux' ? list?.group(1) : null,
+    );
   }
   return null;
+}
+
+/// The entries of CHANGELOG.md for the versions after [current] up to [latest].
+String changesSince(String changelog, String current, String latest) {
+  final out = <String>[];
+  var wanted = false;
+  for (final line in const LineSplitter().convert(changelog)) {
+    final head = RegExp(r'^## (\d+\.\d+\.\d+)\s*$').firstMatch(line);
+    if (head != null) {
+      final version = head[1]!;
+      wanted =
+          compareVersions(version, current) > 0 &&
+          compareVersions(version, latest) <= 0;
+      if (wanted) out.add('${out.isEmpty ? '' : '\n'}$version');
+    } else if (wanted && line.trim().isNotEmpty) {
+      out.add(line.replaceFirst(RegExp(r'^- '), '• '));
+    }
+  }
+  return out.join('\n');
+}
+
+/// What the update brings, empty when it cannot be told: the update itself
+/// does not depend on it.
+Future<String> findChanges(Update u) async {
+  try {
+    final bytes = await download(
+      Uri.parse('$_releases/download/v${u.version}/CHANGELOG.md'),
+    ).timeout(const Duration(seconds: 10));
+    return changesSince(utf8.decode(bytes), appVersion, u.version);
+  } catch (_) {
+    return '';
+  }
 }
 
 /// A step to show to the user: a text key with its values. [done] goes from
@@ -178,6 +290,39 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     throw UpdateException('update.error.not_installed');
   }
   onProgress?.call(const Progress('update.connecting'));
+  if (Platform.isLinux && u.filesSha256 != null) {
+    var assembled = false;
+    final dir = await (await getTemporaryDirectory()).createTemp(
+      'miedza-update',
+    );
+    final bundle = Directory(p.join(dir.path, 'bundle'));
+    await _keepAwake(true);
+    try {
+      final release = '$_releases/download/v${u.version}';
+      final list = await download(
+        Uri.parse('$release/${_fileList(u.version)}'),
+      );
+      if (sha256.convert(list).toString() != u.filesSha256) {
+        throw const FormatException('damaged list');
+      }
+      await assembleFiles(
+        parseFileList(utf8.decode(list)),
+        Directory(_linuxInstallDir),
+        bundle,
+        (hash) => download(Uri.parse('$release/part-$hash.gz')),
+        onProgress,
+      );
+      assembled = true;
+    } catch (_) {
+      // the whole package below
+    } finally {
+      await _keepAwake(false);
+    }
+    if (assembled) {
+      onProgress?.call(const Progress('update.installing'));
+      await _installBundle(bundle);
+    }
+  }
   await _keepAwake(true);
   final List<int> bytes;
   try {
@@ -211,14 +356,18 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
     ], mode: ProcessStartMode.detached);
     exit(0);
   }
-  for (final cmd in [
-    ['tar', '-xzf', file.path, '-C', dir.path],
-    ['sh', p.join(dir.path, 'bundle', 'install.sh')],
-  ]) {
-    final r = await Process.run(cmd.first, cmd.sublist(1));
-    if (r.exitCode != 0) {
-      throw UpdateException('update.error.other', {'error': '${r.stderr}'});
-    }
+  final r = await Process.run('tar', ['-xzf', file.path, '-C', dir.path]);
+  if (r.exitCode != 0) {
+    throw UpdateException('update.error.other', {'error': '${r.stderr}'});
+  }
+  await _installBundle(Directory(p.join(dir.path, 'bundle')));
+}
+
+/// Replaces the installed program with [bundle] and starts it again.
+Future<void> _installBundle(Directory bundle) async {
+  final r = await Process.run('sh', [p.join(bundle.path, 'install.sh')]);
+  if (r.exitCode != 0) {
+    throw UpdateException('update.error.other', {'error': '${r.stderr}'});
   }
   await Process.start(
     p.join(_linuxInstallDir, 'miedza'),

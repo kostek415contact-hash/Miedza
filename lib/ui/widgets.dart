@@ -86,6 +86,8 @@ Future<bool> confirm(
   final answer = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      // a long list of changes has to fit a small screen
+      scrollable: true,
       title: Text(title),
       content: Text(question),
       actions: [

@@ -1,3 +1,6 @@
+import 'package:crypto/crypto.dart';
+
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +26,49 @@ void main() {
     expect(pickUpdate(sums, 'linux', '0.1.10'), isNull);
     expect(downloadProgress(1048576, 2097152).done, 0.5);
     expect(downloadProgress(1048576, -1).done, isNull);
+  });
+
+  test('only the changed files are fetched', () async {
+    final root = Directory.systemTemp.createTempSync('miedza-parts');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final old = Directory('${root.path}/old')..createSync();
+    final target = Directory('${root.path}/new');
+    File('${old.path}/same').writeAsStringSync('same');
+    File('${old.path}/changed').writeAsStringSync('old');
+    String hash(String s) => sha256.convert(utf8.encode(s)).toString();
+    final list = parseFileList(
+      '${hash('same')} - same\n${hash('new')} x changed\n'
+      '${hash('added')} - lib/added\n',
+    );
+    final fetched = <String>[];
+    await assembleFiles(list, old, target, (h) async {
+      fetched.add(h);
+      return gzip.encode(utf8.encode(h == hash('new') ? 'new' : 'added'));
+    });
+    expect(fetched, [hash('new'), hash('added')]);
+    expect(File('${target.path}/same').readAsStringSync(), 'same');
+    expect(File('${target.path}/changed').readAsStringSync(), 'new');
+    expect(File('${target.path}/lib/added').readAsStringSync(), 'added');
+    await expectLater(
+      assembleFiles(list, old, target, (_) async => gzip.encode([1])),
+      throwsFormatException,
+    );
+    expect(() => parseFileList('${hash('x')} - ../x'), throwsFormatException);
+    final sums =
+        '${'a' * 64}  miedza-1.0.0-linux.tar.gz\n'
+        '${'b' * 64}  miedza-1.0.0-linux.files\n';
+    expect(pickUpdate(sums, 'linux', '0.1.0')!.filesSha256, 'b' * 64);
+  });
+
+  test('changes of all versions the user has missed', () {
+    const log =
+        '# Zmiany\n\n## 0.10.0\n\n- trzecia\n\n## 0.9.1\n\n- druga\n\n'
+        '## 0.9.0\n\n- pierwsza\n';
+    expect(
+      changesSince(log, '0.9.0', '0.10.0'),
+      '0.10.0\n• trzecia\n\n0.9.1\n• druga',
+    );
+    expect(changesSince(log, '0.9.1', '0.9.1'), '');
   });
 
   test('every update text key has a translation', () {
