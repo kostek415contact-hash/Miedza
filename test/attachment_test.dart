@@ -12,4 +12,16 @@ void main() {
     expect(found.file, 'rejestr_sor_20261214.xlsx');
     expect(findAttachment(html, usesName), isNull);
   });
+
+  test('invisible characters in the file names are ignored', () {
+    const html =
+        '<a href="/attachment/pl">rejestr\u200B_sor&#8203;_20261214.xlsx</a>'
+        '<a href="/attachment/uses">Rejestr&#x200B;_<wbr>\u200Bzastosowanie'
+        '.xlsx</a>';
+    expect(
+      findAttachment(html, registerName)!.file,
+      'rejestr_sor_20261214.xlsx',
+    );
+    expect(findAttachment(html, usesName)!.file, 'Rejestr_zastosowanie.xlsx');
+  });
 }

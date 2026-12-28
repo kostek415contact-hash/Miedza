@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.3.1
+
+- Naprawione „Odśwież bazę środków”: gov.pl wstawia w nazwy plików niewidoczne znaki.
+
 ## 0.3.0
 
 - Wbudowany rejestr środków ochrony roślin MRiRW z 14.12.2026 (działa bez internetu).

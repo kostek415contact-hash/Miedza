@@ -61,7 +61,10 @@ Uri? findLabel(String html, RegisterProduct product) {
   var newest = '';
   for (final a in links.allMatches(html)) {
     final text = _plain(
-      a[2]!.replaceAll(RegExp(r'<[^>]*>'), ' ').replaceAll('&nbsp;', ' '),
+      a[2]!
+          .replaceAll(RegExp(r'<[^>]*>'), ' ')
+          .replaceAll('&nbsp;', ' ')
+          .replaceAll(invisibleChars, ''),
     );
     if (!text.startsWith(name)) continue;
     final rest = text.substring(name.length);

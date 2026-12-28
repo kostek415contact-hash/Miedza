@@ -16,6 +16,13 @@ const usesPage = '$_site/wyszukiwarka-srodkow-ochrony-roslin';
 final registerName = RegExp(r'rejestr_sor_(\d{4})(\d{2})(\d{2})\.xlsx');
 final usesName = RegExp(r'Rejestr_zastosowanie[^<"]*\.xlsx');
 
+/// Zero-width characters, which gov.pl puts into file names to let them wrap.
+final invisibleChars = RegExp(
+  '[\u00AD\u200B-\u200D\u2060\uFEFF]|&shy;|&ZeroWidthSpace;|'
+  '&#(?:173|8203|8204|8205|8288|65279);|'
+  '&#[xX](?:AD|200[BbCcDd]|2060|[Ff][Ee][Ff]{2});',
+);
+
 /// The address and file name of the link on a gov.pl page naming [name].
 ({Uri url, String file})? findAttachment(String html, RegExp name) {
   final links = RegExp(
@@ -23,7 +30,10 @@ final usesName = RegExp(r'Rejestr_zastosowanie[^<"]*\.xlsx');
     dotAll: true,
   );
   for (final a in links.allMatches(html)) {
-    final file = name.firstMatch(a[0]!);
+    final text = a[0]!
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll(invisibleChars, '');
+    final file = name.firstMatch(text);
     if (file != null) {
       return (url: Uri.parse(registerPage).resolve(a[1]!), file: file[0]!);
     }
