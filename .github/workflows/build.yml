@@ -37,9 +37,12 @@ jobs:
       - run: flutter build linux --release
       - name: Pack
         run: |
+          ver=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          suffix=""
+          [ -n "$KEYSTORE_B64" ] || suffix="-TESTOWY"
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/miedza.apk
-          tar -C build/linux/x64/release -czf dist/miedza-linux.tar.gz bundle
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/miedza-$ver$suffix.apk"
+          tar -C build/linux/x64/release -czf "dist/miedza-$ver-linux.tar.gz" bundle
       - uses: actions/upload-artifact@v4
         with:
           name: android-linux
@@ -55,7 +58,32 @@ jobs:
           channel: stable
       - run: flutter pub get --enforce-lockfile
       - run: flutter build windows --release
+      - name: Pack
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path pubspec.yaml -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$dll" build\windows\x64\runner\Release\
+          }
+          New-Item -ItemType Directory dist
+          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath "dist\miedza-$ver-windows.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: build/windows/x64/runner/Release/
+          path: dist/
+
+  release:
+    needs: [android-linux, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/release.sh

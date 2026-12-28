@@ -20,7 +20,7 @@ flutter build linux --release
 flutter build windows --release
 ```
 
-GitHub buduje te pliki przy każdym wypchnięciu (zakładka Actions, pliki w sekcji Artifacts).
+GitHub buduje te pliki przy każdym wypchnięciu i publikuje je w Releases. Nowe wydanie powstaje po podniesieniu wersji w `pubspec.yaml` (opis zmian w `CHANGELOG.md`).
 
 ## Klucz Androida
 
