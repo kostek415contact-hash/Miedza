@@ -50,10 +50,16 @@ class FakeServer {
       final boundary = q.headers.contentType!.parameters['boundary']!;
       final rid = RegExp('name="rid"\r\n\r\n([^\r]+)').firstMatch(text)![1]!;
       final from = text.indexOf('\r\n\r\n', text.indexOf('name="file"')) + 4;
-      photos['p${photos.length}'] = (
-        rid,
-        bytes.sublist(from, text.indexOf('\r\n--$boundary--')),
-      );
+      final file = bytes.sublist(from, text.indexOf('\r\n--$boundary--'));
+      // as PocketBase, which accepts only the types of the collection
+      if (file.length < 3 ||
+          file[0] != 255 ||
+          file[1] != 216 ||
+          file[2] != 255) {
+        status = 400;
+      } else {
+        photos['p${photos.length}'] = (rid, file);
+      }
     }
     q.response
       ..statusCode = status
@@ -203,7 +209,8 @@ void main() {
     phone.store.photoFolder = '${dir.path}/phone';
     computer.store.photoFolder = '${dir.path}/computer';
     final photo = FieldPhoto(id: id('f'), date: DateTime(2027, 5, 1));
-    final picture = [255, 216, 0, 13, 10, 45, 45, 200, 255, 217];
+    // a server checks the content: this is how a JPEG starts and ends
+    final picture = [255, 216, 255, 224, 13, 10, 45, 45, 200, 255, 217];
     phone.addPhoto(photo, picture);
     expect((await onPhone.run())!.photosFailed, 0);
     expect((await onComputer.run())!.photosFailed, 0);
