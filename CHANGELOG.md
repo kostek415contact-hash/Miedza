@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.6.0
+
+- Synchronizacja telefon–komputer przez własny serwer ([instrukcja](docs/SERWER.md)).
+- Z etykiety odczytywane są też: maksymalna dawka, liczba zabiegów, odstęp i ilość wody, z ostrzeżeniami przed zapisem.
+
 ## 0.5.3
 
 - Pogoda: do identyfikatora zawierającego sam obręb dopisywany jest numer działki. Błąd pokazuje szukany identyfikator.

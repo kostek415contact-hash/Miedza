@@ -82,6 +82,38 @@ List<Warning> treatmentWarnings(
         }
       }
     }
+    final labelMax = p.labelMaxDose;
+    if (dose != null &&
+        labelMax != null &&
+        p.labelDoseUnit == p.unit &&
+        dose > labelMax &&
+        !found.any((w) => w.key == 'check.over_max')) {
+      add('check.over_label', {'name': p.name, 'dose': p.dose});
+    }
+    final same = rest.where(
+      (o) =>
+          o.cropId == x.cropId &&
+          o.products.any((q) => q.name.toLowerCase() == name),
+    );
+    final most = p.maxPerSeason;
+    if (most != null && same.length >= most) {
+      add('check.too_many', {
+        'name': p.name,
+        'count': same.length + 1,
+        'max': most,
+      });
+    }
+    final interval = p.intervalDays;
+    if (interval != null) {
+      // hours so that a change of clocks does not shorten a day
+      final close = same
+          .map((o) => (o.date.difference(x.date).inHours / 24).round().abs())
+          .where((days) => days > 0 && days < interval)
+          .firstOrNull;
+      if (close != null) {
+        add('check.too_soon', {'name': p.name, 'days': close, 'min': interval});
+      }
+    }
     if (p.permitNo.isEmpty) add('check.no_permit', {'name': p.name});
     if (p.preHarvestDays == null) add('check.no_interval', {'name': p.name});
   }

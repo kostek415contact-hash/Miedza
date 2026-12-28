@@ -49,6 +49,39 @@ jobs:
           name: android-linux
           path: dist/
 
+  # synchronisation against a real PocketBase; does not hold back a release
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Start PocketBase
+        run: |
+          ver=$(sed -n 's/^VER=${VER:-\(.*\)}$/\1/p' tools/serwer.sh)
+          base=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$ver
+          zip=pocketbase_${ver}_linux_amd64.zip
+          mkdir pb && cd pb
+          curl -fLO "$base/$zip"
+          curl -fLO "$base/checksums.txt"
+          grep " $zip\$" checksums.txt | sha256sum -c -
+          unzip -q "$zip" pocketbase
+          ./pocketbase superuser upsert admin@example.com admin-password-123 --dir=data
+          nohup ./pocketbase serve --http=127.0.0.1:8095 --dir=data --migrationsDir=../server/pb_migrations > log.txt 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8095/api/health && break; sleep 1; done
+          token=$(curl -fsS http://127.0.0.1:8095/api/collections/_superusers/auth-with-password \
+            -H 'content-type: application/json' \
+            -d '{"identity":"admin@example.com","password":"admin-password-123"}' | jq -r .token)
+          curl -fsS http://127.0.0.1:8095/api/collections/users/records -H "authorization: $token" \
+            -H 'content-type: application/json' \
+            -d '{"email":"a@example.com","password":"password123","passwordConfirm":"password123"}' > /dev/null
+      - run: flutter test test/sync_test.dart
+        env:
+          MIEDZA_SERVER: http://127.0.0.1:8095
+
   windows:
     runs-on: windows-latest
     steps:

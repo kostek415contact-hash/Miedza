@@ -70,6 +70,9 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// After data arrived from the server.
+  void reload() => notifyListeners();
+
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());
 
   void saveCrop(Crop c) => _put('crop', c.id, c.toJson());

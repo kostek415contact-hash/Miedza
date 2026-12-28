@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../domain/label_limits.dart';
 import '../domain/pre_harvest.dart';
 import '../domain/register.dart';
 import 'labels.dart';
@@ -21,12 +22,20 @@ Future<String> _textOf(File file) async {
   }
 }
 
-Future<PreHarvest?> _read(RegisterProduct product, String crop) async {
+/// What was found on a label for one crop.
+typedef LabelInfo = ({PreHarvest? harvest, LabelLimits limits});
+
+Future<LabelInfo?> _read(RegisterProduct product, String crop) async {
   final dir = await getApplicationSupportDirectory();
   final file = await fetchLabel(product, dir.path, cachedFirst: true);
-  return file == null ? null : parsePreHarvest(await _textOf(file), crop);
+  if (file == null) return null;
+  final text = await _textOf(file);
+  return (
+    harvest: parsePreHarvest(text, crop),
+    limits: parseLabelLimits(text, crop),
+  );
 }
 
-/// Reads the pre-harvest interval from the product's label. Null when there is
-/// no label or no such section in it. Replaceable in tests.
-Future<PreHarvest?> Function(RegisterProduct, String) readPreHarvest = _read;
+/// Reads the pre-harvest interval and the limits from the product's label. Null
+/// when there is no label. Replaceable in tests.
+Future<LabelInfo?> Function(RegisterProduct, String) readLabel = _read;

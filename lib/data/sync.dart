@@ -1,0 +1,215 @@
+import 'dart:convert';
+
+import 'farm.dart';
+import 'server_api.dart';
+import 'store.dart';
+
+/// Settings stay on their device.
+const syncedKinds = {'parcel', 'crop', 'treatment'};
+
+const _records = '/api/collections/records/records';
+const _users = '/api/collections/users';
+
+/// How many records went each way. [conflicts] were changed on both sides.
+class SyncResult {
+  int sent = 0, received = 0, conflicts = 0;
+}
+
+/// Exchanges the records of one [Farm] with the server.
+class Sync {
+  Sync(this.farm);
+
+  final Farm farm;
+  Store get _store => farm.store;
+
+  String get server => _store.local('server');
+  String get email => _store.local('email');
+  bool get loggedIn => _store.local('token').isNotEmpty;
+
+  /// ISO time of the last complete exchange, empty before the first.
+  String get lastSync => _store.local('last');
+
+  Future<void> login(String address, String email, String password) async {
+    final url = normalizeServer(address);
+    final r = await callServer(
+      url,
+      'POST',
+      '$_users/auth-with-password',
+      body: {'identity': email.trim(), 'password': password},
+    );
+    final account = '$url ${(r['record'] as Map)['id']}';
+    if (_store.local('account') != account) {
+      _store.forgetServer();
+      _store.setLocal('account', account);
+      _store.setLocal('last', '');
+    }
+    _store.setLocal('server', url);
+    _store.setLocal('email', email.trim());
+    _store.setLocal('token', r['token'] as String);
+  }
+
+  void logout() => _store.setLocal('token', '');
+
+  Future<SyncResult>? _running;
+
+  /// Null when not logged in. A call during an exchange joins it.
+  Future<SyncResult?> run() async {
+    if (!loggedIn) return null;
+    return _running ??= _exchange().whenComplete(() => _running = null);
+  }
+
+  Future<SyncResult> _exchange() async {
+    try {
+      final auth = await _call('POST', '$_users/auth-refresh');
+      _store.setLocal('token', auth['token'] as String);
+      final result = SyncResult();
+      try {
+        await _pull(result);
+        _keepReferenced();
+        await _push(result);
+        _store.setLocal('last', DateTime.now().toIso8601String());
+      } finally {
+        if (result.received > 0) farm.reload();
+      }
+      return result;
+    } on ServerException catch (e) {
+      if (e.status == 401) logout();
+      rethrow;
+    }
+  }
+
+  Future<Map<String, Object?>> _call(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+  }) => callServer(
+    server,
+    method,
+    path,
+    token: _store.local('token'),
+    query: query,
+    body: body,
+  );
+
+  static String _quoted(String s) => '"${s.replaceAll('"', '')}"';
+
+  /// Everything changed since the last time, ordered by time and id.
+  Future<void> _pull(SyncResult result) async {
+    while (true) {
+      final cursor = _store.local('cursor').split('|');
+      final r = await _call(
+        'GET',
+        _records,
+        query: {
+          'perPage': '200',
+          'skipTotal': '1',
+          'sort': 'updated,id',
+          if (cursor.length == 2)
+            'filter':
+                '(updated>${_quoted(cursor[0])} || '
+                '(updated=${_quoted(cursor[0])} && id>${_quoted(cursor[1])}))',
+        },
+      );
+      final items = (r['items'] as List).cast<Map<String, Object?>>();
+      if (items.isEmpty) return;
+      for (final item in items) {
+        _take(item, result);
+      }
+      final last = items.last;
+      _store.setLocal('cursor', '${last['updated']}|${last['id']}');
+    }
+  }
+
+  /// Joins one record of the server with the local one.
+  void _take(Map<String, Object?> remote, SyncResult result) {
+    final kind = remote['kind'] as String, rid = remote['rid'] as String;
+    if (!syncedKinds.contains(kind)) return;
+    final id = remote['id'] as String;
+    final rev = (remote['rev'] as num).toInt();
+    final base = _store.base(kind, rid);
+    if (base != null && rev <= base.rev) return; // already known
+    final data = (remote['data'] as Map).cast<String, Object?>();
+    final deleted = remote['deleted'] == true;
+    final local = _store.record(kind, rid);
+    _store.setBase(kind, rid, id, rev);
+    if (local != null && local.dirty) {
+      if (local.deleted == deleted && _same(local.data, data)) {
+        _store.markSent(kind, rid, local.rev);
+        return;
+      }
+      // an edit wins over a removal made elsewhere and is sent again
+      if (deleted && !local.deleted) return;
+      if (!local.deleted) {
+        // changed on both: the server wins, this device keeps a copy
+        if (result.conflicts == 0) _store.backup('before-conflict.db');
+        result.conflicts++;
+      }
+    }
+    _store.receive(kind, rid, data, deleted: deleted);
+    result.received++;
+  }
+
+  /// Equal whatever the order of the keys.
+  static bool _same(Object? a, Object? b) =>
+      jsonEncode(_sorted(a)) == jsonEncode(_sorted(b));
+
+  static Object? _sorted(Object? v) => v is Map
+      ? {
+          for (final k in v.keys.cast<String>().toList()..sort())
+            k: _sorted(v[k]),
+        }
+      : v is List
+      ? [for (final x in v) _sorted(x)]
+      : v;
+
+  /// Another device may have removed what a record here still points to.
+  void _keepReferenced() {
+    for (final crop in farm.crops) {
+      for (final part in crop.parts) {
+        _store.undelete('parcel', part.parcelId);
+      }
+    }
+    for (final x in farm.treatments) {
+      _store.undelete('crop', x.cropId);
+    }
+  }
+
+  Future<void> _push(SyncResult result) async {
+    for (final doc in _store.unsent()) {
+      if (!syncedKinds.contains(doc.kind)) continue;
+      final base = _store.base(doc.kind, doc.rid);
+      if (base == null && doc.deleted) {
+        _store.markSent(doc.kind, doc.rid, doc.rev);
+        continue;
+      }
+      final rev = (base?.rev ?? 0) + 1;
+      final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};
+      try {
+        final r = base == null
+            ? await _call(
+                'POST',
+                _records,
+                body: {...body, 'kind': doc.kind, 'rid': doc.rid},
+              )
+            : await _call('PATCH', '$_records/${base.id}', body: body);
+        _store.setBase(doc.kind, doc.rid, r['id'] as String, rev);
+        _store.markSent(doc.kind, doc.rid, doc.rev);
+        result.sent++;
+      } on ServerException catch (e) {
+        if (![400, 404].contains(e.status)) rethrow;
+        // another device was faster: join its version, send the rest next time
+        final r = await _call(
+          'GET',
+          _records,
+          query: {
+            'filter': 'kind=${_quoted(doc.kind)} && rid=${_quoted(doc.rid)}',
+          },
+        );
+        final found = (r['items'] as List).cast<Map<String, Object?>>();
+        if (found.isEmpty) rethrow;
+        _take(found.first, result);
+      }
+    }
+  }
+}

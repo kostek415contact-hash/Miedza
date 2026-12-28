@@ -1,0 +1,40 @@
+# Serwer synchronizacji
+
+Telefon i komputer wymieniają dane przez Twój własny serwer (PocketBase).
+Może stać w tym samym kontenerze co serwer Obwodu: ma osobny katalog
+(`/opt/miedza`), usługę (`miedza`) i port **8095**, więc go nie rusza.
+
+## 1. Wejdź do kontenera
+W Proxmoxie **Shell** serwera, numer kontenera pokaże `pct list`:
+
+```
+pct enter NUMER
+```
+
+## 2. Zainstaluj
+
+```
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer.sh)"
+```
+
+Skrypt zapyta o e-mail i hasło konta do aplikacji. Na koniec pokaże adres.
+
+## 3. Zaloguj się w aplikacji
+**Ustawienia → Synchronizacja z serwerem**: adres (np. `192.168.1.101:8095`),
+e-mail, hasło. Zacznij od urządzenia, na którym masz dane, potem zaloguj drugie.
+Nie wpisuj tych samych działek osobno na obu przed pierwszą synchronizacją, bo
+pojawią się dwa razy.
+
+Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
+
+## Co się synchronizuje
+- Działki, uprawy i zabiegi. Ustawienia (motyw, sezon, opryskiwacz) zostają na urządzeniu.
+- Po zmianie, przy starcie, po powrocie do aplikacji i co minutę. Gdy masz otwarty
+  formularz, synchronizacja czeka.
+- Ten sam wpis zmieniony na obu urządzeniach: zostaje wersja z serwera, a stan sprzed
+  zmiany trafia do `before-conflict.db` obok bazy.
+- Poprawka wygrywa z usunięciem tego samego wpisu na drugim urządzeniu.
+
+## Kopie zapasowe
+Kopiuj katalog `/opt/miedza/pb_data` (albo cały kontener w Proxmoxie).
+Synchronizacja nie zastępuje kopii.

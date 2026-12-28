@@ -13,7 +13,7 @@
 W tej kolejności:
 
 - [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus.
-- [ ] Synchronizacja telefon–komputer przez własny serwer (PocketBase).
+- [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [ ] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte.
 - [ ] Kolejność prac i nawożenie.
 - [ ] Zdjęcia geotagowane, granice działek na mapie.

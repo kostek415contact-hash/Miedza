@@ -7,11 +7,11 @@ Kod jest publiczny, dane zostają na Twoim urządzeniu.
 
 **[Pobierz z Releases](https://github.com/kostek415contact-hash/Miedza/releases)** ·
 [Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Model danych](docs/MODEL_DANYCH.md) ·
-[Wymagania i normy](docs/WYMAGANIA.md)
+[Wymagania i normy](docs/WYMAGANIA.md) ·
+[Serwer synchronizacji](docs/SERWER.md)
 
-> **Wersja testowa.** Są działki, uprawy, historia i lista przepisów. Nie ma jeszcze
-> ewidencji oprysków, kopii zapasowej, synchronizacji ani AI. Nie trzymaj tu jedynej
-> kopii danych.
+> **Wersja testowa.** Są działki, uprawy, ewidencja oprysków, eksport, kopia zapasowa
+> i synchronizacja. Nie ma jeszcze nawożenia, zwierząt ani AI. Rób kopie zapasowe.
 
 ## Instalacja na telefonie (Android)
 1. Na telefonie otwórz Releases i pobierz plik `.apk` z najnowszego wydania.

@@ -4,10 +4,12 @@ import 'package:path_provider/path_provider.dart';
 import '../data/farm.dart';
 import '../data/register_asset.dart';
 import '../data/register_update.dart';
+import '../data/sync_status.dart';
 import '../data/updater.dart';
 import '../l10n/strings.dart';
 import '../version.dart';
 import 'records_page.dart';
+import 'sync_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets.dart';
@@ -42,9 +44,10 @@ class NormsPage extends StatelessWidget {
 }
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.farm});
+  const SettingsPage({super.key, required this.farm, required this.sync});
 
   final Farm farm;
+  final SyncStatus sync;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -63,6 +66,14 @@ class SettingsPage extends StatelessWidget {
               onTap: () => farm.setTheme(e.key),
             ),
           ),
+        gap,
+        OutlinedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => SyncPage(status: sync)),
+          ),
+          child: Text(t('sync.title')),
+        ),
         gap,
         const RegisterButton(),
         gap,

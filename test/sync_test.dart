@@ -1,0 +1,186 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:miedza/data/farm.dart';
+import 'package:miedza/data/server_api.dart';
+import 'package:miedza/data/store.dart';
+import 'package:miedza/data/sync.dart';
+
+/// The parts of PocketBase that synchronisation uses, with the rules of
+/// server/pb_migrations.
+class FakeServer {
+  late HttpServer _http;
+  final records = <Map<String, Object?>>[];
+  var _clock = 0;
+
+  Future<String> start() async {
+    _http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    _http.listen(_handle);
+    return 'http://127.0.0.1:${_http.port}';
+  }
+
+  Future<void> stop() => _http.close(force: true);
+
+  String _stamp() => '${++_clock}'.padLeft(8, '0');
+
+  Future<void> _handle(HttpRequest q) async {
+    final text = await utf8.decodeStream(q);
+    final body = text.isEmpty
+        ? <String, Object?>{}
+        : (jsonDecode(text) as Map).cast<String, Object?>();
+    var status = 200;
+    Object answer = {};
+    if (q.uri.path.contains('/users/')) {
+      answer = {
+        'token': 't',
+        'record': {'id': 'u1'},
+      };
+    } else if (q.method == 'GET') {
+      final filter = q.uri.queryParameters['filter'] ?? '';
+      final values = [
+        for (final m in RegExp('"([^"]*)"').allMatches(filter)) m[1]!,
+      ];
+      final items =
+          records.where((r) {
+              if (filter.startsWith('kind=')) {
+                return r['kind'] == values[0] && r['rid'] == values[1];
+              }
+              if (values.isEmpty) return true;
+              final updated = r['updated'] as String;
+              return updated.compareTo(values[0]) > 0 ||
+                  (updated == values[1] &&
+                      (r['id'] as String).compareTo(values[2]) > 0);
+            }).toList()
+            ..sort((a, b) => '${a['updated']}'.compareTo('${b['updated']}'));
+      answer = {'items': items.take(200).toList()};
+    } else if (q.method == 'POST') {
+      final taken = records.any(
+        (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
+      );
+      if (taken || body['rev'] != 1) {
+        status = 400;
+      } else {
+        records.add(
+          answer = {...body, 'id': 'r${records.length}', 'updated': _stamp()},
+        );
+      }
+    } else {
+      final r = records.firstWhere((r) => r['id'] == q.uri.pathSegments.last);
+      if ((body['rev'] as int) <= (r['rev'] as int)) {
+        status = 404;
+      } else {
+        r.addAll({...body, 'updated': _stamp()});
+        answer = r;
+      }
+    }
+    q.response
+      ..statusCode = status
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(answer))
+      ..close();
+  }
+}
+
+void main() {
+  // a real server, as set up in the CI, instead of the imitation
+  final real = Platform.environment['MIEDZA_SERVER'];
+  final email = Platform.environment['MIEDZA_EMAIL'] ?? 'a@example.com';
+  final password = Platform.environment['MIEDZA_PASSWORD'] ?? 'password123';
+  final fake = FakeServer();
+  late String url;
+  late Directory dir;
+  late Farm phone, computer;
+  late Sync onPhone, onComputer;
+  var run = 0;
+
+  setUpAll(() async => url = real ?? await fake.start());
+  tearDownAll(() => real == null ? fake.stop() : null);
+
+  setUp(() async {
+    run++;
+    fake.records.clear();
+    dir = Directory.systemTemp.createTempSync('miedza-sync');
+    phone = Farm(Store.open('${dir.path}/a.db'));
+    computer = Farm(Store.open('${dir.path}/b.db'));
+    onPhone = Sync(phone);
+    onComputer = Sync(computer);
+    await onPhone.login(url, email, password);
+    await onComputer.login(url, email, password);
+  });
+
+  tearDown(() {
+    phone.store.close();
+    computer.store.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  // ids differ between runs, as a real server keeps what earlier tests sent
+  String id(String name) => '$name-$run-${dir.path.hashCode}';
+  Map<String, Object?>? parcel(Farm farm, String rid) =>
+      farm.store.all('parcel')[rid];
+  void put(Farm farm, String rid, String number) =>
+      farm.store.put('parcel', rid, {'number': number, 'area': 100});
+
+  test('records travel both ways, removals too', () async {
+    final a = id('a'), b = id('b');
+    put(phone, a, '1');
+    put(computer, b, '2');
+    await onPhone.run();
+    await onComputer.run();
+    await onPhone.run();
+    expect(parcel(phone, b)!['number'], '2');
+    expect(parcel(computer, a)!['number'], '1');
+    computer.store.delete('parcel', a);
+    await onComputer.run();
+    await onPhone.run();
+    expect(parcel(phone, a), isNull);
+    final quiet = await onPhone.run();
+    expect((quiet!.sent, quiet.received), (0, 0));
+  });
+
+  test('a change on both devices keeps the server one and a copy', () async {
+    final a = id('a');
+    put(phone, a, '1');
+    await onPhone.run();
+    await onComputer.run();
+    put(phone, a, 'phone');
+    put(computer, a, 'computer');
+    await onPhone.run();
+    final result = await onComputer.run();
+    expect(result!.conflicts, 1);
+    expect(parcel(computer, a)!['number'], 'phone');
+    expect(File('${dir.path}/before-conflict.db').existsSync(), isTrue);
+  });
+
+  test('an edit wins over a removal made elsewhere', () async {
+    final a = id('a');
+    put(phone, a, '1');
+    await onPhone.run();
+    await onComputer.run();
+    computer.store.delete('parcel', a);
+    await onComputer.run();
+    put(phone, a, 'edited');
+    await onPhone.run();
+    await onComputer.run();
+    expect(parcel(computer, a)!['number'], 'edited');
+  });
+
+  test('settings and the session stay on the device', () async {
+    phone.setTheme('dark');
+    await onPhone.run();
+    await onComputer.run();
+    expect(computer.store.all('setting'), isEmpty);
+    final copy = File('${dir.path}/copy.db')
+      ..writeAsBytesSync(phone.store.snapshot());
+    final opened = Store.open(copy.path);
+    expect(opened.local('token'), isEmpty);
+    opened.close();
+  });
+
+  test('plain http only at home', () {
+    expect(normalizeServer('192.168.1.101:8095'), 'http://192.168.1.101:8095');
+    expect(normalizeServer('https://example.com/x'), 'https://example.com');
+    expect(() => normalizeServer('example.com'), throwsFormatException);
+  });
+}

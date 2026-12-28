@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/sync.dart';
+import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'fields_page.dart';
 import 'history_page.dart';
@@ -44,15 +46,32 @@ class _Shell extends StatefulWidget {
 
 class _ShellState extends State<_Shell> {
   int _index = 0;
+  late final _sync = SyncStatus(
+    Sync(widget.farm),
+    idle: () => mounted && !Navigator.of(context).canPop(),
+  );
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _sync.auto);
+    // off in tests, like the update check
+    if (widget.checkUpdates) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sync.start());
+    }
     if (widget.checkUpdates && widget.farm.autoUpdate) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => checkForUpdate(context, widget.farm),
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _sync.dispose();
+    super.dispose();
   }
 
   static const _icons = [
@@ -80,7 +99,7 @@ class _ShellState extends State<_Shell> {
         RecordsPage(farm: farm),
         HistoryPage(farm: farm),
         const NormsPage(),
-        SettingsPage(farm: farm),
+        SettingsPage(farm: farm, sync: _sync),
       ][_index];
       void select(int i) => setState(() => _index = i);
       if (MediaQuery.sizeOf(context).width >= 800) {

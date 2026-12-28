@@ -6,6 +6,7 @@ import '../data/register_asset.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
 import '../domain/checks.dart';
+import '../domain/label_limits.dart';
 import '../domain/models.dart';
 import '../domain/register.dart';
 import '../domain/treatment.dart';
@@ -25,10 +26,20 @@ class _Product {
       permit = TextEditingController(text: p?.permitNo),
       dose = TextEditingController(text: p?.dose),
       days = TextEditingController(text: p?.preHarvestDays?.toString()),
-      unit = p?.unit ?? _units.first;
+      unit = p?.unit ?? _units.first {
+    limits = LabelLimits(
+      maxDose: p?.labelMaxDose,
+      doseUnit: p?.labelDoseUnit ?? '',
+      maxCount: p?.maxPerSeason,
+      intervalDays: p?.intervalDays,
+    );
+  }
 
   final TextEditingController name, permit, dose, days;
   String unit;
+
+  /// From the label of this product for the chosen crop.
+  late LabelLimits limits;
 
   /// Timing text of the chosen use, shown under the fields.
   String note = '';
@@ -40,6 +51,7 @@ class _Product {
   void forgetAutoDays() {
     if (days.text == autoDays) days.clear();
     autoDays = null;
+    limits = const LabelLimits();
   }
 
   void dispose() {
@@ -169,6 +181,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
       row.dose.text = last.dose;
       row.days.text = last.preHarvestDays?.toString() ?? '';
       row.unit = last.unit;
+      // limits depend on the crop, so they come from the label again
     });
   }
 
@@ -228,6 +241,10 @@ class _TreatmentFormState extends State<TreatmentForm> {
             dose: p.dose.text.trim(),
             unit: p.unit,
             preHarvestDays: int.tryParse(p.days.text),
+            labelMaxDose: p.limits.maxDose,
+            labelDoseUnit: p.limits.doseUnit,
+            maxPerSeason: p.limits.maxCount,
+            intervalDays: p.limits.intervalDays,
           ),
       ],
       cropName: crop.name,
@@ -397,6 +414,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
                       p.days.text = p.autoDays = '$days';
                     }
                   },
+                  onLimits: (limits) => p.limits = limits,
                 ),
             if (p.note.isNotEmpty) _padded(Text(p.note)),
             if (_products.length > 1)

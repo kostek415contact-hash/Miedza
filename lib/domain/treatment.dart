@@ -9,6 +9,10 @@ class UsedProduct {
     this.permitNo = '',
     this.unit = 'l/ha',
     this.preHarvestDays,
+    this.labelMaxDose,
+    this.labelDoseUnit = '',
+    this.maxPerSeason,
+    this.intervalDays,
   });
 
   factory UsedProduct.fromJson(Map<String, Object?> j) => UsedProduct(
@@ -17,6 +21,10 @@ class UsedProduct {
     dose: j['dose'] as String,
     unit: j['unit'] as String,
     preHarvestDays: j['pre_harvest_days'] as int?,
+    labelMaxDose: (j['label_max_dose'] as num?)?.toDouble(),
+    labelDoseUnit: j['label_dose_unit'] as String? ?? '',
+    maxPerSeason: j['max_per_season'] as int?,
+    intervalDays: j['interval_days'] as int?,
   );
 
   final String name;
@@ -27,12 +35,21 @@ class UsedProduct {
   /// Days that must pass before harvest, from the label. Null when not given.
   final int? preHarvestDays;
 
+  /// Limits read from the label for this crop.
+  final double? labelMaxDose;
+  final String labelDoseUnit;
+  final int? maxPerSeason, intervalDays;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'permit_no': permitNo,
     'dose': dose,
     'unit': unit,
     'pre_harvest_days': preHarvestDays,
+    'label_max_dose': labelMaxDose,
+    'label_dose_unit': labelDoseUnit,
+    'max_per_season': maxPerSeason,
+    'interval_days': intervalDays,
   };
 }
 
