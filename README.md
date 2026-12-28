@@ -1,35 +1,98 @@
 # Miedza
 
-<img src="assets/miedza.svg" width="96" alt="Ikona Miedzy">
+<img src="assets/miedza.svg" alt="Ikona Miedzy" width="128">
 
-Aplikacja do prowadzenia gospodarstwa: działki, uprawy i ewidencje. Android, Linux, Windows.
+Aplikacja do prowadzenia gospodarstwa rolnego na Androida, Linuksa i Windowsa.
+Kod jest publiczny, dane zostają na Twoim urządzeniu.
 
-**Wersja 0.1 jest testowa.** Nie ma jeszcze kopii zapasowej, synchronizacji ani ewidencji oprysków. Nie trzymaj w niej jedynej kopii danych.
+**[Pobierz z Releases](https://github.com/kostek415contact-hash/Miedza/releases)** ·
+[Zmiany](CHANGELOG.md) · [Plan prac](ROADMAP.md) · [Model danych](docs/MODEL_DANYCH.md) ·
+[Wymagania i normy](docs/WYMAGANIA.md)
 
-Kod jest publiczny, dane zostają u użytkownika.
+> **Wersja testowa.** Są działki, uprawy, historia i lista przepisów. Nie ma jeszcze
+> ewidencji oprysków, kopii zapasowej, synchronizacji ani AI. Nie trzymaj tu jedynej
+> kopii danych.
 
-## Budowanie
+## Instalacja na telefonie (Android)
+1. Na telefonie otwórz Releases i pobierz plik `.apk` z najnowszego wydania.
+2. Otwórz go. Android poprosi o zgodę na instalowanie z przeglądarki.
+3. Zainstaluj.
 
-Flutter 3.50.4.
+Plik z dopiskiem `TESTOWY` jest tylko do wypróbowania. Kolejnej wersji nie da się na
+nim zainstalować bez odinstalowania, co **usuwa dane**. Najpierw ustaw
+[klucz podpisu](#klucz-podpisu-androida).
+
+## Instalacja na Linuksie
+Pobierz `miedza-WERSJA-linux.tar.gz` i w folderze z plikiem wpisz (podstaw numer wersji):
+
+```sh
+tar xzf miedza-WERSJA-linux.tar.gz
+sh bundle/install.sh
+```
+
+Program pojawi się w menu jako **Miedza**. Aktualizacja to te same dwa polecenia dla
+nowego pliku, dane zostają.
+
+## Instalacja na Windowsie
+Pobierz `miedza-WERSJA-windows-setup.exe` i uruchom. Instalator nie jest podpisany,
+więc Windows może pokazać ostrzeżenie SmartScreen: **Więcej informacji → Uruchom mimo to**.
+Rób tak tylko dla pliku z Releases tego repozytorium.
+
+## Pierwsze kroki
+Menu: **Pola**, **Historia**, **Normy**, **Wygląd** (na telefonie na dole, na
+komputerze z boku).
+
+1. **Pola → Dodaj działkę:** numer działki ewidencyjnej, powierzchnia w hektarach,
+   obręb i gmina.
+2. **Dodaj uprawę:** nazwa, rodzaj plonu, data siewu. Na działce może być kilka upraw,
+   a jedna uprawa może leżeć na kilku działkach.
+3. **Zakończ uprawę:** zbiór, przyoranie albo likwidacja. Uprawa trafia do **Historii**.
+4. **Sezon** zmieniasz strzałkami nad listą działek.
+5. **Wygląd:** motywy Las, Noc, Słońce i OLED.
+
+Telefon i komputer mają na razie osobne dane.
+
+## Gdzie są dane
+| System | Miejsce |
+|---|---|
+| Android | pamięć aplikacji (odinstalowanie ją kasuje) |
+| Linux | `~/.local/share/pl.miedza.miedza/` |
+| Windows | `%APPDATA%\pl.miedza\miedza\` |
+
+Na komputerze kopię zrobisz, zamykając program i kopiując cały ten folder.
+
+## Klucz podpisu Androida
+Klucz tworzy się raz, na komputerze z Linuksem, w folderze projektu:
+
+```sh
+sudo dnf install gh openssl
+gh auth login
+sh tools/klucz-androida.sh
+```
+
+Skrypt zapisze klucz w `~/miedza-klucz` i wpisze sekrety `ANDROID_KEYSTORE_B64` oraz
+`ANDROID_KEYSTORE_PASSWORD` na GitHubie. Bez `gh` pokaże, co wkleić w
+**Settings → Secrets and variables → Actions**. Drugie uruchomienie używa tego samego
+klucza. **Zrób kopię folderu i nie dodawaj go do repozytorium.** Klucz działa od
+następnego budowania.
+
+## Nowe wydanie
+GitHub buduje program po każdym wysłaniu zmian do `main`. Wydanie w Releases powstaje,
+gdy wersja w `pubspec.yaml` jest nowa. Przy nowej wersji dopisz ją w `CHANGELOG.md`.
+Przebieg widać w zakładce **Actions**.
+
+## Budowanie u siebie
+Flutter 3.50.4. Na Linuksie dodatkowo `clang cmake ninja-build pkgconf gtk3-devel`.
 
 ```sh
 flutter pub get
 flutter test
-flutter build apk --release      # Android
+flutter run                      # uruchomienie podczas pracy
 flutter build linux --release
-flutter build windows --release
+flutter build apk --release      # wymaga Android SDK i Javy 21
+flutter build windows --release  # tylko na Windowsie
 ```
 
-GitHub buduje te pliki przy każdym wypchnięciu i publikuje je w Releases. Nowe wydanie powstaje po podniesieniu wersji w `pubspec.yaml` (opis zmian w `CHANGELOG.md`).
-
-## Klucz Androida
-
-Stały klucz tworzy i dodaje do sekretów GitHuba skrypt `sh tools/klucz-androida.sh` (dodaje sam, jeśli `gh` jest zalogowane).
-
-Bez własnego klucza APK jest podpisane kluczem testowym, a każde budowanie na GitHubie ma inny. Aktualizacja wymaga wtedy odinstalowania, co **kasuje dane**. Przed prawdziwym użyciem dodaj sekrety `ANDROID_KEYSTORE_B64` i `ANDROID_KEYSTORE_PASSWORD` (klucz PKCS12, alias `miedza`).
-
-## Dokumenty
-
-- [Plan](ROADMAP.md)
-- [Model danych](docs/MODEL_DANYCH.md)
-- [Wymagania, normy i integracje](docs/WYMAGANIA.md)
+## Kod
+`lib/domain` to modele i reguły, `lib/data` baza i stan, `lib/ui` ekrany i motywy,
+`lib/l10n` teksty. Testy są w `test/`.

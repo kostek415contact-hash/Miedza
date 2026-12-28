@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.1.1
+
+- Instalacja na Linuksie skryptem `install.sh` (ikona w menu).
+- Instalator dla Windowsa.
+- Instrukcje instalacji i ustawienia.
+
 ## 0.1.0
 
 Pierwsza wersja testowa.

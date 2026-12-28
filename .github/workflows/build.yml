@@ -42,6 +42,7 @@ jobs:
           [ -n "$KEYSTORE_B64" ] || suffix="-TESTOWY"
           mkdir dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/miedza-$ver$suffix.apk"
+          cp tools/install.sh assets/miedza.svg build/linux/x64/release/bundle/
           tar -C build/linux/x64/release -czf "dist/miedza-$ver-linux.tar.gz" bundle
       - uses: actions/upload-artifact@v4
         with:
@@ -65,8 +66,9 @@ jobs:
           foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
             Copy-Item "$env:SystemRoot\System32\$dll" build\windows\x64\runner\Release\
           }
-          New-Item -ItemType Directory dist
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath "dist\miedza-$ver-windows.zip"
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$ver" tools\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
