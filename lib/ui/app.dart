@@ -8,6 +8,7 @@ import 'fields_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
 import 'records_page.dart';
+import 'sync_bar.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 
@@ -55,7 +56,10 @@ class _ShellState extends State<_Shell> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _sync.auto);
+    _lifecycle = AppLifecycleListener(
+      onResume: _sync.resume,
+      onHide: _sync.flush,
+    );
     // off in tests, like the update check
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sync.start());
@@ -102,6 +106,12 @@ class _ShellState extends State<_Shell> {
         SettingsPage(farm: farm, sync: _sync),
       ][_index];
       void select(int i) => setState(() => _index = i);
+      final body = Column(
+        children: [
+          SyncBar(status: _sync),
+          Expanded(child: page),
+        ],
+      );
       if (MediaQuery.sizeOf(context).width >= 800) {
         return Scaffold(
           body: Row(
@@ -118,13 +128,13 @@ class _ShellState extends State<_Shell> {
                     ),
                 ],
               ),
-              Expanded(child: page),
+              Expanded(child: body),
             ],
           ),
         );
       }
       return Scaffold(
-        body: page,
+        body: body,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           onDestinationSelected: select,

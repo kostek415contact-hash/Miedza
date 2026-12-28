@@ -10,6 +10,8 @@ if gh release view "$tag" >/dev/null 2>&1; then
   exit 0
 fi
 
+# server collections and rules: tools/serwer-auto.sh takes them from here
+tar -czf dist/miedza-serwer.tar.gz -C server/pb_migrations .
 (cd dist && sha256sum miedza-* > SHA256SUMS)
 awk -v h="## $ver" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
 for f in dist/*-TESTOWY.apk; do

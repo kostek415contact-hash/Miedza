@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'live_updates.dart';
 import 'server_api.dart';
 import 'sync.dart';
 
@@ -20,26 +21,72 @@ class SyncStatus extends ChangeNotifier {
   /// Translation key and placeholders of the last problem or result.
   ({String key, Map<String, Object> args})? message;
 
-  Timer? _periodic, _debounce;
+  Timer? _periodic, _debounce, _ticker, _remote;
+  LiveUpdates? _live;
+  var _started = false;
+
+  /// A change that came while something was being edited.
+  var _waiting = false;
 
   void start() {
+    _started = true;
     sync.farm.addListener(_changed);
     _periodic = Timer.periodic(const Duration(minutes: 1), (_) => auto());
+    _ticker = Timer.periodic(const Duration(seconds: 3), (_) {
+      _connect();
+      // goes in as soon as the form is closed
+      if (_waiting && idle()) auto();
+    });
+    _connect();
+    auto();
+  }
+
+  /// The lasting connection follows logging in and out.
+  void _connect() {
+    if (!_started) return;
+    if (_live != null && _live!.server == sync.server && sync.loggedIn) return;
+    _live?.stop();
+    _live = null;
+    if (!sync.loggedIn) return;
+    _live = LiveUpdates(sync.server, () => sync.token, () {
+      _remote?.cancel();
+      _remote = Timer(const Duration(milliseconds: 700), auto);
+    })..start();
+  }
+
+  /// An old connection is often dead after the app was in the background.
+  void resume() {
+    _live?.stop();
+    _live = null;
+    _connect();
     auto();
   }
 
   void _changed() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 3), auto);
+    _debounce = Timer(const Duration(seconds: 2), auto);
+  }
+
+  /// Before the app goes to the background: do not wait for more changes.
+  void flush() {
+    if (_debounce?.isActive ?? false) {
+      _debounce!.cancel();
+      auto();
+    }
   }
 
   /// By itself: only when logged in and nothing is being edited.
   Future<void> auto() async {
-    if (sync.loggedIn && idle()) await now();
+    if (!sync.loggedIn) return;
+    _waiting = !idle();
+    if (!_waiting) await now();
   }
 
   Future<void> now() async {
-    if (busy) return;
+    if (busy) {
+      _waiting = true; // once more after this one
+      return;
+    }
     await _attempt(() async {
       final r = await sync.run();
       if (r == null) return null;
@@ -76,6 +123,7 @@ class SyncStatus extends ChangeNotifier {
 
   void logout() {
     sync.logout();
+    _connect();
     message = null;
     notifyListeners();
   }
@@ -111,7 +159,10 @@ class SyncStatus extends ChangeNotifier {
   @override
   void dispose() {
     sync.farm.removeListener(_changed);
+    _live?.stop();
     _periodic?.cancel();
+    _ticker?.cancel();
+    _remote?.cancel();
     _debounce?.cancel();
     super.dispose();
   }

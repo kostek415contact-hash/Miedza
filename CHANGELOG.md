@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.7.0
+
+- Zmiana z drugiego urządzenia przychodzi od razu, a pasek u góry pokazuje stan synchronizacji.
+- Serwer sam się aktualizuje. Na istniejącym serwerze uruchom jeszcze raz skrypt instalacyjny.
+- Dzienna kopia bazy przed przyjęciem zmian z serwera.
+
 ## 0.6.1
 
 - Pierwsze konto na serwerze można utworzyć w aplikacji. Na serwerze z 0.6.0 uruchom jeszcze raz skrypt instalacyjny.

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miedza/data/farm.dart';
+import 'package:miedza/data/live_updates.dart';
 import 'package:miedza/data/server_api.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/data/sync.dart';
@@ -14,6 +15,7 @@ class FakeServer {
   final records = <Map<String, Object?>>[];
   var _clock = 0;
   var accounts = 0;
+  final listeners = <HttpResponse>[];
 
   Future<String> start() async {
     _http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -26,13 +28,24 @@ class FakeServer {
   String _stamp() => '${++_clock}'.padLeft(8, '0');
 
   Future<void> _handle(HttpRequest q) async {
+    if (q.uri.path == '/api/realtime' && q.method == 'GET') {
+      q.response
+        ..bufferOutput = false
+        ..headers.contentType = ContentType('text', 'event-stream')
+        ..write('event:PB_CONNECT\ndata:{"clientId":"c"}\n\n');
+      listeners.add(q.response);
+      await q.response.flush();
+      return;
+    }
     final text = await utf8.decodeStream(q);
     final body = text.isEmpty
         ? <String, Object?>{}
         : (jsonDecode(text) as Map).cast<String, Object?>();
     var status = 200;
     Object answer = {};
-    if (q.uri.path.endsWith('/users/records')) {
+    if (q.uri.path == '/api/realtime') {
+      // the subscription
+    } else if (q.uri.path.endsWith('/users/records')) {
       if (accounts > 0) status = 400;
       accounts++;
     } else if (q.uri.path.contains('/users/')) {
@@ -76,6 +89,14 @@ class FakeServer {
       } else {
         r.addAll({...body, 'updated': _stamp()});
         answer = r;
+      }
+    }
+    if (q.uri.path.contains('/collections/records/') &&
+        q.method != 'GET' &&
+        status == 200) {
+      for (final l in listeners) {
+        l.write('event:records/*\ndata:{}\n\n');
+        await l.flush();
       }
     }
     q.response
@@ -191,6 +212,23 @@ void main() {
       onComputer.createAccount(url, 'b@example.com', password),
       throwsA(isA<ServerException>()),
     );
+  });
+
+  test('the server tells about a change made elsewhere', () async {
+    var told = 0;
+    final live = LiveUpdates(url, () => onPhone.token, () => told++)..start();
+    Future<void> until(int n) async {
+      for (var i = 0; i < 100 && told < n; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+
+    await until(1); // connected
+    put(computer, id('live'), '7');
+    await onComputer.run();
+    await until(2);
+    live.stop();
+    expect(told, greaterThanOrEqualTo(2));
   });
 
   test('plain http only at home', () {

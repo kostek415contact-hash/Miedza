@@ -29,14 +29,27 @@ pojawią się dwa razy.
 
 Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
 
+## Aktualizacje serwera
+Skrypt instalacyjny włącza je sam: co 10 minut serwer sprawdza ostatnie wydanie i
+pobiera nowe uprawnienia i kolekcje. Jeśli po zmianie nie wstanie, cofa ją.
+Sprawdzenie od ręki: `miedza-update`. Wyłączenie:
+`systemctl disable --now miedza-update.timer`. PocketBase i system nie są
+aktualizowane.
+
+Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod na
+serwerze. Włącz logowanie dwuskładnikowe.
+
 ## Co się synchronizuje
 - Działki, uprawy i zabiegi. Ustawienia (motyw, sezon, opryskiwacz) zostają na urządzeniu.
-- Po zmianie, przy starcie, po powrocie do aplikacji i co minutę. Gdy masz otwarty
+- Po zmianie, od razu po zmianie na drugim urządzeniu (stałe połączenie), przy
+  starcie, po powrocie do aplikacji i co minutę. Gdy masz otwarty
   formularz, synchronizacja czeka.
 - Ten sam wpis zmieniony na obu urządzeniach: zostaje wersja z serwera, a stan sprzed
   zmiany trafia do `before-conflict.db` obok bazy.
 - Poprawka wygrywa z usunięciem tego samego wpisu na drugim urządzeniu.
 
 ## Kopie zapasowe
+Aplikacja raz dziennie przed przyjęciem zmian zapisuje `sync-DATA.db` obok bazy
+i trzyma 7 ostatnich.
 Kopiuj katalog `/opt/miedza/pb_data` (albo cały kontener w Proxmoxie).
 Synchronizacja nie zastępuje kopii.

@@ -224,6 +224,8 @@ const polish = <String, String>{
   'sync.login': 'Zaloguj i synchronizuj',
   'sync.create': 'Utwórz pierwsze konto',
   'sync.error.create': 'Konto nie powstało. Jeśli serwer ma już konto, zaloguj się. Na nowym serwerze sprawdź e-mail i hasło (minimum 8 znaków).',
+  'sync.bar.ok': 'Zsynchronizowano {time}',
+  'sync.bar.off': 'Nie zalogowano: pracujesz na lokalnej kopii',
   'sync.logout': 'Wyloguj (dane zostają na urządzeniu)',
   'sync.now': 'Synchronizuj teraz',
   'sync.account': '{email} na {server}',

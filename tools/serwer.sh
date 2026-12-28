@@ -9,6 +9,7 @@ PORT=${MIEDZA_PORT:-8095}
 VER=${VER:-0.43.3}
 BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
+AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-auto.sh}
 MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
@@ -90,6 +91,9 @@ if [ -n "$email" ]; then
       -H 'content-type: application/json' --data-binary @- >/dev/null ||
     fail "konto nie powstało. Sprawdź e-mail (może już istnieje) i długość hasła."
 fi
+
+curl -fsSL "$AUTO" | MIEDZA_DIR="$DIR" sh
+[ "$PORT" = 8095 ] || sed -i "s/MIEDZA_PORT:-8095/MIEDZA_PORT:-$PORT/" /usr/local/sbin/miedza-update
 
 ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo

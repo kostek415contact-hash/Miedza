@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'farm.dart';
 import 'server_api.dart';
@@ -24,6 +25,7 @@ class Sync {
 
   String get server => _store.local('server');
   String get email => _store.local('email');
+  String get token => _store.local('token');
   bool get loggedIn => _store.local('token').isNotEmpty;
 
   /// ISO time of the last complete exchange, empty before the first.
@@ -132,11 +134,30 @@ class Sync {
       );
       final items = (r['items'] as List).cast<Map<String, Object?>>();
       if (items.isEmpty) return;
+      _dailyBackup();
       for (final item in items) {
         _take(item, result);
       }
       final last = items.last;
       _store.setLocal('cursor', '${last['updated']}|${last['id']}');
+    }
+  }
+
+  /// One copy a day before data from the server goes in; a week is kept.
+  void _dailyBackup() {
+    final path = _store.path;
+    if (path == null) return;
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final dir = File(path).parent;
+    final name = 'sync-$day.db';
+    if (File('${dir.path}/$name').existsSync()) return;
+    _store.backup(name);
+    final old = [
+      for (final f in dir.listSync().whereType<File>())
+        if (RegExp(r'sync-\d{4}-\d{2}-\d{2}\.db$').hasMatch(f.path)) f,
+    ]..sort((a, b) => b.path.compareTo(a.path));
+    for (final f in old.skip(7)) {
+      f.deleteSync();
     }
   }
 
