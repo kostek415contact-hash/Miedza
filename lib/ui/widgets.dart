@@ -1,0 +1,103 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/strings.dart';
+
+/// Scrolling page body with a readable width on wide screens.
+class PageBody extends StatelessWidget {
+  const PageBody({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+const gap = SizedBox(height: 12);
+
+String formatDate(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+
+class DateField extends StatelessWidget {
+  const DateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.clearable = true,
+    this.error,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+  final bool clearable;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () async {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: value ?? DateTime.now(),
+        firstDate: DateTime(2000),
+        lastDate: DateTime(2100),
+      );
+      if (picked != null) onChanged(picked);
+    },
+    child: InputDecorator(
+      isEmpty: value == null,
+      decoration: InputDecoration(
+        labelText: label,
+        errorText: error,
+        suffixIcon: clearable && value != null
+            ? IconButton(
+                tooltip: t('action.clear'),
+                icon: const Icon(Icons.clear),
+                onPressed: () => onChanged(null),
+              )
+            : const Icon(Icons.calendar_today),
+      ),
+      child: Text(value == null ? '' : formatDate(value!)),
+    ),
+  );
+}
+
+Future<bool> confirm(
+  BuildContext context,
+  String title,
+  String question,
+  String action,
+) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(question),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(t('action.cancel')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}

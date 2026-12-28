@@ -1,0 +1,197 @@
+/// Areas are integers in ares (0.01 ha), so that sums stay exact.
+typedef Ares = int;
+
+/// Parses "4,20" or "4.2" hectares. Returns null unless the value is positive
+/// and has at most two decimal places.
+Ares? parseHectares(String text) {
+  final match = RegExp(r'^(\d{1,6})(?:[.,](\d{1,2}))?$')
+      .firstMatch(text.trim());
+  if (match == null) return null;
+  final ares =
+      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return ares > 0 ? ares : null;
+}
+
+String formatHectares(Ares ares) =>
+    '${ares ~/ 100},${(ares % 100).toString().padLeft(2, '0')}';
+
+String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
+DateTime? _parseDate(Object? v) => v == null ? null : DateTime.parse('$v');
+
+class Parcel {
+  const Parcel({
+    required this.id,
+    required this.number,
+    required this.area,
+    this.precinct = '',
+    this.commune = '',
+    this.cadastralId = '',
+    this.name = '',
+  });
+
+  factory Parcel.fromJson(String id, Map<String, Object?> j) => Parcel(
+    id: id,
+    number: j['number'] as String,
+    area: j['area'] as int,
+    precinct: j['precinct'] as String? ?? '',
+    commune: j['commune'] as String? ?? '',
+    cadastralId: j['cadastral_id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+  );
+
+  final String id;
+  final String number;
+  final Ares area;
+  final String precinct;
+  final String commune;
+  final String cadastralId;
+  final String name;
+
+  Map<String, Object?> toJson() => {
+    'number': number,
+    'area': area,
+    'precinct': precinct,
+    'commune': commune,
+    'cadastral_id': cadastralId,
+    'name': name,
+  };
+}
+
+/// The part of a crop that lies on one parcel.
+class CropPart {
+  const CropPart(this.parcelId, this.area);
+
+  final String parcelId;
+  final Ares area;
+
+  Map<String, Object?> toJson() => {'parcel_id': parcelId, 'area': area};
+}
+
+enum CropKind { main, catchCrop, undersown }
+
+enum EndKind { harvest, ploughedIn, liquidated }
+
+class Crop {
+  const Crop({
+    required this.id,
+    required this.name,
+    required this.season,
+    required this.parts,
+    this.kind = CropKind.main,
+    this.plotLabel = '',
+    this.eppo = '',
+    this.variety = '',
+    this.sownOn,
+    this.endedOn,
+    this.endKind,
+    this.yieldPerHa = '',
+    this.residue = '',
+  });
+
+  factory Crop.fromJson(String id, Map<String, Object?> j) => Crop(
+    id: id,
+    name: j['name'] as String,
+    season: j['season'] as int,
+    parts: [
+      for (final p in j['parts'] as List)
+        CropPart((p as Map)['parcel_id'] as String, p['area'] as int),
+    ],
+    kind: CropKind.values.byName(j['kind'] as String),
+    plotLabel: j['plot_label'] as String? ?? '',
+    eppo: j['eppo'] as String? ?? '',
+    variety: j['variety'] as String? ?? '',
+    sownOn: _parseDate(j['sown_on']),
+    endedOn: _parseDate(j['ended_on']),
+    endKind: j['end_kind'] == null
+        ? null
+        : EndKind.values.byName(j['end_kind'] as String),
+    yieldPerHa: j['yield_t_ha'] as String? ?? '',
+    residue: j['residue'] as String? ?? '',
+  );
+
+  final String id;
+  final String name;
+  final int season;
+  final List<CropPart> parts;
+  final CropKind kind;
+  final String plotLabel;
+  final String eppo;
+  final String variety;
+  final DateTime? sownOn;
+  final DateTime? endedOn;
+  final EndKind? endKind;
+  final String yieldPerHa;
+  final String residue;
+
+  bool get ended => endedOn != null;
+  Ares get area => parts.fold(0, (sum, p) => sum + p.area);
+
+  Ares areaOn(String parcelId) => parts
+      .where((p) => p.parcelId == parcelId)
+      .fold(0, (sum, p) => sum + p.area);
+
+  /// First day the crop occupies the ground. Without a sowing date: the start
+  /// of the season.
+  DateTime get from => sownOn ?? DateTime(season);
+
+  /// First day the ground is free again. An unfinished crop is assumed to stay
+  /// until the end of its season.
+  DateTime get until => endedOn ?? DateTime(season + 1);
+
+  Crop finish(
+    DateTime on,
+    EndKind how, {
+    String yieldPerHa = '',
+    String residue = '',
+  }) => _withEnd(on, how, yieldPerHa, residue);
+
+  Crop reopen() => _withEnd(null, null, '', '');
+
+  Crop _withEnd(DateTime? on, EndKind? how, String y, String r) => Crop(
+    id: id,
+    name: name,
+    season: season,
+    parts: parts,
+    kind: kind,
+    plotLabel: plotLabel,
+    eppo: eppo,
+    variety: variety,
+    sownOn: sownOn,
+    endedOn: on,
+    endKind: how,
+    yieldPerHa: y,
+    residue: r,
+  );
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'season': season,
+    'parts': [for (final p in parts) p.toJson()],
+    'kind': kind.name,
+    'plot_label': plotLabel,
+    'eppo': eppo,
+    'variety': variety,
+    'sown_on': _date(sownOn),
+    'ended_on': _date(endedOn),
+    'end_kind': endKind?.name,
+    'yield_t_ha': yieldPerHa,
+    'residue': residue,
+  };
+}
+
+/// The largest area of [parcelId] occupied at one time by [crops].
+/// Undersown crops share the ground with another crop, so they are not counted.
+Ares peakUsage(String parcelId, Iterable<Crop> crops) {
+  final relevant = [
+    for (final c in crops)
+      if (c.kind != CropKind.undersown && c.areaOn(parcelId) > 0) c,
+  ];
+  var peak = 0;
+  for (final start in relevant.map((c) => c.from)) {
+    final used = relevant
+        .where((c) => !c.from.isAfter(start) && c.until.isAfter(start))
+        .fold(0, (sum, c) => sum + c.areaOn(parcelId));
+    if (used > peak) peak = used;
+  }
+  return peak;
+}
