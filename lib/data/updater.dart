@@ -98,14 +98,17 @@ Future<List<int>> download(
   Duration pause = const Duration(seconds: 2),
 ]) async {
   var data = BytesBuilder(copy: false);
-  var total = -1, failures = 0;
+  var total = -1, failures = 0, packed = false;
   while (true) {
     final before = data.length;
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10);
+      ..connectionTimeout = const Duration(seconds: 10)
+      // unpacked below: GUGiK marks plain answers as gzip
+      ..autoUncompress = false;
     try {
       final request = await client.getUrl(uri);
       request.headers.set(HttpHeaders.userAgentHeader, 'Miedza/$appVersion');
+      request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (data.isNotEmpty) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=${data.length}-');
       }
@@ -120,12 +123,20 @@ Future<List<int>> download(
         }
         data = BytesBuilder(copy: false); // the server sends it all again
         total = response.contentLength;
+        packed =
+            response.headers.value(HttpHeaders.contentEncodingHeader) == 'gzip';
       }
       await for (final part in response.timeout(const Duration(seconds: 60))) {
         data.add(part);
         onProgress?.call(downloadProgress(data.length, total));
       }
-      if (total < 0 || data.length >= total) return data.takeBytes();
+      if (total < 0 || data.length >= total) {
+        final bytes = data.takeBytes();
+        // really packed data starts with the gzip signature
+        final gz =
+            packed && bytes.length > 1 && bytes[0] == 31 && bytes[1] == 139;
+        return gz ? gzip.decode(bytes) : bytes;
+      }
       throw const HttpException('incomplete file');
     } catch (e) {
       if (e is! IOException && e is! TimeoutException) rethrow;

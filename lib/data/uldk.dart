@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import '../domain/models.dart';
+import 'updater.dart';
 
 /// A parcel as described by ULDK, the public parcel service of GUGiK.
 class UldkParcel {
@@ -72,18 +72,5 @@ Future<UldkParcel?> fetchParcel(String id) async {
     'id': id,
     'result': 'teryt,region,commune,parcel,geom_wkt',
   });
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-  try {
-    final response = await (await client.getUrl(uri)).close();
-    if (response.statusCode != 200) {
-      throw HttpException('HTTP ${response.statusCode}');
-    }
-    final body = await response
-        .transform(utf8.decoder)
-        .join()
-        .timeout(const Duration(seconds: 20));
-    return parseUldk(body);
-  } finally {
-    client.close(force: true);
-  }
+  return parseUldk(utf8.decode(await download(uri)));
 }

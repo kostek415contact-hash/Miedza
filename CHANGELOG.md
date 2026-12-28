@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.5.2
+
+- Naprawione pobieranie pogody: odpowiedź GUGiK błędnie oznaczona jako skompresowana jest czytana poprawnie. Ta sama obsługa przy wyszukiwaniu działki.
+
 ## 0.5.1
 
 - Błąd pobierania pogody pokazuje, który serwis zawiódł i dlaczego.
