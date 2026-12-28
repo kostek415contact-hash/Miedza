@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.11.0
+
+- Ewidencja zaprawiania nasion i zabiegów w magazynach i szklarniach.
+- Eksport ewidencji oprysków do PDF.
+- Zaktualizuj wszystkie urządzenia, żeby widziały nowe wpisy.
+
 ## 0.10.0
 
 - Przed instalacją aktualizacji widać, co nowego, także z pominiętych wersji.

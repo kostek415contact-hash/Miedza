@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/field_work.dart';
 import '../domain/models.dart';
+import '../domain/other_use.dart';
 import '../domain/treatment.dart';
 import 'store.dart';
 
@@ -61,6 +62,19 @@ class Farm extends ChangeNotifier {
   /// A soft delete: the record stays in the database.
   void deleteTreatment(String id) {
     store.delete('treatment', id);
+    notifyListeners();
+  }
+
+  /// Newest first.
+  List<OtherUse> get otherUses => [
+    for (final e in store.all('other_use').entries)
+      OtherUse.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveOtherUse(OtherUse x) => _put('other_use', x.id, x.toJson());
+
+  void deleteOtherUse(String id) {
+    store.delete('other_use', id);
     notifyListeners();
   }
 

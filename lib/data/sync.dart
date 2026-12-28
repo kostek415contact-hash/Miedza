@@ -6,7 +6,14 @@ import 'server_api.dart';
 import 'store.dart';
 
 /// Settings stay on their device.
-const syncedKinds = {'parcel', 'crop', 'treatment', 'fertilisation', 'work'};
+const syncedKinds = {
+  'parcel',
+  'crop',
+  'treatment',
+  'fertilisation',
+  'work',
+  'other_use',
+};
 
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
