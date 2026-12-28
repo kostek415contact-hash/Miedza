@@ -231,6 +231,22 @@ void main() {
     expect(told, greaterThanOrEqualTo(2));
   });
 
+  test('after an update, kinds skipped earlier are read again', () async {
+    final w = id('work');
+    computer.store.put('work', w, {
+      'crop_id': 'none',
+      'kind': 'other',
+      'date': '2027-04-01',
+      'done': true,
+    });
+    await onComputer.run();
+    // as left by a version that did not know this kind
+    phone.store.setLocal('cursor', '2999-01-01|z');
+    phone.store.setLocal('kinds', 'parcel,crop,treatment');
+    await onPhone.run();
+    expect(phone.store.all('work')[w], isNotNull);
+  });
+
   test('plain http only at home', () {
     expect(normalizeServer('192.168.1.101:8095'), 'http://192.168.1.101:8095');
     expect(normalizeServer('https://example.com/x'), 'https://example.com');

@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import 'end_crop_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
+import 'work_pages.dart';
 
 class _Part {
   _Part(this.parcelId, [String area = '', this.auto = ''])
@@ -329,6 +330,19 @@ class _CropFormState extends State<CropForm> {
             ),
             gap,
             FilledButton(onPressed: _save, child: Text(t('action.save'))),
+            if (crop != null) ...[
+              gap,
+              OutlinedButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        WorkPage(farm: widget.farm, cropId: crop.id),
+                  ),
+                ),
+                child: Text(t('work.title')),
+              ),
+            ],
             if (crop != null && !crop.ended) ...[
               gap,
               OutlinedButton(

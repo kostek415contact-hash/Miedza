@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.8.0
+
+- Ewidencja nawożenia azotem z wyliczaniem N i eksportem CSV.
+- Kolejność prac przy każdej uprawie, także zaplanowanych.
+- Zaktualizuj aplikację na wszystkich urządzeniach, żeby widziały nowe wpisy.
+
 ## 0.7.1
 
 - Naprawione natychmiastowe pobieranie zmian z drugiego urządzenia.

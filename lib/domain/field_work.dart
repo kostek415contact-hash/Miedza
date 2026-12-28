@@ -1,0 +1,208 @@
+import 'export.dart';
+import 'models.dart';
+
+/// What the dose and the nitrogen content of a fertiliser are counted in.
+enum FertiliserType {
+  mineral('kg/ha'),
+  mineralLiquid('l/ha'),
+  naturalSolid('t/ha'),
+  naturalLiquid('m³/ha');
+
+  const FertiliserType(this.unit);
+  final String unit;
+
+  bool get natural => this == naturalSolid || this == naturalLiquid;
+
+  /// Kilograms of nitrogen per hectare. [content] is % for [mineral], kg in
+  /// 100 l for [mineralLiquid] and kg per t or m³ for natural fertilisers.
+  double nitrogen(double dose, double content) =>
+      natural ? dose * content : dose * content / 100;
+}
+
+/// Parses "3,5" or "3.5"; null unless the number is above zero.
+double? positive(String text) {
+  final v = double.tryParse(text.trim().replaceAll(',', '.'));
+  return v != null && v > 0 && v.isFinite ? v : null;
+}
+
+/// At most one decimal place, with a comma.
+String formatAmount(double v) {
+  final s = v.toStringAsFixed(1);
+  return (s.endsWith('.0') ? s.substring(0, s.length - 2) : s).replaceAll(
+    '.',
+    ',',
+  );
+}
+
+String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+
+/// Nitrogen fertilisation of one crop.
+class Fertilisation {
+  const Fertilisation({
+    required this.id,
+    required this.cropId,
+    required this.date,
+    required this.area,
+    required this.cropArea,
+    required this.cropName,
+    required this.parcels,
+    required this.name,
+    required this.type,
+    required this.dose,
+    required this.content,
+    this.plotLabel = '',
+    this.ploughedOn,
+  });
+
+  factory Fertilisation.fromJson(String id, Map<String, Object?> j) =>
+      Fertilisation(
+        id: id,
+        cropId: j['crop_id'] as String,
+        date: DateTime.parse(j['date'] as String),
+        area: j['area'] as int,
+        cropArea: j['crop_area'] as int,
+        cropName: j['crop_name'] as String,
+        parcels: j['parcels'] as String,
+        plotLabel: j['plot_label'] as String? ?? '',
+        name: j['name'] as String,
+        type: FertiliserType.values.byName(j['type'] as String),
+        dose: j['dose'] as String,
+        content: j['n_content'] as String,
+        ploughedOn: j['ploughed_on'] == null
+            ? null
+            : DateTime.parse(j['ploughed_on'] as String),
+      );
+
+  final String id;
+  final String cropId;
+  final DateTime date;
+
+  /// The fertilised area and, copied at the time of saving, that of the crop.
+  final Ares area, cropArea;
+  final String cropName, parcels, plotLabel;
+  final String name;
+  final FertiliserType type;
+
+  /// As typed, in [FertiliserType.unit].
+  final String dose, content;
+
+  /// For natural fertilisers on steep slopes.
+  final DateTime? ploughedOn;
+
+  double get nitrogenPerHa =>
+      type.nitrogen(positive(dose) ?? 0, positive(content) ?? 0);
+  double get nitrogenTotal => nitrogenPerHa * area / 100;
+
+  Map<String, Object?> toJson() => {
+    'crop_id': cropId,
+    'date': _day(date),
+    'area': area,
+    'crop_area': cropArea,
+    'crop_name': cropName,
+    'parcels': parcels,
+    'plot_label': plotLabel,
+    'name': name,
+    'type': type.name,
+    'dose': dose,
+    'n_content': content,
+    'ploughed_on': ploughedOn == null ? null : _day(ploughedOn!),
+  };
+}
+
+/// Average nitrogen from natural fertilisers in [year] per hectare of [land].
+double naturalNitrogenPerHa(Iterable<Fertilisation> all, int year, Ares land) {
+  if (land <= 0) return 0;
+  final kg = all
+      .where((f) => f.type.natural && f.date.year == year)
+      .fold(0.0, (sum, f) => sum + f.nitrogenTotal);
+  return kg / (land / 100);
+}
+
+/// Where [date] falls in relation to the periods of the nitrates programme,
+/// which depend on the district, the soil and the weather.
+String? nitrogenPeriodWarning(DateTime date) {
+  if (date.month == 12 || date.month == 1) return 'winter';
+  if (date.month == 2) return 'february';
+  if (date.month == 11 || (date.month == 10 && date.day > 15)) return 'autumn';
+  return null;
+}
+
+/// The columns of the record in annex 10 of the nitrates programme, followed by
+/// the product and its own dose. [type] names a fertiliser type.
+String fertilisationsCsv(
+  Iterable<Fertilisation> all,
+  List<String> header,
+  String Function(FertiliserType) type,
+) {
+  final sorted = [...all]..sort((a, b) => a.date.compareTo(b.date));
+  final lines = [
+    header,
+    for (final f in sorted)
+      [
+        _day(f.date),
+        f.cropName,
+        formatHectares(f.cropArea),
+        formatHectares(f.area),
+        type(f.type),
+        formatAmount(f.nitrogenPerHa),
+        formatAmount(f.nitrogenTotal),
+        f.name,
+        '${f.dose} ${f.type.unit}',
+        f.content,
+        f.parcels,
+        f.plotLabel,
+        f.ploughedOn == null ? '' : _day(f.ploughedOn!),
+      ],
+  ];
+  return '\uFEFF${lines.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';
+}
+
+enum WorkKind {
+  ploughing,
+  cultivation,
+  sowing,
+  harrowing,
+  rolling,
+  weeding,
+  mowing,
+  irrigation,
+  harvest,
+  other,
+}
+
+/// A field operation on a crop, planned or done.
+class Work {
+  const Work({
+    required this.id,
+    required this.cropId,
+    required this.kind,
+    required this.date,
+    required this.done,
+    this.note = '',
+  });
+
+  factory Work.fromJson(String id, Map<String, Object?> j) => Work(
+    id: id,
+    cropId: j['crop_id'] as String,
+    // a kind added by a newer version is shown as other
+    kind: WorkKind.values.asNameMap()[j['kind']] ?? WorkKind.other,
+    date: DateTime.parse(j['date'] as String),
+    done: j['done'] as bool,
+    note: j['note'] as String? ?? '',
+  );
+
+  final String id;
+  final String cropId;
+  final WorkKind kind;
+  final DateTime date;
+  final bool done;
+  final String note;
+
+  Map<String, Object?> toJson() => {
+    'crop_id': cropId,
+    'kind': kind.name,
+    'date': _day(date),
+    'done': done,
+    'note': note,
+  };
+}

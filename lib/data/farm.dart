@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../domain/treatment.dart';
 import 'store.dart';
@@ -63,6 +64,33 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Newest first.
+  List<Fertilisation> get fertilisations => [
+    for (final e in store.all('fertilisation').entries)
+      Fertilisation.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveFertilisation(Fertilisation f) =>
+      _put('fertilisation', f.id, f.toJson());
+
+  void deleteFertilisation(String id) {
+    store.delete('fertilisation', id);
+    notifyListeners();
+  }
+
+  List<Work> worksOf(String cropId) =>
+      [for (final e in store.all('work').entries) Work.fromJson(e.key, e.value)]
+          .where((w) => w.cropId == cropId)
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+
+  void saveWork(Work w) => _put('work', w.id, w.toJson());
+
+  void deleteWork(String id) {
+    store.delete('work', id);
+    notifyListeners();
+  }
+
   /// Replaces all data with a backup made by the app.
   void restore(String path) {
     store.restore(path);
@@ -88,11 +116,18 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Finished crops are history and sprayed ones are part of the records.
-  bool canDeleteCrop(Crop c) => !c.ended && treatmentsOf(c.id).isEmpty;
+  /// Finished crops are history; anything done on a crop is part of the records.
+  bool canDeleteCrop(Crop c) =>
+      !c.ended &&
+      treatmentsOf(c.id).isEmpty &&
+      !fertilisations.any((f) => f.cropId == c.id) &&
+      !worksOf(c.id).any((w) => w.done);
 
   void deleteCrop(Crop c) {
     if (!canDeleteCrop(c)) return;
+    for (final w in worksOf(c.id)) {
+      store.delete('work', w.id);
+    }
     store.delete('crop', c.id);
     notifyListeners();
   }

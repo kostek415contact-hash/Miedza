@@ -6,7 +6,7 @@ import 'server_api.dart';
 import 'store.dart';
 
 /// Settings stay on their device.
-const syncedKinds = {'parcel', 'crop', 'treatment'};
+const syncedKinds = {'parcel', 'crop', 'treatment', 'fertilisation', 'work'};
 
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
@@ -84,6 +84,12 @@ class Sync {
       final auth = await _call('POST', '$_users/auth-refresh');
       _store.setLocal('token', auth['token'] as String);
       final result = SyncResult();
+      // an older version skipped the kinds it did not know: read all again
+      final kinds = syncedKinds.join(',');
+      if (_store.local('kinds') != kinds) {
+        _store.setLocal('cursor', '');
+        _store.setLocal('kinds', kinds);
+      }
       try {
         await _pull(result);
         _keepReferenced();
@@ -210,8 +216,11 @@ class Sync {
         _store.undelete('parcel', part.parcelId);
       }
     }
-    for (final x in farm.treatments) {
-      _store.undelete('crop', x.cropId);
+    for (final id in [
+      for (final x in farm.treatments) x.cropId,
+      for (final f in farm.fertilisations) f.cropId,
+    ]) {
+      _store.undelete('crop', id);
     }
   }
 

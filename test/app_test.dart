@@ -38,7 +38,7 @@ void main() {
     expect(farm.crops.single.eppo, 'TRZAW');
     expect(farm.crops.single.plotLabel, 'A');
 
-    await tap('Opryski');
+    await tap('Ewidencja');
     await tap('Dodaj zabieg');
     await type('Środek', 'Testowy');
     await type('Dawka', '1,5');

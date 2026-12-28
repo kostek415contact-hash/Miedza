@@ -1,0 +1,256 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../data/store.dart';
+import '../domain/field_work.dart';
+import '../domain/models.dart';
+import '../domain/treatment.dart';
+import '../l10n/strings.dart';
+import 'fertilisation_form.dart';
+import 'treatment_form.dart';
+import 'widgets.dart';
+
+typedef _Step = ({
+  DateTime date,
+  String title,
+  List<String> notes,
+  bool done,
+  Widget? page,
+});
+
+/// Everything done and planned on one crop, in the order of dates.
+class WorkPage extends StatelessWidget {
+  const WorkPage({super.key, required this.farm, required this.cropId});
+
+  final Farm farm;
+  final String cropId;
+
+  List<_Step> _steps(Crop crop) {
+    final works = farm.worksOf(crop.id);
+    final harvestFrom = harvestAllowedFrom(farm.treatmentsOf(crop.id));
+    final steps = <_Step>[
+      if (crop.sownOn != null && !works.any((w) => w.kind == WorkKind.sowing))
+        (
+          date: crop.sownOn!,
+          title: t('work.kind.sowing'),
+          notes: const [],
+          done: true,
+          page: null,
+        ),
+      for (final w in works)
+        (
+          date: w.date,
+          title: w.kind == WorkKind.other && w.note.isNotEmpty
+              ? w.note
+              : t('work.kind.${w.kind.name}'),
+          notes: [
+            if (w.kind != WorkKind.other && w.note.isNotEmpty) w.note,
+            if (!w.done && w.date.isBefore(farm.today)) t('work.overdue'),
+            if (!w.done &&
+                w.kind == WorkKind.harvest &&
+                harvestFrom != null &&
+                w.date.isBefore(harvestFrom))
+              t('treatment.harvest_from', {'date': formatDate(harvestFrom)}),
+          ],
+          done: w.done,
+          page: WorkForm(farm: farm, cropId: crop.id, work: w),
+        ),
+      for (final x in farm.treatmentsOf(crop.id))
+        (
+          date: x.date,
+          title: t('work.spray'),
+          notes: [
+            x.products.map((p) => p.name).join(', '),
+            if (x.reason.isNotEmpty) x.reason,
+          ],
+          done: true,
+          page: TreatmentForm(farm: farm, treatment: x),
+        ),
+      for (final f in farm.fertilisations.where((f) => f.cropId == crop.id))
+        (
+          date: f.date,
+          title: t('work.fertilisation'),
+          notes: ['${f.name} · ${f.dose} ${f.type.unit}'],
+          done: true,
+          page: FertilisationForm(farm: farm, entry: f),
+        ),
+      if (crop.ended)
+        (
+          date: crop.endedOn!,
+          title: t('end.${crop.endKind!.name}'),
+          notes: [t('work.ended')],
+          done: true,
+          page: null,
+        ),
+    ];
+    // entries of one day keep the order in which they are listed above
+    final order = [for (var i = 0; i < steps.length; i++) i]
+      ..sort((a, b) {
+        final byDate = steps[a].date.compareTo(steps[b].date);
+        return byDate != 0 ? byDate : a.compareTo(b);
+      });
+    return [for (final i in order) steps[i]];
+  }
+
+  void _open(BuildContext context, Widget page) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: farm,
+    builder: (context, _) {
+      final crop = farm.crops.where((c) => c.id == cropId).firstOrNull;
+      if (crop == null) return const Scaffold();
+      final steps = _steps(crop);
+      return Scaffold(
+        appBar: AppBar(title: Text('${t('work.title')} · ${crop.name}')),
+        body: PageBody(
+          children: [
+            if (steps.isEmpty)
+              Text(t('work.empty'), textAlign: TextAlign.center),
+            for (var i = 0; i < steps.length; i++)
+              Card(
+                child: ListTile(
+                  leading: Text('${i + 1}'),
+                  title: Text(steps[i].title),
+                  subtitle: Text(
+                    [
+                      steps[i].done
+                          ? formatDate(steps[i].date)
+                          : t('work.planned', {
+                              'date': formatDate(steps[i].date),
+                            }),
+                      ...steps[i].notes,
+                    ].join('\n'),
+                  ),
+                  trailing: Icon(steps[i].done ? Icons.check : Icons.schedule),
+                  onTap: steps[i].page == null
+                      ? null
+                      : () => _open(context, steps[i].page!),
+                ),
+              ),
+            gap,
+            FilledButton(
+              onPressed: () =>
+                  _open(context, WorkForm(farm: farm, cropId: cropId)),
+              child: Text(t('work.add')),
+            ),
+            gap,
+            OutlinedButton(
+              onPressed: () =>
+                  _open(context, TreatmentForm(farm: farm, cropId: cropId)),
+              child: Text(t('treatment.add')),
+            ),
+            gap,
+            OutlinedButton(
+              onPressed: () =>
+                  _open(context, FertilisationForm(farm: farm, cropId: cropId)),
+              child: Text(t('fert.add')),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class WorkForm extends StatefulWidget {
+  const WorkForm({
+    super.key,
+    required this.farm,
+    required this.cropId,
+    this.work,
+  });
+
+  final Farm farm;
+  final String cropId;
+  final Work? work;
+
+  @override
+  State<WorkForm> createState() => _WorkFormState();
+}
+
+class _WorkFormState extends State<WorkForm> {
+  late final w = widget.work;
+  late WorkKind _kind = w?.kind ?? WorkKind.ploughing;
+  late DateTime _date = w?.date ?? widget.farm.today;
+  late bool _done = w?.done ?? true;
+  late final _note = TextEditingController(text: w?.note);
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    widget.farm.saveWork(
+      Work(
+        id: w?.id ?? Store.newId(),
+        cropId: widget.cropId,
+        kind: _kind,
+        date: _date,
+        done: _done,
+        note: _note.text.trim(),
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final yes = await confirm(
+      context,
+      t('action.delete'),
+      t('work.confirm_delete'),
+      t('action.delete'),
+    );
+    if (!yes || !mounted) return;
+    widget.farm.deleteWork(w!.id);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(t(w == null ? 'work.add' : 'work.edit'))),
+    body: PageBody(
+      children: [
+        DropdownButtonFormField<WorkKind>(
+          initialValue: _kind,
+          decoration: InputDecoration(labelText: t('work.kind')),
+          items: [
+            for (final k in WorkKind.values)
+              DropdownMenuItem(value: k, child: Text(t('work.kind.${k.name}'))),
+          ],
+          onChanged: (v) => _kind = v!,
+        ),
+        gap,
+        DateField(
+          label: t('work.date'),
+          value: _date,
+          clearable: false,
+          // a day ahead can only be a plan
+          onChanged: (d) => setState(() {
+            _date = d!;
+            _done = !d.isAfter(widget.farm.today);
+          }),
+        ),
+        SwitchListTile(
+          title: Text(t('work.done')),
+          value: _done,
+          onChanged: (v) => setState(() => _done = v),
+        ),
+        TextField(
+          controller: _note,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: t('work.note')),
+        ),
+        gap,
+        FilledButton(onPressed: _save, child: Text(t('action.save'))),
+        if (w != null) ...[
+          gap,
+          OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+        ],
+      ],
+    ),
+  );
+}

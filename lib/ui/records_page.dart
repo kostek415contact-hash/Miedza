@@ -10,39 +10,65 @@ import '../domain/export.dart';
 import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
+import 'fertilisation_list.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-class RecordsPage extends StatelessWidget {
+/// Sprays and fertilisation.
+class RecordsPage extends StatefulWidget {
   const RecordsPage({super.key, required this.farm});
 
   final Farm farm;
 
   @override
+  State<RecordsPage> createState() => _RecordsPageState();
+}
+
+class _RecordsPageState extends State<RecordsPage> {
+  bool _fertilisation = false;
+
+  @override
   Widget build(BuildContext context) {
+    final farm = widget.farm;
     final treatments = farm.treatments;
     return Scaffold(
-      appBar: AppBar(title: Text(t('records.title'))),
+      appBar: AppBar(
+        title: Text(t(_fertilisation ? 'fert.title' : 'records.title')),
+      ),
       body: PageBody(
         children: [
-          FilledButton(
-            onPressed: () => _open(context, TreatmentForm(farm: farm)),
-            child: Text(t('treatment.add')),
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: false, label: Text(t('records.sprays'))),
+              ButtonSegment(value: true, label: Text(t('records.fert'))),
+            ],
+            selected: {_fertilisation},
+            onSelectionChanged: (v) =>
+                setState(() => _fertilisation = v.single),
           ),
           gap,
-          if (treatments.isEmpty)
-            Text(t('records.empty'), textAlign: TextAlign.center)
+          if (_fertilisation)
+            ...fertilisationList(context, farm)
           else ...[
-            OutlinedButton(
-              onPressed: () => _open(context, ExportPage(farm: farm)),
-              child: Text(t('export.title')),
+            FilledButton(
+              onPressed: () => _open(context, TreatmentForm(farm: farm)),
+              child: Text(t('treatment.add')),
             ),
             gap,
+            if (treatments.isEmpty)
+              Text(t('records.empty'), textAlign: TextAlign.center)
+            else ...[
+              OutlinedButton(
+                onPressed: () => _open(context, ExportPage(farm: farm)),
+                child: Text(t('export.title')),
+              ),
+              gap,
+            ],
+            for (final x in treatments) _TreatmentCard(farm: farm, x: x),
           ],
-          for (final x in treatments) _TreatmentCard(farm: farm, x: x),
         ],
       ),
     );
