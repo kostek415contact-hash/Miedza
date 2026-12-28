@@ -18,7 +18,9 @@ Future<void> main() async {
     final store = Store.open(p.join(dir.path, 'miedza.db'));
     // forms use it once it is ready
     unawaited(loadRegister(dir.path));
-    runApp(MiedzaApp(farm: Farm(store), checkUpdates: true));
+    final farm = Farm(store);
+    runApp(MiedzaApp(farm: farm, checkUpdates: true));
+    unawaited(farm.refreshSchedule());
   } catch (error) {
     runApp(
       MaterialApp(

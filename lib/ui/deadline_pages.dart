@@ -76,6 +76,40 @@ class DeadlinesPage extends StatelessWidget {
             gap,
             Text(t('due.note')),
             gap,
+            Text(
+              farm.schedule == null
+                  ? t('calls.none')
+                  : t('calls.from', {
+                      'date': formatDate(farm.schedule!.fetched),
+                    }),
+            ),
+            if (farm.scheduleError != null)
+              Text(
+                t('calls.error', {'error': farm.scheduleError!}),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            for (final m in farm.schedule?.moved ?? const [])
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.update),
+                  title: Text(m.name),
+                  subtitle: Text(
+                    t('calls.moved', {
+                      'was': formatDate(m.was),
+                      'now': formatDate(m.now),
+                    }),
+                  ),
+                ),
+              ),
+            TextButton(
+              onPressed: farm.scheduleBusy
+                  ? null
+                  : () => farm.refreshSchedule(force: true),
+              child: Text(
+                t(farm.scheduleBusy ? 'calls.busy' : 'calls.refresh'),
+              ),
+            ),
+            gap,
             for (final d in all) _card(context, d),
           ],
         ),

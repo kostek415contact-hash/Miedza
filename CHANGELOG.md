@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.16.0
+
+- Terminy naborów ARiMR pobierają się same z gov.pl (raz dziennie).
+- Przedłużenie wniosku o dopłaty zmienia termin w aplikacji.
+- Przy przesuniętym terminie widać starą i nową datę.
+
 ## 0.15.1
 
 - Poprawione pobieranie ortofotomapy; przy błędzie widać jego treść.

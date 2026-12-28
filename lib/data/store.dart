@@ -43,6 +43,11 @@ class Store {
 
   String? get photoDir =>
       path == null ? photoFolder : p.join(p.dirname(path!), 'photos');
+
+  /// The downloaded ARiMR schedule, next to the database.
+  String? get callsFile =>
+      path == null ? null : p.join(p.dirname(path!), 'calls.json');
+
   static final _random = Random.secure();
 
   static String newId() =>

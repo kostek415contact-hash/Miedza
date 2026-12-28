@@ -11,6 +11,7 @@ import '../domain/other_use.dart';
 import '../domain/schemes.dart';
 import '../domain/soil.dart';
 import '../domain/treatment.dart';
+import 'schedule.dart';
 import 'store.dart';
 
 /// Application state: parcels, crops and settings, backed by [Store].
@@ -190,6 +191,36 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  late Schedule? schedule = store.callsFile == null
+      ? null
+      : Schedule.load(File(store.callsFile!));
+  String? scheduleError;
+  bool scheduleBusy = false;
+
+  /// Reads the ARiMR schedule again. Unless [force]d, at most once a day.
+  /// On failure the previous dates stay.
+  Future<void> refreshSchedule({bool force = false}) async {
+    final old = schedule;
+    if (scheduleBusy ||
+        !force &&
+            old != null &&
+            today.difference(old.fetched) < const Duration(days: 1)) {
+      return;
+    }
+    scheduleBusy = true;
+    scheduleError = null;
+    notifyListeners();
+    try {
+      final next = Schedule.after(old, await fetchCalls(), today);
+      schedule = next;
+      if (store.callsFile case final path?) next.save(File(path));
+    } catch (e) {
+      scheduleError = '$e';
+    }
+    scheduleBusy = false;
+    notifyListeners();
+  }
+
   List<Deadline> get dueDates => deadlines(
     today: today,
     parcels: {for (final p in parcels) p.id: p.number},
@@ -197,6 +228,7 @@ class Farm extends ChangeNotifier {
     certificates: certificates,
     soilTests: soilTests,
     fertilisations: fertilisations,
+    calls: schedule?.calls ?? const [],
   );
 
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());

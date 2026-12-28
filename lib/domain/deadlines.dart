@@ -1,3 +1,4 @@
+import 'calls.dart';
 import 'field_work.dart';
 import 'schemes.dart';
 import 'soil.dart';
@@ -31,14 +32,30 @@ List<Deadline> deadlines({
   required List<Certificate> certificates,
   required List<SoilTest> soilTests,
   required List<Fertilisation> fertilisations,
+  List<Call> calls = const [],
 }) {
   final out = <Deadline>[];
   void add(DateTime date, String key, [Map<String, Object> args = const {}]) =>
       out.add(Deadline(date, key, args));
 
+  // ARiMR's own date replaces the rule, so an extension is followed
+  final published = <int, DateTime>{};
+  for (final c in calls.where((c) => c.areaPayment)) {
+    final old = published[c.closes.year];
+    if (old == null || c.closes.isAfter(old)) {
+      published[c.closes.year] = c.closes;
+    }
+  }
   for (final year in [today.year, today.year + 1]) {
     add(DateTime(year, 3, 15), 'due.application_start', {'year': year});
-    add(applicationEnd(year), 'due.application_end', {'year': year});
+    add(published[year] ?? applicationEnd(year), 'due.application_end', {
+      'year': year,
+    });
+  }
+  for (final c in calls.where((c) => c.forFarms && !c.areaPayment)) {
+    final args = {'name': '${c.code} ${c.name}'.trim()};
+    if (c.opens.isAfter(today)) add(c.opens, 'due.call_start', args);
+    add(c.closes, 'due.call_end', args);
   }
 
   // the numbers of the parcels declared for a scheme, per season
