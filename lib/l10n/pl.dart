@@ -510,7 +510,7 @@ const polish = <String, String>{
   'plan.above_limit': 'Plan przekracza limit {kg} kg N/ha',
   'map.title': 'Mapa',
   'map.fetch': 'Pobierz granice działek ({count})',
-  'map.failed': 'Nie udało się pobrać granic: {count}',
+  'map.failed': 'Nie udało się pobrać granic działek: {numbers}. Sprawdź ich identyfikatory.',
   'map.empty': 'Brak granic i zdjęć z lokalizacją. Wpisz identyfikator działki i pobierz granice.',
   'map.ortho': 'Ortofotomapa',
   'map.ortho_note': 'Obraz z Geoportalu (wymaga internetu)',

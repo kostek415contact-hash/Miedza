@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/updater.dart';
 import '../data/uldk.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
@@ -26,6 +29,30 @@ class _MapPageState extends State<MapPage> {
 
   Farm get farm => widget.farm;
 
+  String _orthoUrl = '';
+  Future<Uint8List>? _picture;
+
+  /// Fetched by the app's own downloader, which copes with the GUGiK servers
+  /// marking plain answers as packed. Asked once for each address.
+  Future<Uint8List> _orthoFor(Uri uri) {
+    if ('$uri' != _orthoUrl) {
+      _orthoUrl = '$uri';
+      _picture = download(uri).then((bytes) {
+        final picture =
+            bytes.length > 2 &&
+            (bytes[0] == 255 && bytes[1] == 216 || bytes[0] == 137);
+        if (picture) return Uint8List.fromList(bytes);
+        // the service explains a refusal in words
+        final text = utf8
+            .decode(bytes, allowMalformed: true)
+            .replaceAll(RegExp(r'<[^>]*>|\s+'), ' ')
+            .trim();
+        throw FormatException(text.substring(0, min(200, text.length)));
+      });
+    }
+    return _picture!;
+  }
+
   List<Parcel> get _missing => [
     for (final p in farm.parcels)
       if (p.outline.isEmpty && p.cadastralId.isNotEmpty) p,
@@ -34,25 +61,27 @@ class _MapPageState extends State<MapPage> {
   Future<void> _fetch() async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
-    var failed = 0;
+    final failed = <String>[];
     for (final p in _missing) {
       try {
         final outline = await fetchOutline(p.cadastralId);
         if (!mounted) return;
         if (outline == null) {
-          failed++;
+          failed.add(p.number);
         } else {
           farm.saveParcel(p.withOutline(outline));
         }
       } catch (_) {
-        failed++;
+        failed.add(p.number);
       }
     }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (failed > 0) {
+    if (failed.isNotEmpty) {
       messenger.showSnackBar(
-        SnackBar(content: Text(t('map.failed', {'count': failed}))),
+        SnackBar(
+          content: Text(t('map.failed', {'numbers': failed.join(', ')})),
+        ),
       );
     }
   }
@@ -146,7 +175,10 @@ class _MapPageState extends State<MapPage> {
                 title: Text(t('map.ortho')),
                 subtitle: Text(t('map.ortho_note')),
                 value: _ortho,
-                onChanged: (v) => setState(() => _ortho = v),
+                onChanged: (v) => setState(() {
+                  _ortho = v;
+                  _orthoUrl = '';
+                }),
               ),
               LayoutBuilder(
                 builder: (context, box) {
@@ -168,11 +200,32 @@ class _MapPageState extends State<MapPage> {
                             fit: StackFit.expand,
                             children: [
                               if (_ortho)
-                                Image.network(
-                                  '${view.ortho(min(1600, (width * 2).round()))}',
-                                  fit: BoxFit.fill,
-                                  errorBuilder: (_, _, _) =>
-                                      Center(child: Text(t('map.ortho_error'))),
+                                FutureBuilder<Uint8List>(
+                                  future: _orthoFor(
+                                    view.ortho(min(1600, (width * 2).round())),
+                                  ),
+                                  builder: (context, shot) {
+                                    if (shot.hasError) {
+                                      return Align(
+                                        alignment: Alignment.topCenter,
+                                        child: Text(
+                                          '${t('map.ortho_error')}: ${shot.error}',
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      );
+                                    }
+                                    final bytes = shot.data;
+                                    return bytes == null
+                                        ? const Align(
+                                            alignment: Alignment.topCenter,
+                                            child: LinearProgressIndicator(),
+                                          )
+                                        : Image.memory(
+                                            bytes,
+                                            fit: BoxFit.fill,
+                                            gaplessPlayback: true,
+                                          );
+                                  },
                                 ),
                               CustomPaint(
                                 painter: _Painter(

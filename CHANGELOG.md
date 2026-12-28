@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.15.1
+
+- Poprawione pobieranie ortofotomapy; przy błędzie widać jego treść.
+- Przy błędzie pobierania granic widać numery działek.
+
 ## 0.15.0
 
 - Mapa z granicami działek i ortofotomapą.
