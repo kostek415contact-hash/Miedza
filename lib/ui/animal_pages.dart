@@ -9,7 +9,8 @@ import 'widgets.dart';
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
-String _what(AnimalEvent e) =>
+/// One line that names an event.
+String animalTitle(AnimalEvent e) =>
     '${t('animal.kind.${e.kind.name}')} · ${e.species == Species.cattle ? e.tag : t('animal.heads', {'count': e.count})}';
 
 class AnimalsPage extends StatelessWidget {
@@ -64,7 +65,7 @@ class AnimalsPage extends StatelessWidget {
             for (final e in waiting)
               Card(
                 child: ListTile(
-                  title: Text(_what(e)),
+                  title: Text(animalTitle(e)),
                   subtitle: Text(
                     t('animal.by', {'date': formatDate(e.reportBy!)}),
                     style: e.reportBy!.isBefore(farm.today)
@@ -97,7 +98,7 @@ class AnimalsPage extends StatelessWidget {
             for (final e in inOrder(events).reversed)
               Card(
                 child: ListTile(
-                  title: Text(_what(e)),
+                  title: Text(animalTitle(e)),
                   subtitle: Text(
                     [
                       formatDate(e.date),

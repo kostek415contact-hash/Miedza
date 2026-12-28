@@ -40,7 +40,7 @@ Rób tak tylko dla pliku z Releases tego repozytorium.
 
 ## Aktualizacje
 Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o instalację
-(wyłącznik i przycisk ręczny są w **Ustawieniach**). Przed instalacją zapisuje kopię bazy
+(wyłącznik i przycisk ręczny są w **Więcej → Ustawienia**). Przed instalacją zapisuje kopię bazy
 `before-update.db` obok bazy.
 
 - Wersje 0.1.0 i 0.1.1 trzeba raz zaktualizować ręcznie.
@@ -50,8 +50,9 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 - Windows: działa dla wersji z instalatora.
 
 ## Pierwsze kroki
-Menu: **Pola**, **Historia**, **Normy**, **Ustawienia** (na telefonie na dole, na
-komputerze z boku).
+Menu na telefonie (na dole): **Dziennik**, **Pola**, **+**, **Zwierzęta**, **Więcej**. Na
+komputerze jest z boku i ma też **Mapę**. Przycisk **+** dodaje oprysk, nawożenie, pracę w
+polu, zdarzenie w stadzie lub zdjęcie.
 
 1. **Pola → Dodaj działkę:** numer działki ewidencyjnej, powierzchnia w hektarach,
    obręb i gmina. Po wpisaniu identyfikatora (np. `302807_2.0026.236`) przycisk
@@ -59,20 +60,20 @@ komputerze z boku).
    usługi ULDK. Powierzchnię z mapy porównaj z ewidencją.
 2. **Dodaj uprawę:** nazwa, rodzaj plonu, data siewu. Na działce może być kilka upraw,
    a jedna uprawa może leżeć na kilku działkach.
-3. **Zakończ uprawę:** zbiór, przyoranie albo likwidacja. Uprawa trafia do **Historii**.
+3. **Zakończ uprawę:** zbiór, przyoranie albo likwidacja. Uprawa trafia do **Więcej → Zakończone uprawy**.
 4. **Sezon** zmieniasz strzałkami nad listą działek.
-5. **Ustawienia:** motywy Las, Noc, Słońce i OLED.
+5. **Więcej → Ustawienia:** motywy Łąka, Noc, Słońce, OLED i Miedź.
 
 Telefon i komputer mają na razie osobne dane.
 
 ## Opryski i kopia zapasowa
 
-- **Opryski** → **Dodaj zabieg**. Numer zezwolenia, dawkę i karencję aplikacja pamięta po nazwie środka.
+- **+** → **Oprysk**. Numer zezwolenia, dawkę i karencję aplikacja pamięta po nazwie środka.
 - Karencję wpisujesz z etykiety. Aplikacja pokazuje, od kiedy wolno zbierać.
-- **Eksport z przedziału dat** zapisuje plik CSV.
-- **Ustawienia** → **Zrób kopię zapasową**. Kopię trzymaj poza urządzeniem.
+- **Więcej → Eksport z przedziału dat** zapisuje plik CSV.
+- **Więcej → Ustawienia** → **Zrób kopię zapasową**. Kopię trzymaj poza urządzeniem.
 
-Rejestr środków pochodzi z plików MRiRW (gov.pl). W aplikacji odświeża go **Ustawienia** →
+Rejestr środków pochodzi z plików MRiRW (gov.pl). W aplikacji odświeża go **Więcej → Ustawienia** →
 **Odśwież bazę środków**. Aby odświeżyć kopię wbudowaną w instalator, pobierz oba pliki
 i uruchom `python3 tools/register.py rejestr_sor_….xlsx Rejestr_zastosowanie.xlsx`
 (wymaga `openpyxl`).

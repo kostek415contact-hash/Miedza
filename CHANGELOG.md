@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.19.0
+
+- Nowy wygląd i motywy: Łąka, Noc, Słońce, OLED, Miedź.
+- Dolne menu: Dziennik, Pola, przycisk „+”, Zwierzęta, Więcej.
+- Moje pola: karty upraw z kształtem działki i najbliższym terminem.
+- Dziennik: wszystkie prace, opryski, nawozy, zdarzenia i zdjęcia w kolejności dni.
+- Ewidencja, eksport, ustawienia i pozostałe ekrany są w „Więcej”.
+
 ## 0.18.0
 
 - Powiadomienia o terminach na telefonie: zgłoszenia zwierząt, dopłaty i nabory, karencja, badania, ekoschematy.

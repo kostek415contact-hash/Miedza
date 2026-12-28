@@ -21,7 +21,7 @@ Skrypt zapyta o e-mail konta. Możesz nacisnąć sam Enter i utworzyć pierwsze 
 w aplikacji. Na koniec pokaże adres.
 
 ## 3. Zaloguj się w aplikacji
-**Ustawienia → Synchronizacja z serwerem**: adres (np. `192.168.1.101:8095`),
+**Więcej → Synchronizacja z serwerem**: adres (np. `192.168.1.101:8095`),
 e-mail, hasło. Na nowym serwerze bez konta naciśnij **Utwórz pierwsze konto**
 (działa tylko raz). Zacznij od urządzenia, na którym masz dane, potem zaloguj drugie.
 Nie wpisuj tych samych działek osobno na obu przed pierwszą synchronizacją, bo

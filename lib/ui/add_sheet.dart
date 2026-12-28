@@ -1,0 +1,197 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../domain/field_work.dart';
+import '../domain/models.dart';
+import '../l10n/strings.dart';
+import 'animal_pages.dart';
+import 'farm_icons.dart';
+import 'fertilisation_form.dart';
+import 'photo_pages.dart';
+import 'treatment_form.dart';
+import 'work_pages.dart';
+
+const workIcons = {
+  WorkKind.ploughing: 'plow',
+  WorkKind.cultivation: 'harrow',
+  WorkKind.sowing: 'seed',
+  WorkKind.harrowing: 'harrow',
+  WorkKind.rolling: 'roller',
+  WorkKind.weeding: 'weed',
+  WorkKind.mowing: 'mower',
+  WorkKind.irrigation: 'water',
+  WorkKind.harvest: 'harvest',
+  WorkKind.other: 'other',
+};
+
+/// "What did you do?": every kind of entry one tap away.
+Future<void> showAddSheet(BuildContext context, Farm farm) async {
+  final choice = await showModalBottomSheet<Object>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => const _AddSheet(),
+  );
+  if (choice == null || !context.mounted) return;
+  void open(Widget page) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+  switch (choice) {
+    case 'spray':
+      open(TreatmentForm(farm: farm));
+    case 'fertilisation':
+      open(FertilisationForm(farm: farm));
+    case 'animal':
+      open(AnimalForm(farm: farm));
+    case 'photo':
+      open(PhotosPage(farm: farm));
+    case final WorkKind kind:
+      final crop = await _pickCrop(context, farm);
+      if (crop == null || !context.mounted) return;
+      open(WorkForm(farm: farm, cropId: crop.id, kind: kind));
+  }
+}
+
+/// The crop a field work was done on; not asked when there is only one.
+Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
+  final crops = [
+    for (final c in farm.crops)
+      if (c.season == farm.season && !c.ended) c,
+  ];
+  if (crops.isEmpty) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t('add.no_crops'))));
+    return null;
+  }
+  if (crops.length == 1) return crops.single;
+  final numbers = {for (final p in farm.parcels) p.id: p.number};
+  return showDialog<Crop>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(t('add.which_crop')),
+      children: [
+        for (final c in crops)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, c),
+            child: Text(
+              '${c.name} · ${c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ')}',
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _AddSheet extends StatelessWidget {
+  const _AddSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(Object, String, String)>[
+      ('spray', 'spray', t('work.spray')),
+      ('fertilisation', 'spread', t('work.fertilisation')),
+      for (final k in WorkKind.values)
+        if (k != WorkKind.other) (k, workIcons[k]!, t('work.kind.${k.name}')),
+      (WorkKind.other, 'other', t('add.other_work')),
+      ('animal', 'cow', t('add.animal')),
+      ('photo', 'cam', t('add.photo')),
+    ];
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t('add.title'), style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            TileGrid(
+              children: [
+                for (final (value, icon, label) in items)
+                  MenuTile(
+                    icon: icon,
+                    label: label,
+                    onTap: () => Navigator.pop(context, value),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Three tiles in a row, more on a wide screen.
+class TileGrid extends StatelessWidget {
+  const TileGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final columns = (box.maxWidth / 150).floor().clamp(3, 6);
+      final width = (box.maxWidth - 8 * (columns - 1)) / columns;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final child in children) SizedBox(width: width, child: child),
+        ],
+      );
+    },
+  );
+}
+
+class MenuTile extends StatelessWidget {
+  const MenuTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  /// A [FarmIcon] name or a Material [IconData].
+  final Object icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 84),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                switch (icon) {
+                  final IconData data => Icon(data, size: 30, color: color),
+                  final name => FarmIcon(
+                    name as String,
+                    size: 32,
+                    color: color,
+                  ),
+                },
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

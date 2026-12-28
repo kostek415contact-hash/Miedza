@@ -174,11 +174,15 @@ class WorkForm extends StatefulWidget {
     required this.farm,
     required this.cropId,
     this.work,
+    this.kind,
   });
 
   final Farm farm;
   final String cropId;
   final Work? work;
+
+  /// What a new entry starts as.
+  final WorkKind? kind;
 
   @override
   State<WorkForm> createState() => _WorkFormState();
@@ -186,7 +190,7 @@ class WorkForm extends StatefulWidget {
 
 class _WorkFormState extends State<WorkForm> {
   late final w = widget.work;
-  late WorkKind _kind = w?.kind ?? WorkKind.ploughing;
+  late WorkKind _kind = w?.kind ?? widget.kind ?? WorkKind.ploughing;
   late DateTime _date = w?.date ?? widget.farm.today;
   late bool _done = w?.done ?? true;
   late final _note = TextEditingController(text: w?.note);

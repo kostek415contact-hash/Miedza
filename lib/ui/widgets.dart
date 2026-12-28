@@ -13,7 +13,8 @@ class PageBody extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      // room below for the round button of the bottom bar
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),

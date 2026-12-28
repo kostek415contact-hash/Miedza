@@ -38,6 +38,7 @@ void main() {
     expect(farm.crops.single.eppo, 'TRZAW');
     expect(farm.crops.single.plotLabel, 'A');
 
+    await tap('Więcej');
     await tap('Ewidencja');
     await tap('Dodaj zabieg');
     await type('Środek', 'Testowy');
@@ -55,6 +56,8 @@ void main() {
     expect(find.widgetWithText(TextFormField, '1,5'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
     await tap('Pola');
     expect(
       find.textContaining('Karencja: zbiór od 17.05.2027'),
@@ -69,7 +72,8 @@ void main() {
     expect(farm.crops.single.ended, isTrue);
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 
-    await tap('Historia');
+    await tap('Więcej');
+    await tap('Zakończone uprawy');
     expect(find.textContaining('pszenica ozima · 4,20 ha'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

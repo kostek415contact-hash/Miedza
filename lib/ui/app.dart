@@ -5,11 +5,13 @@ import '../data/notifier.dart';
 import '../data/sync.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
+import 'add_sheet.dart';
 import 'animal_pages.dart';
+import 'farm_icons.dart';
 import 'fields_page.dart';
-import 'history_page.dart';
-import 'info_pages.dart';
-import 'records_page.dart';
+import 'journal_page.dart';
+import 'map_page.dart';
+import 'more_page.dart';
 import 'sync_bar.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
@@ -48,7 +50,8 @@ class _Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<_Shell> {
-  int _index = 0;
+  /// Fields are where the app starts.
+  int _index = 1;
   late final _sync = SyncStatus(
     Sync(widget.farm),
     idle: () => mounted && !Navigator.of(context).canPop(),
@@ -89,32 +92,34 @@ class _ShellState extends State<_Shell> {
     super.dispose();
   }
 
-  static const _icons = [
-    Icons.grass,
-    Icons.water_drop,
-    Icons.history,
-    Icons.pets,
-    Icons.settings,
+  /// Icon (a [FarmIcon] name or Material data) and label of each place.
+  static const _places = <(Object, String)>[
+    (Icons.menu_book_outlined, 'nav.journal'),
+    ('field', 'nav.fields'),
+    ('cow', 'nav.animals'),
+    (Icons.grid_view, 'nav.more'),
+    ('map', 'map.title'),
   ];
-  static const _labels = [
-    'nav.fields',
-    'nav.records',
-    'nav.history',
-    'nav.animals',
-    'nav.settings',
-  ];
+
+  static Widget _icon(Object icon) => switch (icon) {
+    final IconData data => Icon(data),
+    final name => Builder(builder: (_) => FarmIcon(name as String, size: 26)),
+  };
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.farm,
     builder: (context, _) {
       final farm = widget.farm;
+      final wide = MediaQuery.sizeOf(context).width >= 800;
+      // the map has its own place only beside the wide menu
+      if (!wide && _index == 4) _index = 1;
       final page = [
+        JournalPage(farm: farm),
         FieldsPage(farm: farm),
-        RecordsPage(farm: farm),
-        HistoryPage(farm: farm),
         AnimalsPage(farm: farm),
-        SettingsPage(farm: farm, sync: _sync),
+        MorePage(farm: farm, sync: _sync),
+        MapPage(farm: farm),
       ][_index];
       void select(int i) => setState(() => _index = i);
       final body = Column(
@@ -123,7 +128,16 @@ class _ShellState extends State<_Shell> {
           Expanded(child: page),
         ],
       );
-      if (MediaQuery.sizeOf(context).width >= 800) {
+      final colors = Theme.of(context).colorScheme;
+      final add = FloatingActionButton(
+        tooltip: t('add.action'),
+        backgroundColor: colors.tertiary,
+        foregroundColor: colors.onTertiary,
+        shape: const CircleBorder(),
+        onPressed: () => showAddSheet(context, farm),
+        child: const Icon(Icons.add, size: 32),
+      );
+      if (wide) {
         return Scaffold(
           body: Row(
             children: [
@@ -131,11 +145,13 @@ class _ShellState extends State<_Shell> {
                 selectedIndex: _index,
                 onDestinationSelected: select,
                 labelType: NavigationRailLabelType.all,
+                indicatorColor: colors.secondaryContainer,
+                leading: add,
                 destinations: [
-                  for (var i = 0; i < _labels.length; i++)
+                  for (final (icon, label) in _places)
                     NavigationRailDestination(
-                      icon: Icon(_icons[i]),
-                      label: Text(t(_labels[i])),
+                      icon: _icon(icon),
+                      label: Text(t(label)),
                     ),
                 ],
               ),
@@ -146,16 +162,52 @@ class _ShellState extends State<_Shell> {
       }
       return Scaffold(
         body: body,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: select,
-          destinations: [
-            for (var i = 0; i < _labels.length; i++)
-              NavigationDestination(
-                icon: Icon(_icons[i]),
-                label: t(_labels[i]),
-              ),
-          ],
+        floatingActionButton: add,
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: BottomAppBar(
+          height: 72,
+          padding: EdgeInsets.zero,
+          color: colors.surfaceContainer,
+          child: Row(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                // room for the round button in the middle
+                if (i == 2) const SizedBox(width: 72),
+                Expanded(
+                  child: InkResponse(
+                    onTap: () => select(i),
+                    child: IconTheme(
+                      data: IconThemeData(
+                        color: i == _index
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                        size: 26,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _icon(_places[i].$1),
+                          Text(
+                            t(_places[i].$2),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: i == _index
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: i == _index
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     },
