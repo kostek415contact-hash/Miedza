@@ -52,10 +52,13 @@ Podstawa: rozp. MRiRW, Dz.U. 2023 poz. 493 ze zm.
 | Wykaz nawozów (MRiRW) | nazwy nawozów | [U] xlsx | |
 | Kody EPPO | kody upraw | [U] pobranie po rejestracji | Open Data Licence, sprawdzić przed dodaniem do repozytorium |
 | IMGW | pogoda przy oprysku (opcjonalnie) | darmowe API bez klucza | dane ze stacji, nie z pola; regulamin |
-| Mobilna ARiMR, eWniosekPlus | zdjęcia i wniosek | nie znalazłem API | zostaje ręcznie |
+| eWniosekPlus | działki i uprawy | [U] eksport i import plików GML | układ pliku sprawdzić na prawdziwym przykładzie; API nie znalazłem |
+| eDWIN | dane ze stacji pogodowych | [U] otwarte API, niesprawdzone | API do zapisu zabiegów nie znalazłem |
+| Mobilna ARiMR | zdjęcia | nie znalazłem API | zostaje ręcznie |
 
 Linki:
 - https://www.gov.pl/web/arimr/api--portal-irzplus
+- https://www.gov.pl/web/arimr/komunikat-z-dn-25052026-r
 - https://uldk.gugik.gov.pl
 - https://www.gov.pl/web/rolnictwo/rejestr-rodkow-ochrony-roslin
 - https://www.gov.pl/web/rolnictwo/wykaz-nawozow-i-srodkow-wspomagajacych-uprawe-roslin

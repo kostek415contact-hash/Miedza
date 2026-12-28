@@ -1,13 +1,40 @@
 # Plan
 
-- [x] 0.1: działki, uprawy (kilka na działce, jedna na kilku działkach), zakończenie uprawy, sezony, motywy, lista przepisów, zapis lokalny.
-- [ ] Opryski z importem rejestru środków ochrony roślin, karencja, eksport z przedziału dat.
-- [ ] Kopia zapasowa i synchronizacja z własnym serwerem (PocketBase).
+## Zrobione
+
+- [x] Działki i uprawy (kilka na działce, jedna na kilku działkach), zakończenie uprawy, sezony, motywy, lista przepisów (0.1).
+- [x] Automatyczne aktualizacje i uzupełnianie formularzy (0.1).
+- [x] Ewidencja oprysków, karencja, eksport z przedziału dat do CSV, kopia zapasowa (0.2).
+- [x] Rejestr środków ochrony roślin z odświeżaniem i etykietami (0.3).
+
+## Do zrobienia
+
+W tej kolejności:
+
+- [ ] Integracje, które nie wymagają konta: pogoda z IMGW przy oprysku, działki i uprawy z pliku GML z eWniosekPlus.
+- [ ] Synchronizacja telefon–komputer przez własny serwer (PocketBase).
+- [ ] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte.
 - [ ] Kolejność prac i nawożenie.
-- [ ] Zdjęcia geotagowane, granice działek z ULDK.
-- [ ] Asystent AI (niżej).
-- [ ] Ekoschematy i terminy, sprzęt i szkolenia.
+- [ ] Zdjęcia geotagowane, granice działek na mapie.
+- [ ] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń.
 - [ ] Zwierzęta i IRZplus.
+- [ ] Asystent AI (niżej).
+
+## Integracje
+
+| System | Co daje | Stan |
+|---|---|---|
+| Rejestr środków (MRiRW) | środki, dawki, etykiety | działa |
+| ULDK (GUGiK) | dane i granice działek | pobieranie danych działa, granice na mapie do zrobienia |
+| IMGW | pogoda przy oprysku | do zrobienia |
+| eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | do zrobienia, potrzebny przykładowy plik |
+| eDWIN | dane ze stacji pogodowych | do zrobienia |
+| EPPO | kody upraw | do zrobienia, najpierw licencja |
+| Wykaz nawozów (MRiRW) | nazwy nawozów | razem z nawożeniem |
+| IRZplus (ARiMR) | zwierzęta i zdarzenia | razem z modułem zwierząt, potrzebne konto |
+| Mobilna ARiMR | zdjęcia | nie znaleziono API |
+
+Przed każdą wysyłką lub zmianą danych w urzędowym systemie aplikacja pokazuje ostrzeżenie (co i gdzie się zmieni, Miedza nie jest aplikacją urzędową) i czeka na zgodę.
 
 ## Asystent AI
 
