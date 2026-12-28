@@ -38,8 +38,19 @@ Pobierz `miedza-WERSJA-windows-setup.exe` i uruchom. Instalator nie jest podpisa
 więc Windows może pokazać ostrzeżenie SmartScreen: **Więcej informacji → Uruchom mimo to**.
 Rób tak tylko dla pliku z Releases tego repozytorium.
 
+## Aktualizacje
+Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o instalację
+(wyłącznik i przycisk ręczny są w **Ustawieniach**). Przed instalacją zapisuje kopię bazy
+`before-update.db` obok bazy.
+
+- Wersje 0.1.0 i 0.1.1 trzeba raz zaktualizować ręcznie.
+- Android: wymaga [klucza podpisu](#klucz-podpisu-androida). System poprosi o zgodę na
+  instalowanie z aplikacji Miedza.
+- Linux: działa po instalacji przez `install.sh`.
+- Windows: działa dla wersji z instalatora.
+
 ## Pierwsze kroki
-Menu: **Pola**, **Historia**, **Normy**, **Wygląd** (na telefonie na dole, na
+Menu: **Pola**, **Historia**, **Normy**, **Ustawienia** (na telefonie na dole, na
 komputerze z boku).
 
 1. **Pola → Dodaj działkę:** numer działki ewidencyjnej, powierzchnia w hektarach,
@@ -48,7 +59,7 @@ komputerze z boku).
    a jedna uprawa może leżeć na kilku działkach.
 3. **Zakończ uprawę:** zbiór, przyoranie albo likwidacja. Uprawa trafia do **Historii**.
 4. **Sezon** zmieniasz strzałkami nad listą działek.
-5. **Wygląd:** motywy Las, Noc, Słońce i OLED.
+5. **Ustawienia:** motywy Las, Noc, Słońce i OLED.
 
 Telefon i komputer mają na razie osobne dane.
 

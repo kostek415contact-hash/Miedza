@@ -22,3 +22,4 @@ Name: "{autodesktop}\Miedza"; Filename: "{app}\miedza.exe"
 
 [Run]
 Filename: "{app}\miedza.exe"; Description: "Miedza"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\miedza.exe"; Flags: nowait skipifnotsilent

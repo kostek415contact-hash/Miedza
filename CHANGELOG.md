@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.1.2
+
+- Automatyczne aktualizacje z Releases: pytanie przy starcie i przycisk w Ustawieniach.
+- Przed aktualizacją powstaje kopia bazy `before-update.db`.
+
 ## 0.1.1
 
 - Instalacja na Linuksie skryptem `install.sh` (ikona w menu).

@@ -6,11 +6,15 @@ import 'fields_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
 import 'theme.dart';
+import 'update_dialog.dart';
 
 class MiedzaApp extends StatelessWidget {
-  const MiedzaApp({super.key, required this.farm});
+  const MiedzaApp({super.key, required this.farm, this.checkUpdates = false});
 
   final Farm farm;
+
+  /// Off in tests, which have no network.
+  final bool checkUpdates;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -22,15 +26,16 @@ class MiedzaApp extends StatelessWidget {
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: _Shell(farm: farm),
+      home: _Shell(farm: farm, checkUpdates: checkUpdates),
     ),
   );
 }
 
 class _Shell extends StatefulWidget {
-  const _Shell({required this.farm});
+  const _Shell({required this.farm, required this.checkUpdates});
 
   final Farm farm;
+  final bool checkUpdates;
 
   @override
   State<_Shell> createState() => _ShellState();
@@ -39,11 +44,21 @@ class _Shell extends StatefulWidget {
 class _ShellState extends State<_Shell> {
   int _index = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.checkUpdates && widget.farm.autoUpdate) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => checkForUpdate(context, widget.farm),
+      );
+    }
+  }
+
   static const _icons = [
     Icons.grass,
     Icons.history,
     Icons.gavel,
-    Icons.palette,
+    Icons.settings,
   ];
   static const _labels = [
     'nav.fields',

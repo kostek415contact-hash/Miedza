@@ -1,12 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Local record store. The columns mirror the server collection planned for
 /// synchronisation (kind, rid, data, deleted, rev, updated).
 class Store {
-  Store(this._db) {
+  Store(this._db, [this.path]) {
     _db.execute('''
       CREATE TABLE IF NOT EXISTS records (
         kind TEXT NOT NULL,
@@ -20,10 +22,11 @@ class Store {
       )''');
   }
 
-  factory Store.open(String path) => Store(sqlite3.open(path));
+  factory Store.open(String path) => Store(sqlite3.open(path), path);
   factory Store.memory() => Store(sqlite3.openInMemory());
 
   final Database _db;
+  final String? path;
   static final _random = Random.secure();
 
   static String newId() =>
@@ -57,6 +60,15 @@ class Store {
         row['rid'] as String: (jsonDecode(row['data'] as String) as Map)
             .cast<String, Object?>(),
     };
+  }
+
+  /// Copy of the database next to it, taken before an update.
+  void backup() {
+    final from = path;
+    if (from == null) return;
+    final to = File(p.join(p.dirname(from), 'before-update.db'));
+    if (to.existsSync()) to.deleteSync();
+    _db.execute('VACUUM INTO ?', [to.path]);
   }
 
   void close() => _db.close();

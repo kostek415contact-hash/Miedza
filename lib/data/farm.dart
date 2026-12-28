@@ -10,12 +10,14 @@ class Farm extends ChangeNotifier {
     final saved = store.all('setting')['app'];
     season = saved?['season'] as int? ?? _clock().year;
     theme = saved?['theme'] as String? ?? 'forest';
+    autoUpdate = saved?['autoUpdate'] as bool? ?? true;
   }
 
   final Store store;
   final DateTime Function() _clock;
   late int season;
   late String theme;
+  late bool autoUpdate;
 
   DateTime get today {
     final now = _clock();
@@ -66,8 +68,16 @@ class Farm extends ChangeNotifier {
     _saveSettings();
   }
 
-  void _saveSettings() =>
-      _put('setting', 'app', {'season': season, 'theme': theme});
+  void setAutoUpdate(bool value) {
+    autoUpdate = value;
+    _saveSettings();
+  }
+
+  void _saveSettings() => _put('setting', 'app', {
+    'season': season,
+    'theme': theme,
+    'autoUpdate': autoUpdate,
+  });
 
   void _put(String kind, String id, Map<String, Object?> data) {
     store.put(kind, id, data);

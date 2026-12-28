@@ -12,7 +12,8 @@ Future<void> main() async {
   try {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    runApp(MiedzaApp(farm: Farm(Store.open(p.join(dir.path, 'miedza.db')))));
+    final store = Store.open(p.join(dir.path, 'miedza.db'));
+    runApp(MiedzaApp(farm: Farm(store), checkUpdates: true));
   } catch (error) {
     runApp(
       MaterialApp(

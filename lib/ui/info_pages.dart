@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../l10n/strings.dart';
+import '../version.dart';
 import 'theme.dart';
+import 'update_dialog.dart';
 import 'widgets.dart';
 
 class NormsPage extends StatelessWidget {
@@ -54,6 +56,18 @@ class SettingsPage extends StatelessWidget {
               onTap: () => farm.setTheme(e.key),
             ),
           ),
+        gap,
+        SwitchListTile(
+          title: Text(t('update.at_start')),
+          value: farm.autoUpdate,
+          onChanged: farm.setAutoUpdate,
+        ),
+        OutlinedButton(
+          onPressed: () => checkForUpdate(context, farm, manual: true),
+          child: Text(t('update.check')),
+        ),
+        gap,
+        Text(t('settings.version', {'version': appVersion})),
       ],
     ),
   );
