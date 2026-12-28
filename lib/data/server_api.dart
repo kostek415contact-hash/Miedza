@@ -65,10 +65,13 @@ Future<Map<String, Object?>> callServer(
       }
       final response = await request.close();
       final text = await utf8.decodeStream(response);
-      if (response.statusCode != 200) {
+      if (response.statusCode < 200 || response.statusCode > 299) {
         throw ServerException(response.statusCode);
       }
-      return (jsonDecode(text) as Map).cast<String, Object?>();
+      // 204 comes without a body
+      return text.isEmpty
+          ? <String, Object?>{}
+          : (jsonDecode(text) as Map).cast<String, Object?>();
     }().timeout(const Duration(seconds: 30));
   } finally {
     client.close(force: true);

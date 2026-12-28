@@ -44,7 +44,7 @@ class FakeServer {
     var status = 200;
     Object answer = {};
     if (q.uri.path == '/api/realtime') {
-      // the subscription
+      status = 204; // as PocketBase answers to a subscription
     } else if (q.uri.path.endsWith('/users/records')) {
       if (accounts > 0) status = 400;
       accounts++;

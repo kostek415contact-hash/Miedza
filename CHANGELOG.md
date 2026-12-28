@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.7.1
+
+- Naprawione natychmiastowe pobieranie zmian z drugiego urządzenia.
+
 ## 0.7.0
 
 - Zmiana z drugiego urządzenia przychodzi od razu, a pasek u góry pokazuje stan synchronizacji.
