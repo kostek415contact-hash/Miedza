@@ -48,6 +48,25 @@ class Sync {
     _store.setLocal('token', r['token'] as String);
   }
 
+  /// Works only while the server has no account at all.
+  Future<void> createAccount(
+    String address,
+    String email,
+    String password,
+  ) async {
+    await callServer(
+      normalizeServer(address),
+      'POST',
+      '$_users/records',
+      body: {
+        'email': email.trim(),
+        'password': password,
+        'passwordConfirm': password,
+      },
+    );
+    await login(address, email, password);
+  }
+
   void logout() => _store.setLocal('token', '');
 
   Future<SyncResult>? _running;

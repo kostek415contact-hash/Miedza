@@ -57,6 +57,23 @@ class SyncStatus extends ChangeNotifier {
     if (sync.loggedIn) await now();
   }
 
+  Future<void> createAccount(
+    String address,
+    String email,
+    String password,
+  ) async {
+    await _attempt(() async {
+      await sync.createAccount(address, email, password);
+      return null;
+    });
+    // the same answers mean something else here than at a login
+    if (!sync.loggedIn && message?.key == 'sync.error.rejected') {
+      message = (key: 'sync.error.create', args: const {});
+      notifyListeners();
+    }
+    if (sync.loggedIn) await now();
+  }
+
   void logout() {
     sync.logout();
     message = null;
@@ -79,7 +96,7 @@ class SyncStatus extends ChangeNotifier {
       );
     } on ServerException catch (e) {
       message = switch (e.status) {
-        400 => (key: 'sync.error.rejected', args: const {}),
+        400 || 403 => (key: 'sync.error.rejected', args: const {}),
         401 => (key: 'sync.error.session', args: const {}),
         _ => (key: 'sync.error.server', args: {'status': e.status}),
       };

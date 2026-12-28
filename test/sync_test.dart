@@ -13,6 +13,7 @@ class FakeServer {
   late HttpServer _http;
   final records = <Map<String, Object?>>[];
   var _clock = 0;
+  var accounts = 0;
 
   Future<String> start() async {
     _http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -31,7 +32,10 @@ class FakeServer {
         : (jsonDecode(text) as Map).cast<String, Object?>();
     var status = 200;
     Object answer = {};
-    if (q.uri.path.contains('/users/')) {
+    if (q.uri.path.endsWith('/users/records')) {
+      if (accounts > 0) status = 400;
+      accounts++;
+    } else if (q.uri.path.contains('/users/')) {
       answer = {
         'token': 't',
         'record': {'id': 'u1'},
@@ -176,6 +180,17 @@ void main() {
     final opened = Store.open(copy.path);
     expect(opened.local('token'), isEmpty);
     opened.close();
+  });
+
+  test('only the first account can be created from the app', () async {
+    if (real != null) return; // the CI checks it while starting the server
+    fake.accounts = 0;
+    await onPhone.createAccount(url, email, password);
+    expect(onPhone.loggedIn, isTrue);
+    await expectLater(
+      onComputer.createAccount(url, 'b@example.com', password),
+      throwsA(isA<ServerException>()),
+    );
   });
 
   test('plain http only at home', () {

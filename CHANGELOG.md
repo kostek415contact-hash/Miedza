@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.6.1
+
+- Pierwsze konto na serwerze można utworzyć w aplikacji. Na serwerze z 0.6.0 uruchom jeszcze raz skrypt instalacyjny.
+
 ## 0.6.0
 
 - Synchronizacja telefon–komputer przez własny serwer ([instrukcja](docs/SERWER.md)).

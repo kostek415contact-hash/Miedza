@@ -31,6 +31,15 @@ class _SyncPageState extends State<SyncPage> {
     if (mounted && widget.status.sync.loggedIn) _password.clear();
   }
 
+  Future<void> _create() async {
+    await widget.status.createAccount(
+      _server.text,
+      _email.text,
+      _password.text,
+    );
+    if (mounted && widget.status.sync.loggedIn) _password.clear();
+  }
+
   Widget _field(
     TextEditingController controller,
     String label, {
@@ -96,6 +105,11 @@ class _SyncPageState extends State<SyncPage> {
               FilledButton(
                 onPressed: status.busy ? null : _login,
                 child: Text(t('sync.login')),
+              ),
+              gap,
+              OutlinedButton(
+                onPressed: status.busy ? null : _create,
+                child: Text(t('sync.create')),
               ),
             ],
             if (status.busy) ...[gap, const LinearProgressIndicator()],

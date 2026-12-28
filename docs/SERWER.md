@@ -17,11 +17,13 @@ pct enter NUMER
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer.sh)"
 ```
 
-Skrypt zapyta o e-mail i hasło konta do aplikacji. Na koniec pokaże adres.
+Skrypt zapyta o e-mail konta. Możesz nacisnąć sam Enter i utworzyć pierwsze konto
+w aplikacji. Na koniec pokaże adres.
 
 ## 3. Zaloguj się w aplikacji
 **Ustawienia → Synchronizacja z serwerem**: adres (np. `192.168.1.101:8095`),
-e-mail, hasło. Zacznij od urządzenia, na którym masz dane, potem zaloguj drugie.
+e-mail, hasło. Na nowym serwerze bez konta naciśnij **Utwórz pierwsze konto**
+(działa tylko raz). Zacznij od urządzenia, na którym masz dane, potem zaloguj drugie.
 Nie wpisuj tych samych działek osobno na obu przed pierwszą synchronizacją, bo
 pojawią się dwa razy.
 

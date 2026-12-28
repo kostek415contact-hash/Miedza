@@ -9,7 +9,7 @@ PORT=${MIEDZA_PORT:-8095}
 VER=${VER:-0.43.3}
 BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
-MIGRATION=1798000000_miedza.js
+MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 [ -e /etc/pve ] && fail "to jest host Proxmox. Wejdź do kontenera: pct enter NUMER"
@@ -35,8 +35,10 @@ if [ ! -x "$DIR/pocketbase" ]; then
   rm -rf "$tmp"
 fi
 
-curl -fsSL -o "$DIR/pb_migrations/$MIGRATION" "$SOURCE/$MIGRATION"
-chmod 644 "$DIR/pb_migrations/$MIGRATION"
+for m in $MIGRATIONS; do
+  curl -fsSL -o "$DIR/pb_migrations/$m" "$SOURCE/$m"
+  chmod 644 "$DIR/pb_migrations/$m"
+done
 
 cat > /etc/systemd/system/miedza.service <<UNIT
 [Unit]
@@ -66,7 +68,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 [ -n "$up" ] || fail "serwer nie wstał. Zobacz: journalctl -u miedza -n 30"
 
-printf 'E-mail konta do aplikacji (sam Enter = bez nowego konta): '
+printf 'E-mail konta do aplikacji (sam Enter = bez konta, pierwsze utworzysz w aplikacji): '
 read -r email || email=""
 if [ -n "$email" ]; then
   printf 'Hasło (minimum 8 znaków, nie będzie widoczne): '
