@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
+import '../domain/checks.dart';
 import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
@@ -30,10 +31,22 @@ class _Product {
 }
 
 class TreatmentForm extends StatefulWidget {
-  const TreatmentForm({super.key, required this.farm, this.treatment});
+  const TreatmentForm({
+    super.key,
+    required this.farm,
+    this.treatment,
+    this.copyOf,
+    this.cropId,
+  });
 
   final Farm farm;
   final Treatment? treatment;
+
+  /// A new treatment filled with the mix and reason of an earlier one.
+  final Treatment? copyOf;
+
+  /// Preselected crop for a new treatment.
+  final String? cropId;
 
   @override
   State<TreatmentForm> createState() => _TreatmentFormState();
@@ -51,8 +64,13 @@ class _TreatmentFormState extends State<TreatmentForm> {
   late final Map<String, String> _numbers = {
     for (final p in widget.farm.parcels) p.id: p.number,
   };
+
+  /// The treatment the mix and reason come from.
+  late final from = old ?? widget.copyOf;
   late String? _cropId =
-      old?.cropId ?? (_crops.length == 1 ? _crops.first.id : null);
+      old?.cropId ??
+      widget.cropId ??
+      (_crops.length == 1 ? _crops.first.id : null);
   late DateTime _date = old?.date ?? widget.farm.today;
   late final _time = TextEditingController(text: old?.time);
   late final _area = TextEditingController(
@@ -63,10 +81,10 @@ class _TreatmentFormState extends State<TreatmentForm> {
         : formatHectares(_crop!.area),
   );
   late final _bbch = TextEditingController(text: old?.bbch);
-  late final _reason = TextEditingController(text: old?.reason);
-  late final List<_Product> _products = old == null
+  late final _reason = TextEditingController(text: from?.reason);
+  late final List<_Product> _products = from == null
       ? [_Product()]
-      : [for (final p in old!.products) _Product(p)];
+      : [for (final p in from!.products) _Product(p)];
 
   Crop? get _crop => _crops.where((c) => c.id == _cropId).firstOrNull;
 
@@ -102,34 +120,59 @@ class _TreatmentFormState extends State<TreatmentForm> {
     });
   }
 
-  void _save() {
+  /// Puts an earlier product into the first empty row, or a new one.
+  void _addRecent(UsedProduct p) => setState(() {
+    final row = _products.where((r) => r.name.text.trim().isEmpty).firstOrNull;
+    if (row == null) {
+      _products.add(_Product(p));
+    } else {
+      row.name.text = p.name;
+      _productChosen(row, p.name);
+    }
+  });
+
+  Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final crop = _crop!;
-    widget.farm.saveTreatment(
-      Treatment(
-        id: old?.id ?? Store.newId(),
-        cropId: crop.id,
-        date: _date,
-        area: parseHectares(_area.text)!,
-        products: [
-          for (final p in _products)
-            UsedProduct(
-              name: p.name.text.trim(),
-              permitNo: p.permit.text.trim(),
-              dose: p.dose.text.trim(),
-              unit: p.unit,
-              preHarvestDays: int.tryParse(p.days.text),
-            ),
-        ],
-        cropName: crop.name,
-        parcels: crop.parts.map((p) => _numbers[p.parcelId] ?? '?').join(', '),
-        plotLabel: crop.plotLabel,
-        eppo: crop.eppo,
-        time: _time.text.trim(),
-        bbch: _bbch.text.trim(),
-        reason: _reason.text.trim(),
-      ),
+    if (afterEnd(crop, _date)) return;
+    final treatment = Treatment(
+      id: old?.id ?? Store.newId(),
+      cropId: crop.id,
+      date: _date,
+      area: parseHectares(_area.text)!,
+      products: [
+        for (final p in _products)
+          UsedProduct(
+            name: p.name.text.trim(),
+            permitNo: p.permit.text.trim(),
+            dose: p.dose.text.trim(),
+            unit: p.unit,
+            preHarvestDays: int.tryParse(p.days.text),
+          ),
+      ],
+      cropName: crop.name,
+      parcels: crop.parts.map((p) => _numbers[p.parcelId] ?? '?').join(', '),
+      plotLabel: crop.plotLabel,
+      eppo: crop.eppo,
+      time: normalizeTime(_time.text)!,
+      bbch: _bbch.text.trim(),
+      reason: _reason.text.trim(),
     );
+    final warnings = treatmentWarnings(
+      treatment,
+      _known,
+      today: widget.farm.today,
+    );
+    if (warnings.isNotEmpty) {
+      final yes = await confirm(
+        context,
+        t('check.title'),
+        warnings.map((w) => '• ${t(w.key, w.args)}').join('\n'),
+        t('check.save'),
+      );
+      if (!yes || !mounted) return;
+    }
+    widget.farm.saveTreatment(treatment);
     Navigator.pop(context);
   }
 
@@ -169,6 +212,23 @@ class _TreatmentFormState extends State<TreatmentForm> {
     ),
   );
 
+  /// Shortcuts that fill the form with one tap.
+  Widget _chips(String label, List<(String, VoidCallback)> items) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return _padded(
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(t(label)),
+          for (final (text, tap) in items)
+            ActionChip(label: Text(text), onPressed: tap),
+        ],
+      ),
+    );
+  }
+
   Widget _productCard(int i) {
     final p = _products[i];
     return Card(
@@ -186,7 +246,15 @@ class _TreatmentFormState extends State<TreatmentForm> {
                   _known.expand((x) => x.products).map((x) => x.name),
                 ),
                 onChanged: (v) => _productChosen(p, v),
-                validator: _required,
+                validator: (v) {
+                  final name = v!.trim().toLowerCase();
+                  if (name.isEmpty) return t('error.required');
+                  return _products
+                          .take(i)
+                          .any((o) => o.name.text.trim().toLowerCase() == name)
+                      ? t('check.product_twice')
+                      : null;
+                },
               ),
             ),
             _field(p.permit, 'treatment.permit'),
@@ -199,7 +267,8 @@ class _TreatmentFormState extends State<TreatmentForm> {
                     'treatment.dose',
                     keyboard: decimalKeyboard,
                     formatters: decimalInput,
-                    check: _required,
+                    check: (v) =>
+                        (parseDose(v!) ?? 0) > 0 ? null : t('check.dose_value'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -263,6 +332,10 @@ class _TreatmentFormState extends State<TreatmentForm> {
               validator: (v) => v == null ? t('error.required') : null,
             ),
           ),
+          _chips('treatment.recent', [
+            for (final p in recentProducts(_known))
+              (p.name, () => _addRecent(p)),
+          ]),
           for (var i = 0; i < _products.length; i++) _productCard(i),
           OutlinedButton(
             onPressed: () => setState(() => _products.add(_Product())),
@@ -274,10 +347,18 @@ class _TreatmentFormState extends State<TreatmentForm> {
               label: t('treatment.date'),
               value: _date,
               clearable: false,
+              error: _crop != null && afterEnd(_crop!, _date)
+                  ? t('check.after_end')
+                  : null,
               onChanged: (d) => setState(() => _date = d!),
             ),
           ),
-          _field(_time, 'treatment.time', keyboard: TextInputType.datetime),
+          _field(
+            _time,
+            'treatment.time',
+            keyboard: TextInputType.datetime,
+            check: (v) => normalizeTime(v!) == null ? t('check.time') : null,
+          ),
           _field(
             _area,
             'parcel.area',
@@ -291,7 +372,22 @@ class _TreatmentFormState extends State<TreatmentForm> {
                   : null;
             },
           ),
-          _field(_bbch, 'treatment.bbch', keyboard: TextInputType.datetime),
+          _field(
+            _bbch,
+            'treatment.bbch',
+            keyboard: TextInputType.datetime,
+            check: (v) => isBbch(v!) ? null : t('check.bbch'),
+          ),
+          _chips('treatment.reasons', [
+            for (final r in {
+              ...suggestions(_known.map((x) => x.reason)).take(4),
+              t('reason.weeds'),
+              t('reason.fungi'),
+              t('reason.pests'),
+              t('reason.lodging'),
+            })
+              (r, () => _reason.text = r),
+          ]),
           _padded(
             SuggestField(
               controller: _reason,
@@ -302,6 +398,16 @@ class _TreatmentFormState extends State<TreatmentForm> {
           ),
           FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (old != null) ...[
+            gap,
+            OutlinedButton(
+              onPressed: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => TreatmentForm(farm: widget.farm, copyOf: old),
+                ),
+              ),
+              child: Text(t('treatment.repeat')),
+            ),
             gap,
             OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],

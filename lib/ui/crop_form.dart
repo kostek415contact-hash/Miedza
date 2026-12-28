@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
+import '../domain/checks.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'end_crop_page.dart';
+import 'treatment_form.dart';
 import 'widgets.dart';
 
 class _Part {
@@ -158,7 +160,11 @@ class _CropFormState extends State<CropForm> {
     Navigator.pop(context);
   }
 
-  Widget _text(TextEditingController controller, String label) => Padding(
+  Widget _text(
+    TextEditingController controller,
+    String label, {
+    FormFieldValidator<String>? check,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
@@ -166,6 +172,7 @@ class _CropFormState extends State<CropForm> {
       textInputAction: TextInputAction.next,
       autocorrect: false,
       enableSuggestions: false,
+      validator: check,
       decoration: InputDecoration(labelText: t(label)),
     ),
   );
@@ -293,7 +300,11 @@ class _CropFormState extends State<CropForm> {
               gap,
             ],
             _text(_label, 'crop.plot_label'),
-            _text(_eppo, 'crop.eppo'),
+            _text(
+              _eppo,
+              'crop.eppo',
+              check: (v) => isEppo(v!) ? null : t('check.eppo'),
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: SuggestField(
@@ -319,6 +330,17 @@ class _CropFormState extends State<CropForm> {
             gap,
             FilledButton(onPressed: _save, child: Text(t('action.save'))),
             if (crop != null && !crop.ended) ...[
+              gap,
+              OutlinedButton(
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        TreatmentForm(farm: widget.farm, cropId: crop.id),
+                  ),
+                ),
+                child: Text(t('treatment.add')),
+              ),
               gap,
               OutlinedButton(
                 onPressed: () => Navigator.pushReplacement(

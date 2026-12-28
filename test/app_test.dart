@@ -43,10 +43,18 @@ void main() {
     await type('Środek', 'Testowy');
     await type('Dawka', '1,5');
     await type('Karencja w dniach (z etykiety)', '35');
-    await type('Przyczyna zabiegu', 'chwasty');
+    await tap('chwasty');
     await tap('Zapisz');
+    expect(find.text('Sprawdź przed zapisem'), findsOneWidget);
+    await tap('Zapisz mimo to');
     expect(farm.treatments.single.area, 420);
     expect(farm.treatments.single.eppo, 'TRZAW');
+    // the recent product fills the next treatment with one tap
+    await tap('Dodaj zabieg');
+    await tap('Testowy');
+    expect(find.widgetWithText(TextFormField, '1,5'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
     await tap('Pola');
     expect(
       find.textContaining('Karencja: zbiór od 17.05.2027'),

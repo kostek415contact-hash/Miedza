@@ -1,0 +1,86 @@
+import 'models.dart';
+import 'treatment.dart';
+
+double? parseDose(String text) =>
+    double.tryParse(text.trim().replaceAll(',', '.'));
+
+/// "630", "6:30" and "6.30" become "06:30". Empty stays empty, anything that is
+/// not a time of day gives null.
+String? normalizeTime(String text) {
+  final s = text.trim();
+  if (s.isEmpty) return '';
+  final m = RegExp(r'^(\d{1,2})(?:[:.]?(\d{2}))?$').firstMatch(s);
+  if (m == null) return null;
+  final h = int.parse(m[1]!), min = int.parse(m[2] ?? '0');
+  if (h > 23 || min > 59) return null;
+  return '${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+}
+
+/// Growth stage: empty, one of 00 to 99, or a range such as 31-32.
+bool isBbch(String text) =>
+    RegExp(r'^(\d{2}(\s*-\s*\d{2})?)?$').hasMatch(text.trim());
+
+/// Something to confirm before a treatment is saved. [key] is a translation
+/// key, [args] fill its placeholders.
+typedef Warning = ({String key, Map<String, Object> args});
+
+/// Likely mistakes and gaps in [x], compared with the [others] saved before.
+List<Warning> treatmentWarnings(
+  Treatment x,
+  Iterable<Treatment> others, {
+  required DateTime today,
+}) {
+  final found = <Warning>[];
+  void add(String key, [Map<String, Object> args = const {}]) =>
+      found.add((key: key, args: args));
+
+  if (x.date.isAfter(today)) add('check.future');
+  final rest = others.where((o) => o.id != x.id).toList()
+    ..sort((a, b) => b.date.compareTo(a.date));
+  for (final p in x.products) {
+    final name = p.name.toLowerCase();
+    if (rest.any(
+      (o) =>
+          o.cropId == x.cropId &&
+          o.date == x.date &&
+          o.products.any((q) => q.name.toLowerCase() == name),
+    )) {
+      add('check.duplicate', {'name': p.name});
+    }
+    final last = rest
+        .expand((o) => o.products)
+        .where((q) => q.name.toLowerCase() == name && q.unit == p.unit)
+        .firstOrNull;
+    final dose = parseDose(p.dose);
+    final before = last == null ? null : parseDose(last.dose);
+    if (dose != null &&
+        before != null &&
+        (dose >= 2 * before || 2 * dose <= before)) {
+      add('check.dose', {'name': p.name, 'dose': p.dose, 'last': last!.dose});
+    }
+    if (p.permitNo.isEmpty) add('check.no_permit', {'name': p.name});
+    if (p.preHarvestDays == null) add('check.no_interval', {'name': p.name});
+  }
+  if (x.eppo.isEmpty) add('check.no_eppo');
+  return found;
+}
+
+/// EPPO codes are five or six letters and digits; empty is allowed.
+bool isEppo(String text) =>
+    RegExp(r'^([A-Za-z0-9]{5,6})?$').hasMatch(text.trim());
+
+/// Distinct products used before, the most recent first.
+List<UsedProduct> recentProducts(
+  Iterable<Treatment> newestFirst, {
+  int max = 6,
+}) {
+  final seen = <String, UsedProduct>{};
+  for (final p in newestFirst.expand((x) => x.products)) {
+    seen.putIfAbsent(p.name.toLowerCase(), () => p);
+  }
+  return seen.values.take(max).toList();
+}
+
+/// The crop can no longer be sprayed after the day it ended.
+bool afterEnd(Crop crop, DateTime date) =>
+    crop.endedOn != null && date.isAfter(crop.endedOn!);

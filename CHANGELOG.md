@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.2.1
+
+- Szybkie wypełnianie zabiegu: ostatnie środki, gotowe przyczyny, powtórzenie zabiegu, oprysk z ekranu uprawy.
+- Sprawdzanie przed zapisem: dawka, data, godzina, faza BBCH, powtórzony zabieg, braki.
+
 ## 0.2.0
 
 - Ewidencja oprysków: mieszaniny, dawki, faza BBCH, przyczyna zabiegu.
