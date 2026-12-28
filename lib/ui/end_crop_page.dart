@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../domain/autofill.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
@@ -62,14 +63,16 @@ class _EndCropPageState extends State<EndCropPage> {
         if (_how == EndKind.harvest) ...[
           TextField(
             controller: _yield,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: decimalKeyboard,
+            inputFormatters: decimalInput,
             decoration: InputDecoration(labelText: t('end.yield')),
           ),
           gap,
         ],
-        TextField(
+        SuggestField(
           controller: _residue,
-          decoration: InputDecoration(labelText: t('end.residue')),
+          label: t('end.residue'),
+          options: suggestions(widget.farm.crops.map((c) => c.residue)),
         ),
         gap,
         FilledButton(

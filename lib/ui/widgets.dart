@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
@@ -100,4 +101,81 @@ Future<bool> confirm(
     ),
   );
   return answer ?? false;
+}
+
+/// Areas and yields: digits with a decimal comma or point.
+const decimalKeyboard = TextInputType.numberWithOptions(decimal: true);
+final decimalInput = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
+
+/// A text field that offers [options] matching what has been typed.
+class SuggestField extends StatefulWidget {
+  const SuggestField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.options,
+    this.onChanged,
+    this.validator,
+    this.capitalization = TextCapitalization.sentences,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final List<String> options;
+  final ValueChanged<String>? onChanged;
+  final FormFieldValidator<String>? validator;
+  final TextCapitalization capitalization;
+
+  @override
+  State<SuggestField> createState() => _SuggestFieldState();
+}
+
+class _SuggestFieldState extends State<SuggestField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RawAutocomplete<String>(
+    textEditingController: widget.controller,
+    focusNode: _focus,
+    optionsBuilder: (value) {
+      final typed = value.text.trim().toLowerCase();
+      return widget.options.where((o) {
+        final option = o.toLowerCase();
+        return option != typed && option.contains(typed);
+      });
+    },
+    onSelected: (v) => widget.onChanged?.call(v),
+    fieldViewBuilder: (context, controller, focus, submit) => TextFormField(
+      controller: controller,
+      focusNode: focus,
+      textCapitalization: widget.capitalization,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(labelText: widget.label),
+      onChanged: widget.onChanged,
+      validator: widget.validator,
+    ),
+    optionsViewBuilder: (context, select, options) => Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        elevation: 4,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220, maxWidth: 340),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: [
+              for (final o in options)
+                ListTile(title: Text(o), onTap: () => select(o)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

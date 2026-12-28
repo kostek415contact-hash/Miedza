@@ -35,15 +35,17 @@ void main() {
     await type('ha', '4,20');
     await tap('Zapisz');
     expect(farm.crops.single.area, 420);
+    expect(farm.crops.single.eppo, 'TRZAW');
+    expect(farm.crops.single.plotLabel, 'A');
 
-    await tap('pszenica ozima');
+    await tap('A · pszenica ozima');
     await tap('Zakończ uprawę');
     await tap('Zakończ uprawę');
     expect(farm.crops.single.ended, isTrue);
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 
     await tap('Historia');
-    expect(find.text('pszenica ozima · 4,20 ha'), findsOneWidget);
+    expect(find.textContaining('pszenica ozima · 4,20 ha'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

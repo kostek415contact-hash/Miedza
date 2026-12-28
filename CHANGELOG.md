@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.1.3
+
+- Podpowiedzi upraw, odmian, obrębów i gmin.
+- Automatyczne uzupełnianie: kod EPPO, wolna powierzchnia, litera działki rolnej, numer działki z identyfikatora TERYT.
+- Klawiatura dopasowana do pola.
+
 ## 0.1.2
 
 - Automatyczne aktualizacje z Releases: pytanie przy starcie i przycisk w Ustawieniach.

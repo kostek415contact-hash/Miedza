@@ -2,16 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
+import '../domain/crop_catalog.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'end_crop_page.dart';
 import 'widgets.dart';
 
 class _Part {
-  _Part(this.parcelId, [String area = ''])
+  _Part(this.parcelId, [String area = '', this.auto = ''])
     : area = TextEditingController(text: area);
 
+  /// A part of a new crop, filled with the area still free on the parcel.
+  factory _Part.suggested(Parcel parcel, Iterable<Crop> season) {
+    final free = freeArea(parcel, season);
+    final text = free > 0 ? formatHectares(free) : '';
+    return _Part(parcel.id, text, text);
+  }
+
   String parcelId;
+
+  /// The text filled in by the app; the field follows the parcel while it
+  /// still holds it.
+  String auto;
   final TextEditingController area;
 }
 
@@ -33,13 +46,25 @@ class _CropFormState extends State<CropForm> {
   late final c = widget.crop;
   late final List<Parcel> _parcels = widget.farm.parcels;
   late final _name = TextEditingController(text: c?.name);
-  late final _label = TextEditingController(text: c?.plotLabel);
+  late final List<Crop> _known = widget.farm.crops;
+  late final List<Crop> _season = [
+    for (final x in _known)
+      if (x.season == (c?.season ?? widget.farm.season)) x,
+  ];
+  late final _label = TextEditingController(
+    text: c?.plotLabel ?? nextPlotLabel(_season),
+  );
   late final _eppo = TextEditingController(text: c?.eppo);
   late final _variety = TextEditingController(text: c?.variety);
   late CropKind _kind = c?.kind ?? CropKind.main;
   late DateTime? _sownOn = c?.sownOn;
   late final List<_Part> _parts = c == null
-      ? [_Part(widget.parcelId ?? _parcels.first.id)]
+      ? [
+          _Part.suggested(
+            _parcel(widget.parcelId ?? _parcels.first.id),
+            _season,
+          ),
+        ]
       : [for (final p in c!.parts) _Part(p.parcelId, formatHectares(p.area))];
 
   @override
@@ -54,6 +79,26 @@ class _CropFormState extends State<CropForm> {
   }
 
   Parcel _parcel(String id) => _parcels.firstWhere((p) => p.id == id);
+
+  String _autoEppo = '';
+
+  /// Fills the EPPO code from an earlier crop of the same name or from the
+  /// catalog, unless the user has typed their own.
+  void _nameChanged(String text) {
+    final name = text.trim().toLowerCase();
+    var code = _known
+        .where((x) => x.name.toLowerCase() == name && x.eppo.isNotEmpty)
+        .map((x) => x.eppo)
+        .firstOrNull;
+    code ??= cropCatalog.entries
+        .where((e) => t(e.key).toLowerCase() == name)
+        .map((e) => e.value)
+        .firstOrNull;
+    if (_eppo.text.isEmpty || _eppo.text == _autoEppo) {
+      _eppo.text = _autoEppo = code ?? '';
+    }
+    setState(() {}); // variety suggestions depend on the name
+  }
 
   Crop _build() => Crop(
     id: c?.id ?? Store.newId(),
@@ -113,18 +158,15 @@ class _CropFormState extends State<CropForm> {
     Navigator.pop(context);
   }
 
-  Widget _text(
-    TextEditingController controller,
-    String label, {
-    bool required = false,
-  }) => Padding(
+  Widget _text(TextEditingController controller, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: controller,
+      textCapitalization: TextCapitalization.characters,
+      textInputAction: TextInputAction.next,
+      autocorrect: false,
+      enableSuggestions: false,
       decoration: InputDecoration(labelText: t(label)),
-      validator: required
-          ? (v) => v!.trim().isEmpty ? t('error.required') : null
-          : null,
     ),
   );
 
@@ -151,7 +193,13 @@ class _CropFormState extends State<CropForm> {
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() => part.parcelId = v!),
+              onChanged: (v) => setState(() {
+                part.parcelId = v!;
+                if (c == null && part.area.text == part.auto) {
+                  final next = _Part.suggested(_parcel(v), _season);
+                  part.area.text = part.auto = next.auto;
+                }
+              }),
               validator: (v) => _parts.take(i).any((p) => p.parcelId == v)
                   ? t('crop.part_twice')
                   : null,
@@ -162,9 +210,8 @@ class _CropFormState extends State<CropForm> {
             flex: 2,
             child: TextFormField(
               controller: part.area,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: decimalKeyboard,
+              inputFormatters: decimalInput,
               decoration: InputDecoration(labelText: t('crop.part_area')),
               validator: (v) {
                 final area = parseHectares(v!);
@@ -195,7 +242,20 @@ class _CropFormState extends State<CropForm> {
         key: _form,
         child: PageBody(
           children: [
-            _text(_name, 'crop.name', required: true),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SuggestField(
+                controller: _name,
+                label: t('crop.name'),
+                options: {
+                  ...suggestions(_known.map((x) => x.name)),
+                  for (final key in cropCatalog.keys) t(key),
+                }.toList(),
+                onChanged: _nameChanged,
+                validator: (v) =>
+                    v!.trim().isEmpty ? t('error.required') : null,
+              ),
+            ),
             DropdownButtonFormField<CropKind>(
               initialValue: _kind,
               decoration: InputDecoration(labelText: t('crop.kind')),
@@ -220,12 +280,11 @@ class _CropFormState extends State<CropForm> {
               OutlinedButton(
                 onPressed: () => setState(
                   () => _parts.add(
-                    _Part(
-                      _parcels
-                          .firstWhere(
-                            (p) => !_parts.any((x) => x.parcelId == p.id),
-                          )
-                          .id,
+                    _Part.suggested(
+                      _parcels.firstWhere(
+                        (p) => !_parts.any((x) => x.parcelId == p.id),
+                      ),
+                      _season,
                     ),
                   ),
                 ),
@@ -235,7 +294,23 @@ class _CropFormState extends State<CropForm> {
             ],
             _text(_label, 'crop.plot_label'),
             _text(_eppo, 'crop.eppo'),
-            _text(_variety, 'crop.variety'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: SuggestField(
+                controller: _variety,
+                label: t('crop.variety'),
+                options: suggestions(
+                  _known
+                      .where(
+                        (x) =>
+                            x.name.toLowerCase() ==
+                            _name.text.trim().toLowerCase(),
+                      )
+                      .map((x) => x.variety),
+                ),
+                capitalization: TextCapitalization.words,
+              ),
+            ),
             DateField(
               label: t('crop.sown_on'),
               value: _sownOn,
