@@ -2,12 +2,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/register_asset.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
 import '../domain/checks.dart';
 import '../domain/models.dart';
+import '../domain/register.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
+import 'label_button.dart';
+import 'uses_page.dart';
 import 'widgets.dart';
 
 const _units = ['l/ha', 'kg/ha', 'g/ha', 'ml/ha'];
@@ -22,6 +26,9 @@ class _Product {
 
   final TextEditingController name, permit, dose, days;
   String unit;
+
+  /// Timing text of the chosen use, shown under the fields.
+  String note = '';
 
   void dispose() {
     for (final c in [name, permit, dose, days]) {
@@ -111,7 +118,14 @@ class _TreatmentFormState extends State<TreatmentForm> {
         .expand((x) => x.products)
         .where((p) => p.name == name.trim())
         .firstOrNull;
-    if (last == null) return;
+    if (last == null) {
+      final known = register.byName(name);
+      setState(() {
+        row.note = '';
+        if (known != null) row.permit.text = known.permitNo;
+      });
+      return;
+    }
     setState(() {
       row.permit.text = last.permitNo;
       row.dose.text = last.dose;
@@ -130,6 +144,33 @@ class _TreatmentFormState extends State<TreatmentForm> {
       _productChosen(row, p.name);
     }
   });
+
+  /// Lets the user pick a registered use on the chosen crop.
+  Future<void> _browse(_Product? row) async {
+    final known = row == null ? null : register.byName(row.name.text);
+    final use = await Navigator.push<RegisterUse>(
+      context,
+      MaterialPageRoute<RegisterUse>(
+        builder: (_) => UsesPage(crop: _crop!.name, product: known),
+      ),
+    );
+    if (use == null || !mounted) return;
+    var target =
+        row ?? _products.where((r) => r.name.text.trim().isEmpty).firstOrNull;
+    setState(() {
+      if (target == null) _products.add(target = _Product());
+      final p = target!;
+      p.name.text = use.product.name;
+      p.permit.text = use.product.permitNo;
+      p.note = use.timing;
+      final max = use.maxDose;
+      if (max != null) {
+        p.dose.text = '${max.value}'.replaceAll('.', ',');
+        p.unit = max.unit;
+      }
+      if (_reason.text.trim().isEmpty) _reason.text = use.pest;
+    });
+  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -162,6 +203,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
       treatment,
       _known,
       today: widget.farm.today,
+      register: register,
     );
     if (warnings.isNotEmpty) {
       final yes = await confirm(
@@ -245,6 +287,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
                 options: suggestions(
                   _known.expand((x) => x.products).map((x) => x.name),
                 ),
+                search: register.search,
                 onChanged: (v) => _productChosen(p, v),
                 validator: (v) {
                   final name = v!.trim().toLowerCase();
@@ -258,6 +301,15 @@ class _TreatmentFormState extends State<TreatmentForm> {
               ),
             ),
             _field(p.permit, 'treatment.permit'),
+            if (register.byName(p.name.text) case final known?)
+              LabelButton(key: ValueKey(known.permitNo), product: known),
+            if (_crop != null && register.byName(p.name.text) != null)
+              _padded(
+                TextButton(
+                  onPressed: () => _browse(p),
+                  child: Text(t('uses.of_product')),
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -292,6 +344,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
               keyboard: TextInputType.number,
               formatters: [FilteringTextInputFormatter.digitsOnly],
             ),
+            if (p.note.isNotEmpty) _padded(Text(p.note)),
             if (_products.length > 1)
               TextButton(
                 onPressed: () => setState(() => _products.removeAt(i)),
@@ -336,6 +389,13 @@ class _TreatmentFormState extends State<TreatmentForm> {
             for (final p in recentProducts(_known))
               (p.name, () => _addRecent(p)),
           ]),
+          if (_crop != null && register.uses.isNotEmpty)
+            _padded(
+              OutlinedButton(
+                onPressed: () => _browse(null),
+                child: Text(t('uses.for_crop')),
+              ),
+            ),
           for (var i = 0; i < _products.length; i++) _productCard(i),
           OutlinedButton(
             onPressed: () => setState(() => _products.add(_Product())),

@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.3.0
+
+- Wbudowany rejestr środków ochrony roślin MRiRW z 14.12.2026 (działa bez internetu).
+- Przycisk „Odśwież bazę środków” w Ustawieniach pobiera aktualne pliki z gov.pl.
+- Przycisk „Etykieta” pobiera etykietę środka (PDF) z gov.pl i zapamięta ją na później.
+- Podpowiadanie nazwy i numeru zezwolenia; wybór zastosowania dla uprawy uzupełnia dawkę i przyczynę.
+- Ostrzeżenia: środek po terminie, uprawa spoza rejestru, dawka powyżej maksymalnej.
+
 ## 0.2.1
 
 - Szybkie wypełnianie zabiegu: ostatnie środki, gotowe przyczyny, powtórzenie zabiegu, oprysk z ekranu uprawy.

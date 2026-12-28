@@ -72,6 +72,11 @@ Telefon i komputer mają na razie osobne dane.
 - **Eksport z przedziału dat** zapisuje plik CSV.
 - **Ustawienia** → **Zrób kopię zapasową**. Kopię trzymaj poza urządzeniem.
 
+Rejestr środków pochodzi z plików MRiRW (gov.pl). W aplikacji odświeża go **Ustawienia** →
+**Odśwież bazę środków**. Aby odświeżyć kopię wbudowaną w instalator, pobierz oba pliki
+i uruchom `python3 tools/register.py rejestr_sor_….xlsx Rejestr_zastosowanie.xlsx`
+(wymaga `openpyxl`).
+
 ## Gdzie są dane
 | System | Miejsce |
 |---|---|

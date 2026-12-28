@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'data/farm.dart';
+import 'data/register_asset.dart';
 import 'data/store.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
@@ -13,6 +16,8 @@ Future<void> main() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final store = Store.open(p.join(dir.path, 'miedza.db'));
+    // forms use it once it is ready
+    unawaited(loadRegister(dir.path));
     runApp(MiedzaApp(farm: Farm(store), checkUpdates: true));
   } catch (error) {
     runApp(

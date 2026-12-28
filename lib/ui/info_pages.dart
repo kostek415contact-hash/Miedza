@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
+import '../data/register_asset.dart';
+import '../data/register_update.dart';
+import '../data/updater.dart';
 import '../l10n/strings.dart';
 import '../version.dart';
 import 'records_page.dart';
@@ -30,6 +34,8 @@ class NormsPage extends StatelessWidget {
             child: ListTile(title: Text(t(e.key)), subtitle: Text(e.value)),
           ),
         Text(t('norms.checked')),
+        if (register.date != null)
+          Text(t('norms.register', {'date': formatDate(register.date!)})),
       ],
     ),
   );
@@ -58,6 +64,8 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         gap,
+        const RegisterButton(),
+        gap,
         OutlinedButton(
           onPressed: () => makeBackup(context, farm),
           child: Text(t('backup.make')),
@@ -82,4 +90,61 @@ class SettingsPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Shows the date of the product database and refreshes it from gov.pl.
+class RegisterButton extends StatefulWidget {
+  const RegisterButton({super.key});
+
+  @override
+  State<RegisterButton> createState() => _RegisterButtonState();
+}
+
+class _RegisterButtonState extends State<RegisterButton> {
+  Progress? _progress;
+
+  Future<void> _refresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void show(Progress p) {
+      if (mounted) setState(() => _progress = p);
+    }
+
+    String message;
+    try {
+      show(const Progress('update.connecting'));
+      final dir = await getApplicationSupportDirectory();
+      final fresh = await updateRegister(dir.path, show);
+      message = t('register.done', {'date': formatDate(fresh.date!)});
+    } on FormatException {
+      message = t('register.changed');
+    } on UpdateException catch (e) {
+      message = t('register.failed', {'error': t(e.key, e.args)});
+    } catch (e) {
+      message = t('register.failed', {'error': e});
+    }
+    if (mounted) setState(() => _progress = null);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _progress;
+    final date = register.date;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (date != null) Text(t('register.date', {'date': formatDate(date)})),
+        gap,
+        OutlinedButton(
+          onPressed: progress == null ? _refresh : null,
+          child: Text(t('register.refresh')),
+        ),
+        if (progress != null) ...[
+          gap,
+          LinearProgressIndicator(value: progress.done),
+          Text(t(progress.key, progress.args)),
+        ],
+      ],
+    );
+  }
 }

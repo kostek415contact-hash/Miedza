@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'register.dart';
 import 'treatment.dart';
 
 double? parseDose(String text) =>
@@ -29,6 +30,7 @@ List<Warning> treatmentWarnings(
   Treatment x,
   Iterable<Treatment> others, {
   required DateTime today,
+  Register? register,
 }) {
   final found = <Warning>[];
   void add(String key, [Map<String, Object> args = const {}]) =>
@@ -57,6 +59,28 @@ List<Warning> treatmentWarnings(
         before != null &&
         (dose >= 2 * before || 2 * dose <= before)) {
       add('check.dose', {'name': p.name, 'dose': p.dose, 'last': last!.dose});
+    }
+    final known = register?.byPermit(p.permitNo) ?? register?.byName(p.name);
+    if (register != null && known != null) {
+      final until = known.useUntil;
+      if (until != null && x.date.isAfter(until)) {
+        add('check.expired', {'name': p.name});
+      }
+      final uses = register.usesFor(x.cropName, product: known);
+      if (uses.isEmpty) {
+        add('check.crop_not_listed', {'name': p.name});
+      } else {
+        // the highest maximum among the uses on this crop
+        final limits = [
+          for (final u in uses)
+            if (u.maxDose?.unit == p.unit) u.maxDose!.value,
+        ];
+        if (dose != null &&
+            limits.isNotEmpty &&
+            limits.every((max) => dose > max)) {
+          add('check.over_max', {'name': p.name, 'dose': p.dose});
+        }
+      }
     }
     if (p.permitNo.isEmpty) add('check.no_permit', {'name': p.name});
     if (p.preHarvestDays == null) add('check.no_interval', {'name': p.name});

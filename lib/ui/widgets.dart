@@ -117,6 +117,7 @@ class SuggestField extends StatefulWidget {
     this.onChanged,
     this.validator,
     this.capitalization = TextCapitalization.sentences,
+    this.search,
   });
 
   final TextEditingController controller;
@@ -125,6 +126,9 @@ class SuggestField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final FormFieldValidator<String>? validator;
   final TextCapitalization capitalization;
+
+  /// More matches from a large source, listed after [options].
+  final List<String> Function(String typed)? search;
 
   @override
   State<SuggestField> createState() => _SuggestFieldState();
@@ -145,10 +149,10 @@ class _SuggestFieldState extends State<SuggestField> {
     focusNode: _focus,
     optionsBuilder: (value) {
       final typed = value.text.trim().toLowerCase();
-      return widget.options.where((o) {
-        final option = o.toLowerCase();
-        return option != typed && option.contains(typed);
-      });
+      return {
+        ...widget.options.where((o) => o.toLowerCase().contains(typed)),
+        ...?widget.search?.call(typed),
+      }.where((o) => o.toLowerCase() != typed);
     },
     onSelected: (v) => widget.onChanged?.call(v),
     fieldViewBuilder: (context, controller, focus, submit) => TextFormField(
