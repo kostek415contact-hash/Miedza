@@ -225,6 +225,10 @@ class Work {
     required this.date,
     required this.done,
     this.note = '',
+    this.depth = '',
+    this.machine = '',
+    this.worker = '',
+    this.hours = '',
     this.plants = '',
     this.tgw = '',
     this.germination = '',
@@ -239,6 +243,10 @@ class Work {
     date: DateTime.parse(j['date'] as String),
     done: j['done'] as bool,
     note: j['note'] as String? ?? '',
+    depth: j['depth_cm'] as String? ?? '',
+    machine: j['machine'] as String? ?? '',
+    worker: j['worker'] as String? ?? '',
+    hours: j['hours'] as String? ?? '',
     plants: j['plants_m2'] as String? ?? '',
     tgw: j['tgw_g'] as String? ?? '',
     germination: j['germination'] as String? ?? '',
@@ -252,6 +260,9 @@ class Work {
   final bool done;
   final String note;
 
+  /// Working depth in cm, the machines used, who did it and for how long.
+  final String depth, machine, worker, hours;
+
   /// Sowing: plants per m², thousand grain weight, germination % and the
   /// seed rate in kg/ha.
   final String plants, tgw, germination, rate;
@@ -262,6 +273,10 @@ class Work {
     'date': _day(date),
     'done': done,
     'note': note,
+    'depth_cm': depth,
+    'machine': machine,
+    'worker': worker,
+    'hours': hours,
     'plants_m2': plants,
     'tgw_g': tgw,
     'germination': germination,

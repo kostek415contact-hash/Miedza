@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.20.0
+
+- Jedną pracę (np. orkę) można wpisać od razu na kilka pól; czas pracy dzieli się według powierzchni.
+- Przy pracy: głębokość, ciągnik i maszyna, kto wykonał, czas. Maszyna i głębokość wpisują się z ostatniej takiej pracy.
+- Zbiór: plon razem lub z hektara (liczy się sam), a przy pokosie albo zbiorze części pola uprawa zostaje.
+- Przy wpisach (prace, zbiór, oprysk, nawóz) przypomnienia o zgłoszonych ekoschematach i normach GAEC 5 i 6, z ostrzeżeniem, gdy wpis może łamać warunek.
+- „Zbiór” w menu „+” otwiera od razu zbiór z plonem.
+
 ## 0.19.0
 
 - Nowy wygląd i motywy: Łąka, Noc, Słońce, OLED, Miedź.

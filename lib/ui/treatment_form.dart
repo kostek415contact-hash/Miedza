@@ -10,7 +10,9 @@ import '../domain/label_limits.dart';
 import '../domain/models.dart';
 import '../domain/register.dart';
 import '../domain/treatment.dart';
+import '../domain/hints.dart';
 import '../l10n/strings.dart';
+import 'hint_boxes.dart';
 import 'label_button.dart';
 import 'mix_card.dart';
 import 'pre_harvest_note.dart';
@@ -505,6 +507,14 @@ class _TreatmentFormState extends State<TreatmentForm> {
                   ? t('check.after_end')
                   : null,
               onChanged: (d) => setState(() => _date = d!),
+            ),
+          ),
+          _padded(
+            HintBoxes(
+              farm: widget.farm,
+              operation: sprayOperation,
+              crops: [?_crop],
+              date: _date,
             ),
           ),
           _field(

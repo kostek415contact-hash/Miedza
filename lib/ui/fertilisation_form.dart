@@ -7,7 +7,9 @@ import '../domain/fertiliser_catalog.dart';
 import '../domain/field_work.dart';
 import '../domain/water_rules.dart';
 import '../domain/models.dart';
+import '../domain/hints.dart';
 import '../l10n/strings.dart';
+import 'hint_boxes.dart';
 import 'widgets.dart';
 
 String catalogName(CatalogFertiliser f) =>
@@ -254,6 +256,12 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 onChanged: (d) => setState(() => _date = d!),
               ),
               gap,
+              HintBoxes(
+                farm: widget.farm,
+                operation: fertiliserOperation,
+                crops: [?_crop],
+                date: _date,
+              ),
               DropdownButtonFormField<FertiliserType>(
                 // rebuilt when the name fills the type
                 key: ValueKey(_type),

@@ -5,6 +5,7 @@ import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'animal_pages.dart';
+import 'end_crop_page.dart';
 import 'farm_icons.dart';
 import 'fertilisation_form.dart';
 import 'photo_pages.dart';
@@ -44,22 +45,30 @@ Future<void> showAddSheet(BuildContext context, Farm farm) async {
       open(AnimalForm(farm: farm));
     case 'photo':
       open(PhotosPage(farm: farm));
-    case final WorkKind kind:
+    case WorkKind.harvest:
       final crop = await _pickCrop(context, farm);
       if (crop == null || !context.mounted) return;
-      open(WorkForm(farm: farm, cropId: crop.id, kind: kind));
+      open(EndCropPage(farm: farm, crop: crop));
+    case final WorkKind kind:
+      if (_growing(farm).isEmpty) return _noCrops(context);
+      open(WorkForm(farm: farm, kind: kind));
   }
 }
 
-/// The crop a field work was done on; not asked when there is only one.
-Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
-  final crops = [
-    for (final c in farm.crops)
-      if (c.season == farm.season && !c.ended) c,
-  ];
-  if (crops.isEmpty) {
+List<Crop> _growing(Farm farm) => [
+  for (final c in farm.crops)
+    if (c.season == farm.season && !c.ended) c,
+];
+
+void _noCrops(BuildContext context) =>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(t('add.no_crops'))));
+
+/// The crop that was harvested; not asked when there is only one.
+Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
+  final crops = _growing(farm);
+  if (crops.isEmpty) {
+    _noCrops(context);
     return null;
   }
   if (crops.length == 1) return crops.single;

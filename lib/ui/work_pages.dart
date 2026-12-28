@@ -6,8 +6,11 @@ import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../domain/sowing.dart';
 import '../domain/treatment.dart';
+import '../domain/autofill.dart';
+import '../domain/hints.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_form.dart';
+import 'hint_boxes.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 
@@ -42,6 +45,10 @@ List<FieldStep> cropSteps(Farm farm, Crop crop) {
             : t('work.kind.${w.kind.name}'),
         notes: [
           if (w.kind != WorkKind.other && w.note.isNotEmpty) w.note,
+          if (w.machine.isNotEmpty) w.machine,
+          if (w.depth.isNotEmpty) '${w.depth} cm',
+          if (w.worker.isNotEmpty) w.worker,
+          if (w.hours.isNotEmpty) '${w.hours} h',
           if (w.kind == WorkKind.sowing)
             if (positive(w.rate) case final rate?)
               t('sow.summary', {
@@ -172,13 +179,15 @@ class WorkForm extends StatefulWidget {
   const WorkForm({
     super.key,
     required this.farm,
-    required this.cropId,
+    this.cropId,
     this.work,
     this.kind,
   });
 
   final Farm farm;
-  final String cropId;
+
+  /// Preselected crop; a new entry may take several.
+  final String? cropId;
   final Work? work;
 
   /// What a new entry starts as.
@@ -194,6 +203,50 @@ class _WorkFormState extends State<WorkForm> {
   late DateTime _date = w?.date ?? widget.farm.today;
   late bool _done = w?.done ?? true;
   late final _note = TextEditingController(text: w?.note);
+  late final _depth = TextEditingController(text: w?.depth);
+  late final _machine = TextEditingController(text: w?.machine);
+  late final _worker = TextEditingController(text: w?.worker);
+  late final _hours = TextEditingController(text: w?.hours);
+
+  /// The growing crops of the season, to pick from in a new entry.
+  late final List<Crop> _choice = [
+    for (final c in widget.farm.crops)
+      if (c.id == widget.cropId ||
+          (w == null && c.season == widget.farm.season && !c.ended))
+        c,
+  ];
+  late final Set<String> _picked = {
+    ?widget.cropId,
+    if (widget.cropId == null && _choice.length == 1) _choice.single.id,
+  };
+  late final List<Work> _earlier = [
+    for (final c in widget.farm.crops) ...widget.farm.worksOf(c.id),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Whether machine and depth were taken from an earlier entry.
+  bool _filled = false;
+
+  List<Crop> get _crops => [
+    for (final c in _choice)
+      if (_picked.contains(c.id)) c,
+  ];
+  int get _area => _crops.fold(0, (sum, c) => sum + c.area);
+
+  @override
+  void initState() {
+    super.initState();
+    if (w == null) _fillFromLast();
+  }
+
+  /// What the last work of this kind was done with.
+  void _fillFromLast() {
+    final last = _earlier.where((x) => x.kind == _kind).firstOrNull;
+    _machine.text = last?.machine ?? '';
+    _depth.text = last?.depth ?? '';
+    _worker.text = last?.worker ?? _earlier.firstOrNull?.worker ?? '';
+    _filled = _machine.text.isNotEmpty || _depth.text.isNotEmpty;
+  }
+
   late final _plants = TextEditingController(text: w?.plants);
   late final _tgw = TextEditingController(text: w?.tgw);
   late final _germination = TextEditingController(text: w?.germination);
@@ -213,9 +266,7 @@ class _WorkFormState extends State<WorkForm> {
   }
 
   List<Widget> _sowing() {
-    final crop = widget.farm.crops
-        .where((c) => c.id == widget.cropId)
-        .firstOrNull;
+    final area = _area;
     final rate = positive(_rate.text);
     Widget field(
       TextEditingController c,
@@ -236,13 +287,13 @@ class _WorkFormState extends State<WorkForm> {
       field(_tgw, 'sow.tgw', (_) => _calculate()),
       field(_germination, 'sow.germination', (_) => _calculate()),
       field(_rate, 'sow.rate', (_) => setState(() {})),
-      if (crop != null && rate != null)
+      if (area > 0 && rate != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
             t('sow.total', {
-              'kg': formatAmount(rate * crop.area / 100),
-              'area': formatHectares(crop.area),
+              'kg': formatAmount(rate * area / 100),
+              'area': formatHectares(area),
             }),
           ),
         ),
@@ -251,28 +302,60 @@ class _WorkFormState extends State<WorkForm> {
 
   @override
   void dispose() {
-    for (final c in [_plants, _tgw, _germination, _rate]) {
+    for (final c in [
+      _plants,
+      _tgw,
+      _germination,
+      _rate,
+      _depth,
+      _machine,
+      _worker,
+      _hours,
+    ]) {
       c.dispose();
     }
     _note.dispose();
     super.dispose();
   }
 
+  bool get _deep =>
+      _kind == WorkKind.ploughing ||
+      _kind == WorkKind.cultivation ||
+      _kind == WorkKind.sowing;
+
+  /// One record for every picked crop; the hours are shared by area.
   void _save() {
-    widget.farm.saveWork(
-      Work(
-        id: w?.id ?? Store.newId(),
-        cropId: widget.cropId,
-        kind: _kind,
-        date: _date,
-        done: _done,
-        note: _note.text.trim(),
-        plants: _kind == WorkKind.sowing ? _plants.text.trim() : '',
-        tgw: _kind == WorkKind.sowing ? _tgw.text.trim() : '',
-        germination: _kind == WorkKind.sowing ? _germination.text.trim() : '',
-        rate: _kind == WorkKind.sowing ? _rate.text.trim() : '',
-      ),
-    );
+    final crops = _crops;
+    if (crops.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t('work.pick'))));
+      return;
+    }
+    final hours = positive(_hours.text);
+    final area = _area;
+    final sowing = _kind == WorkKind.sowing;
+    for (final crop in crops) {
+      widget.farm.saveWork(
+        Work(
+          id: w?.id ?? Store.newId(),
+          cropId: crop.id,
+          kind: _kind,
+          date: _date,
+          done: _done,
+          note: _note.text.trim(),
+          depth: _deep ? _depth.text.trim() : '',
+          machine: _machine.text.trim(),
+          worker: _worker.text.trim(),
+          hours: crops.length == 1 || hours == null || area == 0
+              ? _hours.text.trim()
+              : formatAmount(hours * crop.area / area),
+          plants: sowing ? _plants.text.trim() : '',
+          tgw: sowing ? _tgw.text.trim() : '',
+          germination: sowing ? _germination.text.trim() : '',
+          rate: sowing ? _rate.text.trim() : '',
+        ),
+      );
+    }
     Navigator.pop(context);
   }
 
@@ -288,11 +371,35 @@ class _WorkFormState extends State<WorkForm> {
     Navigator.pop(context);
   }
 
+  String _cropLabel(Crop c) {
+    final numbers = {for (final p in widget.farm.parcels) p.id: p.number};
+    return '${c.name} · '
+        '${c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ')}';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t(w == null ? 'work.add' : 'work.edit'))),
     body: PageBody(
       children: [
+        if (w == null && _choice.length > 1) ...[
+          Text(t('work.fields')),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final c in _choice)
+                FilterChip(
+                  label: Text(_cropLabel(c)),
+                  selected: _picked.contains(c.id),
+                  onSelected: (on) => setState(
+                    () => on ? _picked.add(c.id) : _picked.remove(c.id),
+                  ),
+                ),
+            ],
+          ),
+          if (_area > 0) Text(t('work.area', {'area': formatHectares(_area)})),
+          gap,
+        ],
         DropdownButtonFormField<WorkKind>(
           initialValue: _kind,
           isExpanded: true,
@@ -301,7 +408,10 @@ class _WorkFormState extends State<WorkForm> {
             for (final k in WorkKind.values)
               DropdownMenuItem(value: k, child: Text(t('work.kind.${k.name}'))),
           ],
-          onChanged: (v) => setState(() => _kind = v!),
+          onChanged: (v) => setState(() {
+            _kind = v!;
+            if (w == null) _fillFromLast();
+          }),
         ),
         gap,
         DateField(
@@ -320,12 +430,48 @@ class _WorkFormState extends State<WorkForm> {
           onChanged: (v) => setState(() => _done = v),
         ),
         if (_kind == WorkKind.sowing) ..._sowing(),
+        if (_deep) ...[
+          TextField(
+            controller: _depth,
+            keyboardType: decimalKeyboard,
+            inputFormatters: decimalInput,
+            decoration: InputDecoration(labelText: t('work.depth')),
+          ),
+          gap,
+        ],
+        SuggestField(
+          controller: _machine,
+          label: t('work.machine'),
+          options: suggestions(_earlier.map((x) => x.machine)),
+        ),
+        gap,
+        SuggestField(
+          controller: _worker,
+          label: t('work.worker'),
+          capitalization: TextCapitalization.words,
+          options: suggestions(_earlier.map((x) => x.worker)),
+        ),
+        gap,
+        TextField(
+          controller: _hours,
+          keyboardType: decimalKeyboard,
+          inputFormatters: decimalInput,
+          decoration: InputDecoration(labelText: t('work.hours')),
+        ),
+        gap,
+        if (_filled) ...[Text(t('work.filled')), gap],
         TextField(
           controller: _note,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(labelText: t('work.note')),
         ),
         gap,
+        HintBoxes(
+          farm: widget.farm,
+          operation: workOperation(_kind),
+          crops: _crops,
+          date: _date,
+        ),
         FilledButton(onPressed: _save, child: Text(t('action.save'))),
         if (w != null) ...[
           gap,
