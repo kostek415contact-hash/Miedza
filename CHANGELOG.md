@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.5.1
+
+- Błąd pobierania pogody pokazuje, który serwis zawiódł i dlaczego.
+
 ## 0.5.0
 
 - Temperatura i wiatr przy zabiegu, z przyciskiem pobrania z IMGW (najbliższa stacja).

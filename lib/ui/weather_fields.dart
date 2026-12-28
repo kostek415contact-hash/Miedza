@@ -57,8 +57,10 @@ class _WeatherFieldsState extends State<WeatherFields> {
         });
         note = t('weather.hint');
       }
-    } catch (_) {
-      note = t('weather.failed');
+    } on WeatherError catch (e) {
+      note = t('weather.failed', {'service': e.service, 'error': e.cause});
+    } catch (e) {
+      note = t('weather.failed', {'service': 'IMGW', 'error': e});
     }
     if (mounted) {
       setState(() {

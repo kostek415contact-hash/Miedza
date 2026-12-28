@@ -155,7 +155,7 @@ const polish = <String, String>{
       'To pomiar ze stacji, nie z pola. Popraw, jeśli u Ciebie jest inaczej.',
   'weather.none': 'Brak świeżych danych ze stacji IMGW.',
   'weather.failed':
-      'Nie udało się pobrać pogody. Sprawdź internet albo wpisz ręcznie.',
+      'Nie udało się pobrać pogody ({service}). Wpisz ręcznie. Błąd: {error}',
   'weather.number': 'Podaj liczbę',
   'treatment.add_product': 'Drugi środek w mieszaninie',
   'treatment.remove_product': 'Usuń ten środek',

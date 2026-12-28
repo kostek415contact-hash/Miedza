@@ -88,23 +88,41 @@ Weather? nearestWeather(
   return best;
 }
 
+/// Which of the two services failed, and how.
+class WeatherError implements Exception {
+  WeatherError(this.service, this.cause);
+
+  /// "GUGiK" or "IMGW".
+  final String service;
+  final Object cause;
+}
+
+Future<T> _from<T>(String service, Uri uri, T Function(String) read) async {
+  try {
+    return read(utf8.decode(await download(uri)));
+  } catch (e) {
+    throw WeatherError(service, e);
+  }
+}
+
 Future<Weather?> _fetch(String cadastralId) async {
-  Future<String> read(Uri uri) async => utf8.decode(await download(uri));
-  final parcel = pointFromWkt(
-    await read(
-      Uri.https('uldk.gugik.gov.pl', '/', {
-        'request': 'GetParcelById',
-        'id': cadastralId,
-        'result': 'geom_wkt',
-        'srid': '4326',
-      }),
-    ),
+  final parcel = await _from(
+    'GUGiK',
+    Uri.https('uldk.gugik.gov.pl', '/', {
+      'request': 'GetParcelById',
+      'id': cadastralId,
+      'result': 'geom_wkt',
+      'srid': '4326',
+    }),
+    (body) =>
+        pointFromWkt(body) ??
+        // the start of the answer says what the service did not like
+        (throw FormatException(body.substring(0, min(80, body.length)))),
   );
-  if (parcel == null) throw const FormatException('parcel not located');
-  return nearestWeather(
-    await read(Uri.parse('https://danepubliczne.imgw.pl/api/data/meteo')),
-    parcel,
-    DateTime.now(),
+  return _from(
+    'IMGW',
+    Uri.parse('https://danepubliczne.imgw.pl/api/data/meteo'),
+    (body) => nearestWeather(body, parcel, DateTime.now()),
   );
 }
 
