@@ -11,6 +11,8 @@ import '../domain/register.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'label_button.dart';
+import 'mix_card.dart';
+import 'pre_harvest_note.dart';
 import 'uses_page.dart';
 import 'widgets.dart';
 
@@ -29,6 +31,15 @@ class _Product {
 
   /// Timing text of the chosen use, shown under the fields.
   String note = '';
+
+  /// The interval filled in from the label, to be dropped when it no longer
+  /// applies.
+  String? autoDays;
+
+  void forgetAutoDays() {
+    if (days.text == autoDays) days.clear();
+    autoDays = null;
+  }
 
   void dispose() {
     for (final c in [name, permit, dose, days]) {
@@ -114,6 +125,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
 
   /// Fills permit, unit, dose and interval from the last use of the product.
   void _productChosen(_Product row, String name) {
+    row.forgetAutoDays();
     final last = _known
         .expand((x) => x.products)
         .where((p) => p.name == name.trim())
@@ -160,6 +172,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
     setState(() {
       if (target == null) _products.add(target = _Product());
       final p = target!;
+      p.forgetAutoDays();
       p.name.text = use.product.name;
       p.permit.text = use.product.permitNo;
       p.note = use.timing;
@@ -333,7 +346,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
                       for (final u in _units)
                         DropdownMenuItem(value: u, child: Text(u)),
                     ],
-                    onChanged: (v) => p.unit = v!,
+                    onChanged: (v) => setState(() => p.unit = v!),
                   ),
                 ),
               ],
@@ -344,6 +357,18 @@ class _TreatmentFormState extends State<TreatmentForm> {
               keyboard: TextInputType.number,
               formatters: [FilteringTextInputFormatter.digitsOnly],
             ),
+            if (old == null && _crop != null)
+              if (register.byName(p.name.text) case final known?)
+                PreHarvestNote(
+                  key: ValueKey('${known.permitNo} ${_crop!.name}'),
+                  product: known,
+                  crop: _crop!.name,
+                  onDays: (days) {
+                    if (p.days.text.isEmpty) {
+                      p.days.text = p.autoDays = '$days';
+                    }
+                  },
+                ),
             if (p.note.isNotEmpty) _padded(Text(p.note)),
             if (_products.length > 1)
               TextButton(
@@ -355,6 +380,25 @@ class _TreatmentFormState extends State<TreatmentForm> {
       ),
     );
   }
+
+  /// The calculator, once there is an area and a product with a dose.
+  Widget _mix() => ListenableBuilder(
+    listenable: Listenable.merge([
+      _area,
+      for (final p in _products) ...[p.name, p.dose],
+    ]),
+    builder: (context, _) {
+      final area = parseHectares(_area.text);
+      final products = [
+        for (final p in _products)
+          if (parseDose(p.dose.text) case final dose? when dose > 0)
+            (name: p.name.text.trim(), dose: dose, unit: p.unit),
+      ];
+      return area == null || products.isEmpty
+          ? const SizedBox.shrink()
+          : _padded(MixCard(farm: widget.farm, area: area, products: products));
+    },
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -380,6 +424,9 @@ class _TreatmentFormState extends State<TreatmentForm> {
               ],
               onChanged: (v) => setState(() {
                 _cropId = v;
+                for (final p in _products) {
+                  p.forgetAutoDays();
+                }
                 _area.text = formatHectares(_crop!.area);
               }),
               validator: (v) => v == null ? t('error.required') : null,
@@ -432,6 +479,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
                   : null;
             },
           ),
+          _mix(),
           _field(
             _bbch,
             'treatment.bbch',

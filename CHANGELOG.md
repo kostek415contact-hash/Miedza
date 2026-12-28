@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.4.0
+
+- Kalkulator przy zabiegu: ilość środka na powierzchnię, ciecz i podział na zbiorniki.
+- Karencja czytana z etykiety dla wybranej uprawy (do sprawdzenia przez użytkownika).
+
 ## 0.3.1
 
 - Naprawione „Odśwież bazę środków”: gov.pl wstawia w nazwy plików niewidoczne znaki.

@@ -16,6 +16,8 @@ class Farm extends ChangeNotifier {
     season = saved?['season'] as int? ?? _clock().year;
     theme = saved?['theme'] as String? ?? 'forest';
     autoUpdate = saved?['autoUpdate'] as bool? ?? true;
+    water = saved?['water'] as String? ?? '200';
+    tank = saved?['tank'] as String? ?? '';
   }
 
   final Store store;
@@ -23,6 +25,9 @@ class Farm extends ChangeNotifier {
   late int season;
   late String theme;
   late bool autoUpdate;
+
+  /// Spray liquid in litres per hectare and the sprayer's tank, as typed.
+  late String water, tank;
 
   DateTime get today {
     final now = _clock();
@@ -104,11 +109,22 @@ class Farm extends ChangeNotifier {
     _saveSettings();
   }
 
-  void _saveSettings() => _put('setting', 'app', {
+  /// Does not notify: it is saved while the user types.
+  void setSprayer({required String water, required String tank}) {
+    this.water = water;
+    this.tank = tank;
+    store.put('setting', 'app', _settings());
+  }
+
+  void _saveSettings() => _put('setting', 'app', _settings());
+
+  Map<String, Object?> _settings() => {
     'season': season,
     'theme': theme,
     'autoUpdate': autoUpdate,
-  });
+    'water': water,
+    'tank': tank,
+  };
 
   void _put(String kind, String id, Map<String, Object?> data) {
     store.put(kind, id, data);

@@ -87,9 +87,14 @@ Uri? findLabel(String html, RegisterProduct product) {
 
 /// The label as a PDF file in [dir]. Without a connection the copy downloaded
 /// earlier is used. Null when the ministry's page has none.
-Future<File?> fetchLabel(RegisterProduct product, String dir) async {
+Future<File?> fetchLabel(
+  RegisterProduct product,
+  String dir, {
+  bool cachedFirst = false,
+}) async {
   final safe = product.permitNo.replaceAll(RegExp(r'[^A-Za-z0-9-]'), '_');
   final file = File(p.join(dir, 'labels', '$safe.pdf'));
+  if (cachedFirst && file.existsSync()) return file;
   try {
     final html = utf8.decode(
       await download(Uri.parse(labelPage(product.name))),
