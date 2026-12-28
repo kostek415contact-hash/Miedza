@@ -70,6 +70,14 @@ class SettingsPage extends StatelessWidget {
         OutlinedButton(
           onPressed: () => Navigator.push(
             context,
+            MaterialPageRoute<void>(builder: (_) => const NormsPage()),
+          ),
+          child: Text(t('norms.title')),
+        ),
+        gap,
+        OutlinedButton(
+          onPressed: () => Navigator.push(
+            context,
             MaterialPageRoute<void>(builder: (_) => SyncPage(status: sync)),
           ),
           child: Text(t('sync.title')),

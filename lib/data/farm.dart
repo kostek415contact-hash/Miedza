@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/animals.dart';
 import '../domain/deadlines.dart';
 import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
@@ -191,6 +192,18 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  List<AnimalEvent> get animalEvents => [
+    for (final e in store.all('animal_event').entries)
+      AnimalEvent.fromJson(e.key, e.value),
+  ];
+
+  void saveAnimalEvent(AnimalEvent x) => _put('animal_event', x.id, x.toJson());
+
+  void deleteAnimalEvent(String id) {
+    store.delete('animal_event', id);
+    notifyListeners();
+  }
+
   late Schedule? schedule = store.callsFile == null
       ? null
       : Schedule.load(File(store.callsFile!));
@@ -229,6 +242,7 @@ class Farm extends ChangeNotifier {
     soilTests: soilTests,
     fertilisations: fertilisations,
     calls: schedule?.calls ?? const [],
+    animals: animalEvents,
   );
 
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());

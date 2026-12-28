@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.17.0
+
+- Nowa zakładka Zwierzęta: bydło i świnie, rejestr zdarzeń.
+- Terminy zgłoszeń do IRZplus i spisu świń (Miedza nic nie wysyła).
+- Normy i przepisy są teraz w Ustawieniach.
+- Zaktualizuj aplikację na wszystkich urządzeniach, żeby zwierzęta się synchronizowały.
+
 ## 0.16.1
 
 - Ortofotomapa: dodany brakujący parametr wymagany przez Geoportal.

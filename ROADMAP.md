@@ -20,7 +20,8 @@ W tej kolejności:
 - [x] Kolejność prac i nawożenie (0.8.0). Plan, badania gleby, stoki i wody (0.14). Do zrobienia: pełny wykaz nawozów MRiRW (potrzebny przykładowy plik).
 - [x] Zdjęcia geotagowane, granice działek na mapie (0.15), do sprawdzenia na telefonie.
 - [x] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń (0.15, zasady z 2026). Do zrobienia: powiadomienia w telefonie, aktualizacja zasad na 2027.
-- [ ] Zwierzęta i IRZplus.
+- [x] Zwierzęta: rejestr bydła i świń, terminy zgłoszeń IRZplus (bez wysyłania).
+- [ ] Eksport księgi zwierząt, owce i kozy.
 - [ ] Asystent AI (niżej).
 
 ## Integracje

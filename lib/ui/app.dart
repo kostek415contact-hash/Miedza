@@ -4,6 +4,7 @@ import '../data/farm.dart';
 import '../data/sync.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
+import 'animal_pages.dart';
 import 'fields_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
@@ -82,14 +83,14 @@ class _ShellState extends State<_Shell> {
     Icons.grass,
     Icons.water_drop,
     Icons.history,
-    Icons.gavel,
+    Icons.pets,
     Icons.settings,
   ];
   static const _labels = [
     'nav.fields',
     'nav.records',
     'nav.history',
-    'nav.norms',
+    'nav.animals',
     'nav.settings',
   ];
 
@@ -102,7 +103,7 @@ class _ShellState extends State<_Shell> {
         FieldsPage(farm: farm),
         RecordsPage(farm: farm),
         HistoryPage(farm: farm),
-        const NormsPage(),
+        AnimalsPage(farm: farm),
         SettingsPage(farm: farm, sync: _sync),
       ][_index];
       void select(int i) => setState(() => _index = i);

@@ -1,3 +1,4 @@
+import 'animals.dart';
 import 'calls.dart';
 import 'field_work.dart';
 import 'schemes.dart';
@@ -33,6 +34,7 @@ List<Deadline> deadlines({
   required List<SoilTest> soilTests,
   required List<Fertilisation> fertilisations,
   List<Call> calls = const [],
+  List<AnimalEvent> animals = const [],
 }) {
   final out = <Deadline>[];
   void add(DateTime date, String key, [Map<String, Object> args = const {}]) =>
@@ -139,10 +141,21 @@ List<Deadline> deadlines({
     });
   }
 
+  for (final year in [today.year, today.year + 1]) {
+    for (final day in censusDue(animals, year)) {
+      add(day, 'due.census');
+    }
+  }
+
   final from = DateTime(today.year, today.month, today.day - 60);
   final to = DateTime(today.year, today.month + 13, today.day);
-  return out
-      .where((d) => !d.date.isBefore(from) && d.date.isBefore(to))
-      .toList()
-    ..sort((a, b) => a.date.compareTo(b.date));
+  return [
+    ...out.where((d) => !d.date.isBefore(from) && d.date.isBefore(to)),
+    // an unsent report stays however late it is
+    for (final e in animals)
+      if (e.reported == null && e.reportBy != null)
+        Deadline(e.reportBy!, 'due.report', {
+          'name': e.species == Species.cattle ? e.tag : '${e.count} szt. świń',
+        }),
+  ]..sort((a, b) => a.date.compareTo(b.date));
 }

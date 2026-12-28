@@ -1,0 +1,340 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../data/store.dart';
+import '../domain/animals.dart';
+import '../l10n/strings.dart';
+import 'widgets.dart';
+
+void _open(BuildContext context, Widget page) =>
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+
+String _what(AnimalEvent e) =>
+    '${t('animal.kind.${e.kind.name}')} · ${e.species == Species.cattle ? e.tag : t('animal.heads', {'count': e.count})}';
+
+class AnimalsPage extends StatelessWidget {
+  const AnimalsPage({super.key, required this.farm});
+
+  final Farm farm;
+
+  Future<void> _reported(BuildContext context, AnimalEvent e) async {
+    final yes = await confirm(
+      context,
+      t('animal.mark'),
+      t('animal.mark_question'),
+      t('animal.mark'),
+    );
+    if (yes) farm.saveAnimalEvent(e.markReported(farm.today));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: farm,
+    builder: (context, _) {
+      final events = farm.animalEvents;
+      final cattle = cattlePresent(events);
+      final waiting = [
+        for (final e in events)
+          if (e.reported == null && e.reportBy != null) e,
+      ]..sort((a, b) => a.reportBy!.compareTo(b.reportBy!));
+      final error = Theme.of(context).colorScheme.error;
+      Widget head(String text) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      );
+      return Scaffold(
+        appBar: AppBar(title: Text(t('animal.title'))),
+        body: PageBody(
+          children: [
+            Text(
+              t('animal.summary', {
+                'cattle': cattle.length,
+                'pigs': pigsPresent(events),
+              }),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            gap,
+            FilledButton(
+              onPressed: () => _open(context, AnimalForm(farm: farm)),
+              child: Text(t('animal.add')),
+            ),
+            gap,
+            Text(t('animal.note')),
+            if (waiting.isNotEmpty) head(t('animal.waiting')),
+            for (final e in waiting)
+              Card(
+                child: ListTile(
+                  title: Text(_what(e)),
+                  subtitle: Text(
+                    t('animal.by', {'date': formatDate(e.reportBy!)}),
+                    style: e.reportBy!.isBefore(farm.today)
+                        ? TextStyle(color: error)
+                        : null,
+                  ),
+                  trailing: IconButton(
+                    tooltip: t('animal.mark'),
+                    icon: const Icon(Icons.check),
+                    onPressed: () => _reported(context, e),
+                  ),
+                  onTap: () => _open(context, AnimalForm(farm: farm, event: e)),
+                ),
+              ),
+            if (cattle.isNotEmpty) head(t('animal.cattle')),
+            for (final MapEntry(key: tag, value: e) in cattle.entries)
+              Card(
+                child: ListTile(
+                  title: Text(tag),
+                  subtitle: Text(
+                    [
+                      if (e.female != null)
+                        t(e.female! ? 'animal.female' : 'animal.male'),
+                      '${t('animal.kind.${e.kind.name}')} ${formatDate(e.date)}',
+                    ].join(' · '),
+                  ),
+                ),
+              ),
+            if (events.isNotEmpty) head(t('animal.history')),
+            for (final e in inOrder(events).reversed)
+              Card(
+                child: ListTile(
+                  title: Text(_what(e)),
+                  subtitle: Text(
+                    [
+                      formatDate(e.date),
+                      if (e.reported != null)
+                        t('animal.reported', {'date': formatDate(e.reported!)}),
+                      if (e.note.isNotEmpty) e.note,
+                    ].join(' · '),
+                  ),
+                  onTap: () => _open(context, AnimalForm(farm: farm, event: e)),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class AnimalForm extends StatefulWidget {
+  const AnimalForm({super.key, required this.farm, this.event});
+
+  final Farm farm;
+  final AnimalEvent? event;
+
+  @override
+  State<AnimalForm> createState() => _AnimalFormState();
+}
+
+class _AnimalFormState extends State<AnimalForm> {
+  late final old = widget.event;
+  late final _all = widget.farm.animalEvents;
+  // the form starts with what was entered last
+  late Species _species =
+      old?.species ??
+      (_all.isEmpty ? Species.cattle : inOrder(_all).last.species);
+  late AnimalKind _kind = old?.kind ?? AnimalKind.birth;
+  late DateTime _date = old?.date ?? widget.farm.today;
+  late bool? _female = old?.female;
+  late bool _restricted =
+      old?.restricted ??
+      inOrder(_all)
+          .where((e) => e.species == Species.pigs)
+          .lastOrNull
+          ?.restricted ??
+      false;
+  late final _tag = TextEditingController(text: old?.tag ?? 'PL');
+  late final _count = TextEditingController(text: '${old?.count ?? ''}');
+  late final _mother = TextEditingController(text: old?.mother);
+  late final _note = TextEditingController(text: old?.note);
+  String? _tagError, _countError;
+
+  @override
+  void dispose() {
+    _tag.dispose();
+    _count.dispose();
+    _mother.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final cattle = _species == Species.cattle;
+    final tag = cattle ? cleanTag(_tag.text) : '';
+    final count = cattle ? 1 : int.tryParse(_count.text.trim()) ?? -1;
+    final others = _all.where((e) => e.id != old?.id);
+    final here = cattlePresent(others);
+    setState(() {
+      _tagError = !cattle
+          ? null
+          : !tagLooksRight(tag)
+          ? t('animal.tag_bad')
+          : _kind.adds && here.containsKey(tag)
+          ? t('animal.tag_taken')
+          : null;
+      _countError = count < 0 || count == 0 && _kind != AnimalKind.census
+          ? t('animal.count_bad')
+          : null;
+    });
+    if (_tagError != null || _countError != null) return;
+    final missing = cattle
+        ? _kind.removes && !here.containsKey(tag)
+        : _kind.removes && count > pigsPresent(others);
+    if (missing &&
+        !await confirm(
+          context,
+          t('animal.check'),
+          t(cattle ? 'animal.not_here' : 'animal.too_many'),
+          t('action.save'),
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    widget.farm.saveAnimalEvent(
+      AnimalEvent(
+        id: old?.id ?? Store.newId(),
+        species: _species,
+        kind: _kind,
+        date: _date,
+        tag: tag,
+        count: count,
+        female: cattle ? _female : null,
+        mother: cattle && _kind == AnimalKind.birth
+            ? cleanTag(_mother.text)
+            : '',
+        note: _note.text.trim(),
+        restricted: !cattle && _restricted,
+        reported: old?.reported,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cattle = _species == Species.cattle;
+    final here = cattlePresent(_all);
+    return Scaffold(
+      appBar: AppBar(title: Text(t('animal.add'))),
+      body: PageBody(
+        children: [
+          SegmentedButton<Species>(
+            segments: [
+              for (final s in Species.values)
+                ButtonSegment(value: s, label: Text(t('animal.${s.name}'))),
+            ],
+            selected: {_species},
+            onSelectionChanged: (v) => setState(() {
+              _species = v.first;
+              if (cattle == false && _kind == AnimalKind.census) {
+                _kind = AnimalKind.birth;
+              }
+            }),
+          ),
+          gap,
+          DropdownButtonFormField<AnimalKind>(
+            key: ValueKey(_species),
+            initialValue: _kind,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: t('animal.kind')),
+            items: [
+              for (final k in AnimalKind.values)
+                if (!cattle || k != AnimalKind.census)
+                  DropdownMenuItem(
+                    value: k,
+                    child: Text(t('animal.kind.${k.name}')),
+                  ),
+            ],
+            onChanged: (v) => setState(() => _kind = v!),
+          ),
+          gap,
+          DateField(
+            label: t('animal.date'),
+            value: _date,
+            clearable: false,
+            onChanged: (d) => setState(() => _date = d!),
+          ),
+          gap,
+          if (cattle) ...[
+            SuggestField(
+              controller: _tag,
+              label: t('animal.tag'),
+              capitalization: TextCapitalization.characters,
+              options: _kind.removes ? [...here.keys] : const [],
+            ),
+            if (_tagError != null)
+              Text(
+                _tagError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (_kind.adds) ...[
+              gap,
+              SegmentedButton<bool>(
+                emptySelectionAllowed: true,
+                segments: [
+                  ButtonSegment(value: true, label: Text(t('animal.female'))),
+                  ButtonSegment(value: false, label: Text(t('animal.male'))),
+                ],
+                selected: {?_female},
+                onSelectionChanged: (v) =>
+                    setState(() => _female = v.firstOrNull),
+              ),
+            ],
+            if (_kind == AnimalKind.birth) ...[
+              gap,
+              SuggestField(
+                controller: _mother,
+                label: t('animal.mother'),
+                capitalization: TextCapitalization.characters,
+                options: [
+                  for (final e in here.entries)
+                    if (e.value.female != false) e.key,
+                ],
+              ),
+            ],
+          ] else ...[
+            TextField(
+              controller: _count,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: t('animal.count'),
+                errorText: _countError,
+              ),
+            ),
+            SwitchListTile(
+              title: Text(t('animal.restricted')),
+              subtitle: Text(t('animal.restricted_note')),
+              value: _restricted,
+              onChanged: (v) => setState(() => _restricted = v),
+            ),
+          ],
+          gap,
+          TextField(
+            controller: _note,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: t('animal.other')),
+          ),
+          gap,
+          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (old != null) ...[
+            gap,
+            OutlinedButton(
+              onPressed: () async {
+                final yes = await confirm(
+                  context,
+                  t('action.delete'),
+                  t('animal.confirm_delete'),
+                  t('action.delete'),
+                );
+                if (!yes || !context.mounted) return;
+                widget.farm.deleteAnimalEvent(old!.id);
+                Navigator.pop(context);
+              },
+              child: Text(t('action.delete')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
