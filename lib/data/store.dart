@@ -62,13 +62,59 @@ class Store {
     };
   }
 
-  /// Copy of the database next to it, taken before an update.
-  void backup() {
+  /// Copy of the database next to it, taken before an update or a restore.
+  void backup([String name = 'before-update.db']) {
     final from = path;
     if (from == null) return;
-    final to = File(p.join(p.dirname(from), 'before-update.db'));
+    final to = File(p.join(p.dirname(from), name));
     if (to.existsSync()) to.deleteSync();
     _db.execute('VACUUM INTO ?', [to.path]);
+  }
+
+  /// The whole database as one file.
+  List<int> snapshot() {
+    final dir = Directory.systemTemp.createTempSync('miedza');
+    try {
+      final file = p.join(dir.path, 'snapshot.db');
+      _db.execute('VACUUM INTO ?', [file]);
+      return File(file).readAsBytesSync();
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
+  /// Replaces every record with those of the backup at [from], keeping the
+  /// current state next to the database. Throws FormatException when the file
+  /// is not a backup of this app.
+  void restore(String from) {
+    final check = sqlite3.open(from, mode: OpenMode.readOnly);
+    try {
+      check.select(
+        'SELECT kind, rid, data, deleted, rev, updated FROM records LIMIT 1',
+      );
+    } on SqliteException {
+      throw const FormatException('not a backup');
+    } finally {
+      check.close();
+    }
+    backup('before-restore.db');
+    _db.execute('ATTACH DATABASE ? AS source', [from]);
+    try {
+      _db.execute('BEGIN');
+      try {
+        _db.execute('DELETE FROM records');
+        _db.execute(
+          'INSERT INTO records (kind, rid, data, deleted, rev, updated, dirty) '
+          'SELECT kind, rid, data, deleted, rev, updated, 1 FROM source.records',
+        );
+        _db.execute('COMMIT');
+      } catch (_) {
+        _db.execute('ROLLBACK');
+        rethrow;
+      }
+    } finally {
+      _db.execute('DETACH DATABASE source');
+    }
   }
 
   void close() => _db.close();

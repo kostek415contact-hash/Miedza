@@ -5,6 +5,7 @@ import '../l10n/strings.dart';
 import 'fields_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
+import 'records_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 
@@ -56,12 +57,14 @@ class _ShellState extends State<_Shell> {
 
   static const _icons = [
     Icons.grass,
+    Icons.water_drop,
     Icons.history,
     Icons.gavel,
     Icons.settings,
   ];
   static const _labels = [
     'nav.fields',
+    'nav.records',
     'nav.history',
     'nav.norms',
     'nav.settings',
@@ -74,6 +77,7 @@ class _ShellState extends State<_Shell> {
       final farm = widget.farm;
       final page = [
         FieldsPage(farm: farm),
+        RecordsPage(farm: farm),
         HistoryPage(farm: farm),
         const NormsPage(),
         SettingsPage(farm: farm),

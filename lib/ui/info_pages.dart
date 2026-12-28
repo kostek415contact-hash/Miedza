@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../l10n/strings.dart';
 import '../version.dart';
+import 'records_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets.dart';
@@ -56,6 +57,16 @@ class SettingsPage extends StatelessWidget {
               onTap: () => farm.setTheme(e.key),
             ),
           ),
+        gap,
+        OutlinedButton(
+          onPressed: () => makeBackup(context, farm),
+          child: Text(t('backup.make')),
+        ),
+        gap,
+        OutlinedButton(
+          onPressed: () => restoreBackup(context, farm),
+          child: Text(t('backup.restore')),
+        ),
         gap,
         SwitchListTile(
           title: Text(t('update.at_start')),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../domain/models.dart';
+import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'crop_form.dart';
 import 'parcel_form.dart';
@@ -104,6 +105,16 @@ class _ParcelCard extends StatelessWidget {
   final List<Crop> all;
   final List<Crop> active;
 
+  Widget? _cropNotes(Crop crop) {
+    final from = harvestAllowedFrom(farm.treatmentsOf(crop.id));
+    final notes = [
+      if (crop.kind != CropKind.main) t('crop.kind.${crop.kind.name}'),
+      if (from != null && from.isAfter(farm.today))
+        t('treatment.harvest_from', {'date': formatDate(from)}),
+    ];
+    return notes.isEmpty ? null : Text(notes.join('\n'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final here = active.where((c) => c.areaOn(parcel.id) > 0).toList();
@@ -148,9 +159,7 @@ class _ParcelCard extends StatelessWidget {
                   crop.name,
                 ].where((s) => s.isNotEmpty).join(' · '),
               ),
-              subtitle: crop.kind == CropKind.main
-                  ? null
-                  : Text(t('crop.kind.${crop.kind.name}')),
+              subtitle: _cropNotes(crop),
               trailing: Text('${formatHectares(crop.areaOn(parcel.id))} ha ›'),
               onTap: () => _open(context, CropForm(farm: farm, crop: crop)),
             ),

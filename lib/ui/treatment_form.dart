@@ -1,0 +1,312 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../data/store.dart';
+import '../domain/autofill.dart';
+import '../domain/models.dart';
+import '../domain/treatment.dart';
+import '../l10n/strings.dart';
+import 'widgets.dart';
+
+const _units = ['l/ha', 'kg/ha', 'g/ha', 'ml/ha'];
+
+class _Product {
+  _Product([UsedProduct? p])
+    : name = TextEditingController(text: p?.name),
+      permit = TextEditingController(text: p?.permitNo),
+      dose = TextEditingController(text: p?.dose),
+      days = TextEditingController(text: p?.preHarvestDays?.toString()),
+      unit = p?.unit ?? _units.first;
+
+  final TextEditingController name, permit, dose, days;
+  String unit;
+
+  void dispose() {
+    for (final c in [name, permit, dose, days]) {
+      c.dispose();
+    }
+  }
+}
+
+class TreatmentForm extends StatefulWidget {
+  const TreatmentForm({super.key, required this.farm, this.treatment});
+
+  final Farm farm;
+  final Treatment? treatment;
+
+  @override
+  State<TreatmentForm> createState() => _TreatmentFormState();
+}
+
+class _TreatmentFormState extends State<TreatmentForm> {
+  final _form = GlobalKey<FormState>();
+  late final old = widget.treatment;
+  late final List<Treatment> _known = widget.farm.treatments;
+  late final List<Crop> _crops = [
+    for (final c in widget.farm.crops)
+      if (c.id == old?.cropId || (c.season == widget.farm.season && !c.ended))
+        c,
+  ];
+  late final Map<String, String> _numbers = {
+    for (final p in widget.farm.parcels) p.id: p.number,
+  };
+  late String? _cropId =
+      old?.cropId ?? (_crops.length == 1 ? _crops.first.id : null);
+  late DateTime _date = old?.date ?? widget.farm.today;
+  late final _time = TextEditingController(text: old?.time);
+  late final _area = TextEditingController(
+    text: old != null
+        ? formatHectares(old!.area)
+        : _crop == null
+        ? ''
+        : formatHectares(_crop!.area),
+  );
+  late final _bbch = TextEditingController(text: old?.bbch);
+  late final _reason = TextEditingController(text: old?.reason);
+  late final List<_Product> _products = old == null
+      ? [_Product()]
+      : [for (final p in old!.products) _Product(p)];
+
+  Crop? get _crop => _crops.where((c) => c.id == _cropId).firstOrNull;
+
+  @override
+  void dispose() {
+    for (final c in [_time, _area, _bbch, _reason]) {
+      c.dispose();
+    }
+    for (final p in _products) {
+      p.dispose();
+    }
+    super.dispose();
+  }
+
+  String _cropLabel(Crop c) => [
+    c.plotLabel,
+    c.name,
+    c.parts.map((p) => _numbers[p.parcelId] ?? '?').join(', '),
+  ].where((s) => s.isNotEmpty).join(' · ');
+
+  /// Fills permit, unit, dose and interval from the last use of the product.
+  void _productChosen(_Product row, String name) {
+    final last = _known
+        .expand((x) => x.products)
+        .where((p) => p.name == name.trim())
+        .firstOrNull;
+    if (last == null) return;
+    setState(() {
+      row.permit.text = last.permitNo;
+      row.dose.text = last.dose;
+      row.days.text = last.preHarvestDays?.toString() ?? '';
+      row.unit = last.unit;
+    });
+  }
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    final crop = _crop!;
+    widget.farm.saveTreatment(
+      Treatment(
+        id: old?.id ?? Store.newId(),
+        cropId: crop.id,
+        date: _date,
+        area: parseHectares(_area.text)!,
+        products: [
+          for (final p in _products)
+            UsedProduct(
+              name: p.name.text.trim(),
+              permitNo: p.permit.text.trim(),
+              dose: p.dose.text.trim(),
+              unit: p.unit,
+              preHarvestDays: int.tryParse(p.days.text),
+            ),
+        ],
+        cropName: crop.name,
+        parcels: crop.parts.map((p) => _numbers[p.parcelId] ?? '?').join(', '),
+        plotLabel: crop.plotLabel,
+        eppo: crop.eppo,
+        time: _time.text.trim(),
+        bbch: _bbch.text.trim(),
+        reason: _reason.text.trim(),
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  Future<void> _delete() async {
+    final yes = await confirm(
+      context,
+      t('action.delete'),
+      t('treatment.confirm_delete'),
+      t('action.delete'),
+    );
+    if (!yes || !mounted) return;
+    widget.farm.deleteTreatment(old!.id);
+    Navigator.pop(context);
+  }
+
+  String? _required(String? v) =>
+      v!.trim().isEmpty ? t('error.required') : null;
+
+  Widget _padded(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 12), child: child);
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboard,
+    List<TextInputFormatter>? formatters,
+    FormFieldValidator<String>? check,
+  }) => _padded(
+    TextFormField(
+      controller: controller,
+      keyboardType: keyboard,
+      inputFormatters: formatters,
+      autocorrect: false,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(labelText: t(label), errorMaxLines: 2),
+      validator: check,
+    ),
+  );
+
+  Widget _productCard(int i) {
+    final p = _products[i];
+    return Card(
+      key: ObjectKey(p),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _padded(
+              SuggestField(
+                controller: p.name,
+                label: t('treatment.product'),
+                options: suggestions(
+                  _known.expand((x) => x.products).map((x) => x.name),
+                ),
+                onChanged: (v) => _productChosen(p, v),
+                validator: _required,
+              ),
+            ),
+            _field(p.permit, 'treatment.permit'),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _field(
+                    p.dose,
+                    'treatment.dose',
+                    keyboard: decimalKeyboard,
+                    formatters: decimalInput,
+                    check: _required,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(p.unit),
+                    initialValue: p.unit,
+                    decoration: InputDecoration(labelText: t('treatment.unit')),
+                    items: [
+                      for (final u in _units)
+                        DropdownMenuItem(value: u, child: Text(u)),
+                    ],
+                    onChanged: (v) => p.unit = v!,
+                  ),
+                ),
+              ],
+            ),
+            _field(
+              p.days,
+              'treatment.pre_harvest',
+              keyboard: TextInputType.number,
+              formatters: [FilteringTextInputFormatter.digitsOnly],
+            ),
+            if (_products.length > 1)
+              TextButton(
+                onPressed: () => setState(() => _products.removeAt(i)),
+                child: Text(t('treatment.remove_product')),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(t(old == null ? 'treatment.add' : 'treatment.edit')),
+    ),
+    body: Form(
+      key: _form,
+      child: PageBody(
+        children: [
+          if (_crops.isEmpty) _padded(Text(t('treatment.no_crops'))),
+          _padded(
+            DropdownButtonFormField<String>(
+              initialValue: _cropId,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: t('treatment.crop')),
+              items: [
+                for (final c in _crops)
+                  DropdownMenuItem(
+                    value: c.id,
+                    child: Text(_cropLabel(c), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (v) => setState(() {
+                _cropId = v;
+                _area.text = formatHectares(_crop!.area);
+              }),
+              validator: (v) => v == null ? t('error.required') : null,
+            ),
+          ),
+          for (var i = 0; i < _products.length; i++) _productCard(i),
+          OutlinedButton(
+            onPressed: () => setState(() => _products.add(_Product())),
+            child: Text(t('treatment.add_product')),
+          ),
+          gap,
+          _padded(
+            DateField(
+              label: t('treatment.date'),
+              value: _date,
+              clearable: false,
+              onChanged: (d) => setState(() => _date = d!),
+            ),
+          ),
+          _field(_time, 'treatment.time', keyboard: TextInputType.datetime),
+          _field(
+            _area,
+            'parcel.area',
+            keyboard: decimalKeyboard,
+            formatters: decimalInput,
+            check: (v) {
+              final area = parseHectares(v!);
+              if (area == null) return t('error.area');
+              return _crop != null && area > _crop!.area
+                  ? t('treatment.area_too_big')
+                  : null;
+            },
+          ),
+          _field(_bbch, 'treatment.bbch', keyboard: TextInputType.datetime),
+          _padded(
+            SuggestField(
+              controller: _reason,
+              label: t('treatment.reason'),
+              options: suggestions(_known.map((x) => x.reason)),
+              validator: _required,
+            ),
+          ),
+          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (old != null) ...[
+            gap,
+            OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+          ],
+        ],
+      ),
+    ),
+  );
+}

@@ -330,10 +330,13 @@ class _CropFormState extends State<CropForm> {
                 child: Text(t('crop.finish')),
               ),
               gap,
-              OutlinedButton(
-                onPressed: _delete,
-                child: Text(t('action.delete')),
-              ),
+              if (widget.farm.canDeleteCrop(crop))
+                OutlinedButton(
+                  onPressed: _delete,
+                  child: Text(t('action.delete')),
+                )
+              else
+                Text(t('crop.has_treatments')),
             ],
             if (crop != null && crop.ended) ...[
               gap,

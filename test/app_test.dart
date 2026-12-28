@@ -38,9 +38,26 @@ void main() {
     expect(farm.crops.single.eppo, 'TRZAW');
     expect(farm.crops.single.plotLabel, 'A');
 
+    await tap('Opryski');
+    await tap('Dodaj zabieg');
+    await type('Środek', 'Testowy');
+    await type('Dawka', '1,5');
+    await type('Karencja w dniach (z etykiety)', '35');
+    await type('Przyczyna zabiegu', 'chwasty');
+    await tap('Zapisz');
+    expect(farm.treatments.single.area, 420);
+    expect(farm.treatments.single.eppo, 'TRZAW');
+    await tap('Pola');
+    expect(
+      find.textContaining('Karencja: zbiór od 17.05.2027'),
+      findsOneWidget,
+    );
+
     await tap('A · pszenica ozima');
     await tap('Zakończ uprawę');
     await tap('Zakończ uprawę');
+    expect(find.text('Trwa karencja'), findsOneWidget);
+    await tap('Zapisz');
     expect(farm.crops.single.ended, isTrue);
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 

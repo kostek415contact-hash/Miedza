@@ -1,0 +1,130 @@
+import 'models.dart';
+
+/// One product of a tank mix. The name and permit number are copied into the
+/// record, so later changes of a register never rewrite history.
+class UsedProduct {
+  const UsedProduct({
+    required this.name,
+    required this.dose,
+    this.permitNo = '',
+    this.unit = 'l/ha',
+    this.preHarvestDays,
+  });
+
+  factory UsedProduct.fromJson(Map<String, Object?> j) => UsedProduct(
+    name: j['name'] as String,
+    permitNo: j['permit_no'] as String? ?? '',
+    dose: j['dose'] as String,
+    unit: j['unit'] as String,
+    preHarvestDays: j['pre_harvest_days'] as int?,
+  );
+
+  final String name;
+  final String permitNo;
+  final String dose;
+  final String unit;
+
+  /// Days that must pass before harvest, from the label. Null when not given.
+  final int? preHarvestDays;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'permit_no': permitNo,
+    'dose': dose,
+    'unit': unit,
+    'pre_harvest_days': preHarvestDays,
+  };
+}
+
+/// A plant protection treatment of one crop (area use).
+class Treatment {
+  const Treatment({
+    required this.id,
+    required this.cropId,
+    required this.date,
+    required this.area,
+    required this.products,
+    required this.cropName,
+    required this.parcels,
+    this.plotLabel = '',
+    this.eppo = '',
+    this.time = '',
+    this.bbch = '',
+    this.reason = '',
+  });
+
+  factory Treatment.fromJson(String id, Map<String, Object?> j) => Treatment(
+    id: id,
+    cropId: j['crop_id'] as String,
+    date: DateTime.parse(j['date'] as String),
+    area: j['area'] as int,
+    products: [
+      for (final p in j['products'] as List)
+        UsedProduct.fromJson((p as Map).cast<String, Object?>()),
+    ],
+    cropName: j['crop_name'] as String,
+    parcels: j['parcels'] as String,
+    plotLabel: j['plot_label'] as String? ?? '',
+    eppo: j['eppo'] as String? ?? '',
+    time: j['time'] as String? ?? '',
+    bbch: j['bbch'] as String? ?? '',
+    reason: j['reason'] as String? ?? '',
+  );
+
+  final String id;
+  final String cropId;
+  final DateTime date;
+  final Ares area;
+  final List<UsedProduct> products;
+
+  // copied from the crop at the time of saving
+  final String cropName;
+  final String parcels;
+  final String plotLabel;
+  final String eppo;
+
+  final String time;
+  final String bbch;
+  final String reason;
+
+  /// First day the crop may be harvested, or null when no product states a
+  /// pre-harvest interval.
+  DateTime? get harvestFrom {
+    int? days;
+    for (final p in products) {
+      final d = p.preHarvestDays;
+      if (d != null && (days == null || d > days)) days = d;
+    }
+    return days == null
+        ? null
+        : DateTime(date.year, date.month, date.day + days);
+  }
+
+  /// Data an inspection would expect that is still empty.
+  bool get incomplete =>
+      eppo.isEmpty || reason.isEmpty || products.any((p) => p.permitNo.isEmpty);
+
+  Map<String, Object?> toJson() => {
+    'crop_id': cropId,
+    'date': date.toIso8601String().substring(0, 10),
+    'area': area,
+    'products': [for (final p in products) p.toJson()],
+    'crop_name': cropName,
+    'parcels': parcels,
+    'plot_label': plotLabel,
+    'eppo': eppo,
+    'time': time,
+    'bbch': bbch,
+    'reason': reason,
+  };
+}
+
+/// The latest end of a pre-harvest interval among [treatments] of one crop.
+DateTime? harvestAllowedFrom(Iterable<Treatment> treatments) {
+  DateTime? latest;
+  for (final t in treatments) {
+    final from = t.harvestFrom;
+    if (from != null && (latest == null || from.isAfter(latest))) latest = from;
+  }
+  return latest;
+}

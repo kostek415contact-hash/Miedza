@@ -65,6 +65,13 @@ komputerze z boku).
 
 Telefon i komputer mają na razie osobne dane.
 
+## Opryski i kopia zapasowa
+
+- **Opryski** → **Dodaj zabieg**. Numer zezwolenia, dawkę i karencję aplikacja pamięta po nazwie środka.
+- Karencję wpisujesz z etykiety. Aplikacja pokazuje, od kiedy wolno zbierać.
+- **Eksport z przedziału dat** zapisuje plik CSV.
+- **Ustawienia** → **Zrób kopię zapasową**. Kopię trzymaj poza urządzeniem.
+
 ## Gdzie są dane
 | System | Miejsce |
 |---|---|

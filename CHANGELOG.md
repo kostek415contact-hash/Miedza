@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.2.0
+
+- Ewidencja oprysków: mieszaniny, dawki, faza BBCH, przyczyna zabiegu.
+- Karencja: termin zbioru przy uprawie i ostrzeżenie przy wcześniejszym zbiorze.
+- Eksport zabiegów z przedziału dat do CSV.
+- Kopia zapasowa i przywracanie danych.
+
 ## 0.1.4
 
 - Przycisk „Pobierz dane z GUGiK”: obręb, gmina i powierzchnia z mapy po identyfikatorze działki.

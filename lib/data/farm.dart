@@ -1,12 +1,17 @@
 import 'package:flutter/foundation.dart';
 
 import '../domain/models.dart';
+import '../domain/treatment.dart';
 import 'store.dart';
 
 /// Application state: parcels, crops and settings, backed by [Store].
 class Farm extends ChangeNotifier {
   Farm(this.store, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
+    _loadSettings();
+  }
+
+  void _loadSettings() {
     final saved = store.all('setting')['app'];
     season = saved?['season'] as int? ?? _clock().year;
     theme = saved?['theme'] as String? ?? 'forest';
@@ -36,6 +41,30 @@ class Farm extends ChangeNotifier {
           return byLabel != 0 ? byLabel : a.name.compareTo(b.name);
         });
 
+  /// Newest first.
+  List<Treatment> get treatments => [
+    for (final e in store.all('treatment').entries)
+      Treatment.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  List<Treatment> treatmentsOf(String cropId) =>
+      treatments.where((x) => x.cropId == cropId).toList();
+
+  void saveTreatment(Treatment x) => _put('treatment', x.id, x.toJson());
+
+  /// A soft delete: the record stays in the database.
+  void deleteTreatment(String id) {
+    store.delete('treatment', id);
+    notifyListeners();
+  }
+
+  /// Replaces all data with a backup made by the app.
+  void restore(String path) {
+    store.restore(path);
+    _loadSettings();
+    notifyListeners();
+  }
+
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());
 
   void saveCrop(Crop c) => _put('crop', c.id, c.toJson());
@@ -51,9 +80,11 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Only unfinished crops can be removed; finished ones are history.
+  /// Finished crops are history and sprayed ones are part of the records.
+  bool canDeleteCrop(Crop c) => !c.ended && treatmentsOf(c.id).isEmpty;
+
   void deleteCrop(Crop c) {
-    if (c.ended) return;
+    if (!canDeleteCrop(c)) return;
     store.delete('crop', c.id);
     notifyListeners();
   }

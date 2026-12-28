@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../domain/autofill.dart';
 import '../domain/models.dart';
+import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
 
@@ -32,6 +33,32 @@ class _EndCropPageState extends State<EndCropPage> {
   bool get _tooEarly =>
       widget.crop.sownOn != null && _date.isBefore(widget.crop.sownOn!);
 
+  late final DateTime? _harvestFrom = harvestAllowedFrom(
+    widget.farm.treatmentsOf(widget.crop.id),
+  );
+
+  Future<void> _finish() async {
+    final from = _harvestFrom;
+    if (_how == EndKind.harvest && from != null && _date.isBefore(from)) {
+      final yes = await confirm(
+        context,
+        t('end.interval_title'),
+        t('end.interval_question', {'date': formatDate(from)}),
+        t('action.save'),
+      );
+      if (!yes || !mounted) return;
+    }
+    widget.farm.saveCrop(
+      widget.crop.finish(
+        _date,
+        _how,
+        yieldPerHa: _how == EndKind.harvest ? _yield.text.trim() : '',
+        residue: _residue.text.trim(),
+      ),
+    );
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t('end.title'))),
@@ -41,6 +68,8 @@ class _EndCropPageState extends State<EndCropPage> {
           '${widget.crop.name} · ${formatHectares(widget.crop.area)} ha',
           style: Theme.of(context).textTheme.titleMedium,
         ),
+        if (_harvestFrom != null)
+          Text(t('treatment.harvest_from', {'date': formatDate(_harvestFrom)})),
         gap,
         DropdownButtonFormField<EndKind>(
           initialValue: _how,
@@ -76,21 +105,7 @@ class _EndCropPageState extends State<EndCropPage> {
         ),
         gap,
         FilledButton(
-          onPressed: _tooEarly
-              ? null
-              : () {
-                  widget.farm.saveCrop(
-                    widget.crop.finish(
-                      _date,
-                      _how,
-                      yieldPerHa: _how == EndKind.harvest
-                          ? _yield.text.trim()
-                          : '',
-                      residue: _residue.text.trim(),
-                    ),
-                  );
-                  Navigator.pop(context);
-                },
+          onPressed: _tooEarly ? null : _finish,
           child: Text(t('crop.finish')),
         ),
       ],
