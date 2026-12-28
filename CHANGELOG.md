@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.18.0
+
+- Powiadomienia o terminach na telefonie: zgłoszenia zwierząt, dopłaty i nabory, karencja, badania, ekoschematy.
+- Ustawienia > Powiadomienia: co przypominać i o której, próbne powiadomienie.
+- Po aktualizacji pozwól Miedzy na powiadomienia.
+
 ## 0.17.0
 
 - Nowa zakładka Zwierzęta: bydło i świnie, rejestr zdarzeń.

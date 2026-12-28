@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
+import '../data/notifier.dart';
 import '../data/register_asset.dart';
 import '../data/register_update.dart';
 import '../data/sync_status.dart';
 import '../data/updater.dart';
 import '../l10n/strings.dart';
 import '../version.dart';
+import 'notify_page.dart';
 import 'records_page.dart';
 import 'sync_page.dart';
 import 'theme.dart';
@@ -73,6 +75,21 @@ class SettingsPage extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const NormsPage()),
           ),
           child: Text(t('norms.title')),
+        ),
+        gap,
+        OutlinedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => NotifyPage(
+                farm: farm,
+                sink: PhoneNotifications.supported
+                    ? PhoneNotifications()
+                    : null,
+              ),
+            ),
+          ),
+          child: Text(t('notify.title')),
         ),
         gap,
         OutlinedButton(

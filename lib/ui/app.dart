@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/notifier.dart';
 import '../data/sync.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
@@ -53,15 +54,23 @@ class _ShellState extends State<_Shell> {
     idle: () => mounted && !Navigator.of(context).canPop(),
   );
   late final AppLifecycleListener _lifecycle;
+  Notifier? _notifier;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onResume: _sync.resume,
+      onResume: () {
+        _sync.resume();
+        // days have passed: the list of notifications moves on
+        _notifier?.refresh();
+      },
       onHide: _sync.flush,
     );
     // off in tests, like the update check
+    if (widget.checkUpdates && PhoneNotifications.supported) {
+      _notifier = Notifier(widget.farm, PhoneNotifications())..start();
+    }
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sync.start());
     }
@@ -75,6 +84,7 @@ class _ShellState extends State<_Shell> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _notifier?.dispose();
     _sync.dispose();
     super.dispose();
   }

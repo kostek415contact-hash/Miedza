@@ -8,6 +8,8 @@ import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../domain/photo.dart';
+import '../domain/reminders.dart';
+import '../domain/reminders.dart' as rem;
 import '../domain/other_use.dart';
 import '../domain/schemes.dart';
 import '../domain/soil.dart';
@@ -29,6 +31,9 @@ class Farm extends ChangeNotifier {
     autoUpdate = saved?['autoUpdate'] as bool? ?? true;
     water = saved?['water'] as String? ?? '200';
     tank = saved?['tank'] as String? ?? '';
+    notify = NotifySettings.fromJson(
+      (saved?['notify'] as Map?)?.cast<String, Object?>(),
+    );
   }
 
   final Store store;
@@ -36,6 +41,7 @@ class Farm extends ChangeNotifier {
   late int season;
   late String theme;
   late bool autoUpdate;
+  late NotifySettings notify;
 
   /// Spray liquid in litres per hectare and the sprayer's tank, as typed.
   late String water, tank;
@@ -245,6 +251,28 @@ class Farm extends ChangeNotifier {
     animals: animalEvents,
   );
 
+  /// What the phone should remind of: the dates above and, for every growing
+  /// crop, the day its pre-harvest interval ends.
+  List<Reminder> get reminders {
+    final sprayed = treatments;
+    return rem.reminders(
+      now: _clock(),
+      settings: notify,
+      dates: [
+        ...dueDates,
+        for (final c in crops.where((c) => !c.ended))
+          if (harvestAllowedFrom(sprayed.where((x) => x.cropId == c.id))
+              case final from?)
+            Deadline(from, 'due.harvest', {
+              'name': [
+                c.plotLabel,
+                c.name,
+              ].where((s) => s.isNotEmpty).join(' '),
+            }),
+      ],
+    );
+  }
+
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());
 
   void saveCrop(Crop c) => _put('crop', c.id, c.toJson());
@@ -286,6 +314,11 @@ class Farm extends ChangeNotifier {
     _saveSettings();
   }
 
+  void setNotify(NotifySettings value) {
+    notify = value;
+    _saveSettings();
+  }
+
   void setAutoUpdate(bool value) {
     autoUpdate = value;
     _saveSettings();
@@ -306,6 +339,7 @@ class Farm extends ChangeNotifier {
     'autoUpdate': autoUpdate,
     'water': water,
     'tank': tank,
+    'notify': notify.toJson(),
   };
 
   void _put(String kind, String id, Map<String, Object?> data) {
