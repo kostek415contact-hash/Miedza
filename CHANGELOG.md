@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.13.0
+
+- Zaprawianie w porcjach: ile środka i wody na każdą.
+- Ewidencja → Prace: zabiegi ze wszystkich pól, z filtrami i eksportem do PDF.
+
 ## 0.12.0
 
 - Zaprawianie i pomieszczenia: baza środków z rejestru, dawki i obliczanie potrzebnej ilości środka i wody.

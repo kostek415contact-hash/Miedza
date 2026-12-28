@@ -9,6 +9,7 @@ import '../domain/checks.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/field_work.dart';
 import '../domain/material_dose.dart';
+import '../domain/mix.dart';
 import '../domain/other_use.dart';
 import '../domain/register.dart';
 import '../l10n/strings.dart';
@@ -51,6 +52,9 @@ class _OtherUseFormState extends State<OtherUseForm> {
   late final _reason = TextEditingController(text: old?.reason);
 
   late final _dose = TextEditingController();
+
+  /// Kilograms treated at once.
+  late final _batch = TextEditingController(text: '100');
 
   /// The unit of the dose typed or taken from the register.
   late DoseRate _rate = standardRates(_kind).first;
@@ -139,6 +143,7 @@ class _OtherUseFormState extends State<OtherUseForm> {
   @override
   void dispose() {
     _dose.dispose();
+    _batch.dispose();
     for (final c in [
       _name,
       _permit,
@@ -211,6 +216,63 @@ class _OtherUseFormState extends State<OtherUseForm> {
   /// Litres of water for [size] when the label gives [millilitres] per dose.
   double _litres(double millilitres, double size) =>
       millilitres * (_sizeUnit == 't' ? size * 1000 : size) / _rate.per / 1000;
+
+  /// How to treat the material in portions: product and water for each.
+  List<Widget> _batches() {
+    final size = positive(_size.text);
+    if (_kind != UseKind.seed || size == null || _sizeUnit == 'seeds') {
+      return const [];
+    }
+    final total = _sizeUnit == 't' ? size * 1000 : size;
+    final batch = positive(_batch.text);
+    final quantity = positive(_quantity.text);
+    String portion(double kg) {
+      final parts = [
+        if (quantity != null) _amountText(quantity * kg / total, _quantityUnit),
+        if (_water case final w? when _rate.base == 'kg')
+          t('use.batch_water', {
+            'from': formatRate(w.from * kg / _rate.per / 1000),
+            'to': formatRate(w.to * kg / _rate.per / 1000),
+          }),
+      ];
+      return '${formatRate(kg)} kg: ${parts.join(' + ')}';
+    }
+
+    final fills = batch == null ? null : tankFills(total, batch);
+    return [
+      _field(
+        _batch,
+        'use.batch',
+        keyboard: decimalKeyboard,
+        formatters: decimalInput,
+        onChanged: (_) => setState(() {}),
+      ),
+      if (fills != null && (quantity != null || _water != null))
+        _padded(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (fills.full > 0)
+                Text(
+                  t('use.batches', {
+                    'count': fills.full,
+                    'portion': portion(batch!),
+                  }),
+                ),
+              if (fills.rest > 0)
+                Text(t('use.batch_last', {'portion': portion(fills.rest)})),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  /// Small parts of litres and kilograms read better in ml and g.
+  String _amountText(double value, String unit) {
+    if (value < 1 && unit == 'l') return '${formatRate(value * 1000)} ml';
+    if (value < 1 && unit == 'kg') return '${formatRate(value * 1000)} g';
+    return '${formatRate(value)} $unit';
+  }
 
   String? _required(String? v) =>
       v!.trim().isEmpty ? t('error.required') : null;
@@ -446,6 +508,7 @@ class _OtherUseFormState extends State<OtherUseForm> {
                   }),
                 ),
               ),
+            ..._batches(),
             _field(
               _place,
               enclosed ? 'use.place_room' : 'use.place_seed',

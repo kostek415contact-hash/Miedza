@@ -60,6 +60,11 @@ void main() {
     expect(find.widgetWithText(TextFormField, '4'), findsOneWidget);
     await type('Ilość materiału', '300');
     expect(find.widgetWithText(TextFormField, '600'), findsOneWidget);
+    // 300 kg in portions of 100 kg
+    expect(find.text('3 × 100 kg: 200 ml'), findsOneWidget);
+    await type('Porcja (kg)', '120');
+    expect(find.text('2 × 120 kg: 240 ml'), findsOneWidget);
+    expect(find.text('Ostatnia porcja 60 kg: 120 ml'), findsOneWidget);
     // a quantity typed by hand is not overwritten
     await type('Ilość środka', '650');
     await type('Dawka', '100');

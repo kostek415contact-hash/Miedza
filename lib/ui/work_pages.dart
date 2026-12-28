@@ -10,87 +10,94 @@ import 'fertilisation_form.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 
-typedef _Step = ({
+typedef FieldStep = ({
   DateTime date,
   String title,
   List<String> notes,
   bool done,
   Widget? page,
+  Ares area,
 });
 
-/// Everything done and planned on one crop, in the order of dates.
+/// Everything done and planned on [crop], in the order of dates.
+List<FieldStep> cropSteps(Farm farm, Crop crop) {
+  final works = farm.worksOf(crop.id);
+  final harvestFrom = harvestAllowedFrom(farm.treatmentsOf(crop.id));
+  final steps = <FieldStep>[
+    if (crop.sownOn != null && !works.any((w) => w.kind == WorkKind.sowing))
+      (
+        date: crop.sownOn!,
+        title: t('work.kind.sowing'),
+        notes: const [],
+        done: true,
+        page: null,
+        area: crop.area,
+      ),
+    for (final w in works)
+      (
+        date: w.date,
+        title: w.kind == WorkKind.other && w.note.isNotEmpty
+            ? w.note
+            : t('work.kind.${w.kind.name}'),
+        notes: [
+          if (w.kind != WorkKind.other && w.note.isNotEmpty) w.note,
+          if (!w.done && w.date.isBefore(farm.today)) t('work.overdue'),
+          if (!w.done &&
+              w.kind == WorkKind.harvest &&
+              harvestFrom != null &&
+              w.date.isBefore(harvestFrom))
+            t('treatment.harvest_from', {'date': formatDate(harvestFrom)}),
+        ],
+        done: w.done,
+        page: WorkForm(farm: farm, cropId: crop.id, work: w),
+        area: crop.area,
+      ),
+    for (final x in farm.treatmentsOf(crop.id))
+      (
+        date: x.date,
+        title: t('work.spray'),
+        notes: [
+          x.products.map((p) => p.name).join(', '),
+          if (x.reason.isNotEmpty) x.reason,
+        ],
+        done: true,
+        page: TreatmentForm(farm: farm, treatment: x),
+        area: x.area,
+      ),
+    for (final f in farm.fertilisations.where((f) => f.cropId == crop.id))
+      (
+        date: f.date,
+        title: t('work.fertilisation'),
+        notes: ['${f.name} · ${f.dose} ${f.type.unit}'],
+        done: true,
+        page: FertilisationForm(farm: farm, entry: f),
+        area: f.area,
+      ),
+    if (crop.ended)
+      (
+        date: crop.endedOn!,
+        title: t('end.${crop.endKind!.name}'),
+        notes: [t('work.ended')],
+        done: true,
+        page: null,
+        area: crop.area,
+      ),
+  ];
+  // entries of one day keep the order in which they are listed above
+  final order = [for (var i = 0; i < steps.length; i++) i]
+    ..sort((a, b) {
+      final byDate = steps[a].date.compareTo(steps[b].date);
+      return byDate != 0 ? byDate : a.compareTo(b);
+    });
+  return [for (final i in order) steps[i]];
+}
+
+/// Everything done and planned on one crop.
 class WorkPage extends StatelessWidget {
   const WorkPage({super.key, required this.farm, required this.cropId});
 
   final Farm farm;
   final String cropId;
-
-  List<_Step> _steps(Crop crop) {
-    final works = farm.worksOf(crop.id);
-    final harvestFrom = harvestAllowedFrom(farm.treatmentsOf(crop.id));
-    final steps = <_Step>[
-      if (crop.sownOn != null && !works.any((w) => w.kind == WorkKind.sowing))
-        (
-          date: crop.sownOn!,
-          title: t('work.kind.sowing'),
-          notes: const [],
-          done: true,
-          page: null,
-        ),
-      for (final w in works)
-        (
-          date: w.date,
-          title: w.kind == WorkKind.other && w.note.isNotEmpty
-              ? w.note
-              : t('work.kind.${w.kind.name}'),
-          notes: [
-            if (w.kind != WorkKind.other && w.note.isNotEmpty) w.note,
-            if (!w.done && w.date.isBefore(farm.today)) t('work.overdue'),
-            if (!w.done &&
-                w.kind == WorkKind.harvest &&
-                harvestFrom != null &&
-                w.date.isBefore(harvestFrom))
-              t('treatment.harvest_from', {'date': formatDate(harvestFrom)}),
-          ],
-          done: w.done,
-          page: WorkForm(farm: farm, cropId: crop.id, work: w),
-        ),
-      for (final x in farm.treatmentsOf(crop.id))
-        (
-          date: x.date,
-          title: t('work.spray'),
-          notes: [
-            x.products.map((p) => p.name).join(', '),
-            if (x.reason.isNotEmpty) x.reason,
-          ],
-          done: true,
-          page: TreatmentForm(farm: farm, treatment: x),
-        ),
-      for (final f in farm.fertilisations.where((f) => f.cropId == crop.id))
-        (
-          date: f.date,
-          title: t('work.fertilisation'),
-          notes: ['${f.name} · ${f.dose} ${f.type.unit}'],
-          done: true,
-          page: FertilisationForm(farm: farm, entry: f),
-        ),
-      if (crop.ended)
-        (
-          date: crop.endedOn!,
-          title: t('end.${crop.endKind!.name}'),
-          notes: [t('work.ended')],
-          done: true,
-          page: null,
-        ),
-    ];
-    // entries of one day keep the order in which they are listed above
-    final order = [for (var i = 0; i < steps.length; i++) i]
-      ..sort((a, b) {
-        final byDate = steps[a].date.compareTo(steps[b].date);
-        return byDate != 0 ? byDate : a.compareTo(b);
-      });
-    return [for (final i in order) steps[i]];
-  }
 
   void _open(BuildContext context, Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -101,7 +108,7 @@ class WorkPage extends StatelessWidget {
     builder: (context, _) {
       final crop = farm.crops.where((c) => c.id == cropId).firstOrNull;
       if (crop == null) return const Scaffold();
-      final steps = _steps(crop);
+      final steps = cropSteps(farm, crop);
       return Scaffold(
         appBar: AppBar(title: Text('${t('work.title')} · ${crop.name}')),
         body: PageBody(

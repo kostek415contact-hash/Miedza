@@ -15,7 +15,7 @@ W tej kolejności:
 - [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus.
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
-- [ ] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF.
+- [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).
 - [x] Kolejność prac i nawożenie (0.8.0). Do zrobienia: plan nawożenia, badania gleby, pełny wykaz nawozów MRiRW, limity dla stoków i wód.
 - [ ] Zdjęcia geotagowane, granice działek na mapie.
 - [ ] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń.

@@ -13,6 +13,7 @@ import '../domain/records_pdf.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_list.dart';
+import 'field_log.dart';
 import 'other_use_form.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
@@ -31,7 +32,8 @@ class RecordsPage extends StatefulWidget {
 }
 
 class _RecordsPageState extends State<RecordsPage> {
-  bool _fertilisation = false;
+  /// 0 sprays, 1 fertilisation, 2 all field works.
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -39,21 +41,24 @@ class _RecordsPageState extends State<RecordsPage> {
     final treatments = farm.treatments;
     return Scaffold(
       appBar: AppBar(
-        title: Text(t(_fertilisation ? 'fert.title' : 'records.title')),
+        title: Text(t(['records.title', 'fert.title', 'log.title'][_tab])),
       ),
       body: PageBody(
         children: [
-          SegmentedButton<bool>(
+          SegmentedButton<int>(
+            showSelectedIcon: false,
             segments: [
-              ButtonSegment(value: false, label: Text(t('records.sprays'))),
-              ButtonSegment(value: true, label: Text(t('records.fert'))),
+              ButtonSegment(value: 0, label: Text(t('records.sprays'))),
+              ButtonSegment(value: 1, label: Text(t('records.fert'))),
+              ButtonSegment(value: 2, label: Text(t('records.works'))),
             ],
-            selected: {_fertilisation},
-            onSelectionChanged: (v) =>
-                setState(() => _fertilisation = v.single),
+            selected: {_tab},
+            onSelectionChanged: (v) => setState(() => _tab = v.single),
           ),
           gap,
-          if (_fertilisation)
+          if (_tab == 2)
+            FieldLog(farm: farm)
+          else if (_tab == 1)
             ...fertilisationList(context, farm)
           else ...[
             FilledButton(
@@ -158,19 +163,16 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _saveCsv(String name, String csv) =>
       saveToFile(context, '$name-$_period.csv', utf8.encode(csv));
 
-  Future<void> _savePdf(List<Treatment> chosen, List<OtherUse> others) async {
-    final font = await rootBundle.load('assets/fonts/DejaVuSans.ttf');
-    final bold = await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf');
-    final bytes = await recordsPdf(
-      title: t('pdf.title', {'from': formatDate(_from), 'to': formatDate(_to)}),
-      footer: (page, pages) => t('pdf.page', {'page': page, 'pages': pages}),
-      sections: pdfSections(chosen, others),
-      font: font,
-      boldFont: bold,
-    );
-    if (!mounted) return;
-    await saveToFile(context, 'miedza-ewidencja-$_period.pdf', bytes);
-  }
+  Future<void> _savePdf(List<Treatment> chosen, List<OtherUse> others) =>
+      savePdf(
+        context,
+        name: 'miedza-ewidencja-$_period',
+        title: t('pdf.title', {
+          'from': formatDate(_from),
+          'to': formatDate(_to),
+        }),
+        sections: pdfSections(chosen, others),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -305,6 +307,25 @@ List<PdfSection> pdfSections(List<Treatment> fields, List<OtherUse> others) {
 
 void _say(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// Builds the tables with fonts holding Polish letters and saves the file.
+Future<void> savePdf(
+  BuildContext context, {
+  required String name,
+  required String title,
+  required List<PdfSection> sections,
+}) async {
+  final font = await rootBundle.load('assets/fonts/DejaVuSans.ttf');
+  final bold = await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf');
+  final bytes = await recordsPdf(
+    title: title,
+    footer: (page, pages) => t('pdf.page', {'page': page, 'pages': pages}),
+    sections: sections,
+    font: font,
+    boldFont: bold,
+  );
+  if (context.mounted) await saveToFile(context, '$name.pdf', bytes);
+}
 
 /// Lets the user choose where to keep a file.
 Future<void> saveToFile(
