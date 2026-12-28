@@ -30,6 +30,7 @@ void main() {
     expect(x, closeTo(150, 0.5));
     expect(y, closeTo(200, 0.5));
     expect(view.ortho(600).queryParameters['HEIGHT'], '800');
+    expect('${view.ortho(600)}', contains('&STYLES=&'));
   });
 
   test('dates follow declarations, manure and certificates', () {

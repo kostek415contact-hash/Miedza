@@ -78,21 +78,15 @@ class MapView {
     lon: west + x / width * (east - west),
   );
 
-  /// The orthophoto of GUGiK for exactly this rectangle.
-  Uri ortho(int pixels) => Uri.https(
-    'mapy.geoportal.gov.pl',
-    '/wss/service/PZGIK/ORTO/WMS/StandardResolution',
-    {
-      'SERVICE': 'WMS',
-      'VERSION': '1.1.1',
-      'REQUEST': 'GetMap',
-      'LAYERS': 'Raster',
-      'STYLES': '',
-      'SRS': 'EPSG:4326',
-      'BBOX': '$west,$south,$east,$north',
-      'WIDTH': '$pixels',
-      'HEIGHT': '${(pixels * height / width).round()}',
-      'FORMAT': 'image/jpeg',
-    },
+  /// The orthophoto of GUGiK for exactly this rectangle. Written out by hand:
+  /// [Uri.https] drops the "=" of an empty value, and the service then says
+  /// that STYLES is missing.
+  Uri ortho(int pixels) => Uri.parse(
+    'https://mapy.geoportal.gov.pl'
+    '/wss/service/PZGIK/ORTO/WMS/StandardResolution'
+    '?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=Raster&STYLES='
+    '&SRS=EPSG:4326&BBOX=$west,$south,$east,$north'
+    '&WIDTH=$pixels&HEIGHT=${(pixels * height / width).round()}'
+    '&FORMAT=image/jpeg',
   );
 }

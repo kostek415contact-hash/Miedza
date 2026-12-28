@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.16.1
+
+- Ortofotomapa: dodany brakujący parametr wymagany przez Geoportal.
+
 ## 0.16.0
 
 - Terminy naborów ARiMR pobierają się same z gov.pl (raz dziennie).
