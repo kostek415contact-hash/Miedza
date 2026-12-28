@@ -37,6 +37,12 @@ class Store {
 
   final Database _db;
   final String? path;
+
+  /// Where photos are kept; set by tests whose store has no file.
+  String? photoFolder;
+
+  String? get photoDir =>
+      path == null ? photoFolder : p.join(p.dirname(path!), 'photos');
   static final _random = Random.secure();
 
   static String newId() =>

@@ -15,7 +15,12 @@ const syncedKinds = {
   'other_use',
   'soil_test',
   'fert_plan',
+  'photo',
+  'declaration',
+  'certificate',
 };
+
+const _photos = '/api/collections/photos/records';
 
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
@@ -23,6 +28,9 @@ const _users = '/api/collections/users';
 /// How many records went each way. [conflicts] were changed on both sides.
 class SyncResult {
   int sent = 0, received = 0, conflicts = 0;
+
+  /// Pictures that could not be exchanged this time.
+  int photosFailed = 0;
 }
 
 /// Exchanges the records of one [Farm] with the server.
@@ -103,6 +111,7 @@ class Sync {
         await _pull(result);
         _keepReferenced();
         await _push(result);
+        await _syncPhotos(result);
         _store.setLocal('last', DateTime.now().toIso8601String());
       } finally {
         if (result.received > 0) farm.reload();
@@ -217,6 +226,84 @@ class Sync {
       : v is List
       ? [for (final x in v) _sorted(x)]
       : v;
+
+  /// Sends the pictures the server lacks, fetches the missing ones and
+  /// removes those whose photo was deleted. A failure here does not stop the
+  /// records.
+  Future<void> _syncPhotos(SyncResult result) async {
+    final dir = _store.photoDir;
+    if (dir == null) return;
+    final remote = <String, (String, String)>{};
+    try {
+      for (var page = 1; ; page++) {
+        final r = await _call(
+          'GET',
+          _photos,
+          query: {'perPage': '200', 'page': '$page', 'skipTotal': '1'},
+        );
+        final items = (r['items'] as List).cast<Map<String, Object?>>();
+        for (final x in items) {
+          remote[x['rid'] as String] = (x['id'] as String, x['file'] as String);
+        }
+        if (items.length < 200) break;
+      }
+    } on ServerException catch (e) {
+      // the server has not taken the update with photos yet
+      if (e.status != 404) result.photosFailed++;
+      return;
+    }
+    String? fileToken;
+    var changed = false;
+    for (final photo in farm.photos) {
+      final file = farm.photoFile(photo)!;
+      final there = remote[photo.id];
+      try {
+        if (there == null && file.existsSync()) {
+          await uploadFile(
+            server,
+            _photos,
+            _store.local('token'),
+            {'rid': photo.id},
+            photo.fileName,
+            file.readAsBytesSync(),
+          );
+        } else if (there != null && !file.existsSync()) {
+          fileToken ??=
+              (await _call('POST', '/api/files/token'))['token'] as String;
+          final bytes = await downloadFile(
+            server,
+            '/api/files/photos/${there.$1}/${there.$2}',
+            fileToken,
+          );
+          file.parent.createSync(recursive: true);
+          // a broken download must not look like a picture
+          File('${file.path}.part')
+            ..writeAsBytesSync(bytes, flush: true)
+            ..renameSync(file.path);
+          changed = true;
+        }
+      } catch (_) {
+        result.photosFailed++;
+      }
+    }
+    for (final MapEntry(key: rid, value: there) in remote.entries) {
+      if (_store.record('photo', rid)?.deleted != true) continue;
+      try {
+        await _call('DELETE', '$_photos/${there.$1}');
+      } catch (_) {
+        result.photosFailed++;
+      }
+    }
+    // a photo removed elsewhere leaves no file here
+    final folder = Directory(dir);
+    if (folder.existsSync()) {
+      for (final f in folder.listSync().whereType<File>()) {
+        final id = f.uri.pathSegments.last.split('.').first;
+        if (_store.record('photo', id)?.deleted == true) f.deleteSync();
+      }
+    }
+    if (changed) farm.reload();
+  }
 
   /// Another device may have removed what a record here still points to.
   void _keepReferenced() {

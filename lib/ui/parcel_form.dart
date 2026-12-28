@@ -45,6 +45,8 @@ class _ParcelFormState extends State<ParcelForm> {
   }
 
   bool _loading = false;
+  late String _outline = p?.outline ?? '';
+  late String _outlineId = p?.cadastralId ?? '';
   late NearWater _water = p?.water ?? NearWater.none;
   late bool _slope = p?.slope ?? false;
 
@@ -82,6 +84,15 @@ class _ParcelFormState extends State<ParcelForm> {
       _number.text = found.number;
       _precinct.text = found.precinct;
       _commune.text = found.commune;
+      // the map works without it, so a failure here is not an error
+      try {
+        final outline = await fetchOutline(id);
+        if (!mounted) return;
+        if (outline != null) {
+          _outline = outline;
+          _outlineId = id;
+        }
+      } catch (_) {}
       final area = found.mapArea;
       if (area != null) {
         // an area typed by the user stays
@@ -116,6 +127,8 @@ class _ParcelFormState extends State<ParcelForm> {
         name: _name.text.trim(),
         water: _water,
         slope: _slope,
+        // a border belongs to the identifier it was fetched for
+        outline: _cadastral.text.trim() == _outlineId ? _outline : '',
       ),
     );
     Navigator.pop(context);

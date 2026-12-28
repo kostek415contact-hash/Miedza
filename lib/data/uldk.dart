@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../domain/geo.dart';
 import '../domain/models.dart';
 import 'updater.dart';
 
@@ -73,4 +74,23 @@ Future<UldkParcel?> fetchParcel(String id) async {
     'result': 'teryt,region,commune,parcel,geom_wkt',
   });
   return parseUldk(utf8.decode(await download(uri)));
+}
+
+/// The border of a parcel in WGS84, null when there is none. Throws on a
+/// connection error.
+Future<String?> fetchOutline(String id) async {
+  final uri = Uri.https('uldk.gugik.gov.pl', '/', {
+    'request': 'GetParcelById',
+    'id': id,
+    'result': 'geom_wkt',
+    'srid': '4326',
+  });
+  return parseUldkOutline(utf8.decode(await download(uri)));
+}
+
+String? parseUldkOutline(String body) {
+  final lines = const LineSplitter().convert(body.trim());
+  if (lines.length < 2 || lines.first.trim() != '0') return null;
+  final wkt = lines[1].trim();
+  return parseOutline(wkt).isEmpty ? null : wkt;
 }

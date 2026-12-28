@@ -1,0 +1,131 @@
+import 'field_work.dart';
+import 'schemes.dart';
+import 'soil.dart';
+
+/// A date to keep, with the text key that names it and its values.
+class Deadline {
+  const Deadline(this.date, this.key, [this.args = const {}]);
+
+  final DateTime date;
+  final String key;
+  final Map<String, Object> args;
+}
+
+/// The basic window for the area payment application ends on 15 May, on the
+/// next working day when that is a weekend. It is often extended.
+DateTime applicationEnd(int year) {
+  var d = DateTime(year, 5, 15);
+  while (d.weekday > DateTime.friday) {
+    d = DateTime(d.year, d.month, d.day + 1);
+  }
+  return d;
+}
+
+/// Everything that follows from what the farm has recorded, oldest first:
+/// from [today] back 60 days and ahead 13 months. [parcels] maps ids to
+/// numbers.
+List<Deadline> deadlines({
+  required DateTime today,
+  required Map<String, String> parcels,
+  required List<Declaration> declarations,
+  required List<Certificate> certificates,
+  required List<SoilTest> soilTests,
+  required List<Fertilisation> fertilisations,
+}) {
+  final out = <Deadline>[];
+  void add(DateTime date, String key, [Map<String, Object> args = const {}]) =>
+      out.add(Deadline(date, key, args));
+
+  for (final year in [today.year, today.year + 1]) {
+    add(DateTime(year, 3, 15), 'due.application_start', {'year': year});
+    add(applicationEnd(year), 'due.application_end', {'year': year});
+  }
+
+  // the numbers of the parcels declared for a scheme, per season
+  final declared = <(int, EcoScheme), List<String>>{};
+  for (final d in declarations) {
+    final number = parcels[d.parcelId];
+    if (number == null) continue;
+    for (final s in d.schemes) {
+      (declared[(d.season, s)] ??= []).add(number);
+    }
+  }
+  for (final MapEntry(key: (year, scheme), value: numbers)
+      in declared.entries) {
+    final args = {'parcels': (numbers..sort()).join(', ')};
+    void due(int y, int month, int day, String key) =>
+        add(DateTime(y, month, day), key, args);
+    final end = applicationEnd(year);
+    switch (scheme) {
+      case EcoScheme.extensiveGrass:
+        due(year, 4, 1, 'due.grass_start');
+        due(year, 9, 30, 'due.grass_end');
+      case EcoScheme.catchCrop:
+        due(year, 10, 1, 'due.catch_sow');
+        due(year + 1, 2, 15, 'due.catch_keep');
+      case EcoScheme.nutrientPlan || EcoScheme.nutrientPlanLime:
+        // as in 2026: by the end of late applications, winter crops later
+        add(DateTime(end.year, end.month, end.day + 25), 'due.plan', args);
+        due(year, 9, 30, 'due.plan_winter');
+      case EcoScheme.pollinators:
+        due(year, 8, 31, 'due.pollinators');
+      case EcoScheme.biological:
+        due(year, 9, 15, 'due.biological');
+      case EcoScheme.waterRetention:
+        due(year, 5, 1, 'due.water_start');
+        due(year, 9, 30, 'due.water_end');
+      case EcoScheme.fallow:
+        due(year, 7, 31, 'due.fallow');
+        due(year, 10, 31, 'due.fallow_weeds');
+      case EcoScheme.cropStructure ||
+          EcoScheme.manure12h ||
+          EcoScheme.slurryApplied ||
+          EcoScheme.simplifiedTillage ||
+          EcoScheme.straw ||
+          EcoScheme.integratedProduction:
+        break;
+    }
+  }
+
+  // a geotagged photo or a declaration within 14 days of spreading manure
+  for (final f in fertilisations) {
+    final scheme = switch (f.type) {
+      FertiliserType.naturalSolid => EcoScheme.manure12h,
+      FertiliserType.naturalLiquid => EcoScheme.slurryApplied,
+      _ => null,
+    };
+    if (scheme == null) continue;
+    final wanted = declared[(f.date.year, scheme)] ?? const [];
+    final numbers = f.parcels.split(RegExp(r'[,;] *'));
+    if (!numbers.any(wanted.contains)) continue;
+    add(
+      DateTime(f.date.year, f.date.month, f.date.day + 14),
+      'due.manure_photo',
+      {'parcels': f.parcels},
+    );
+  }
+
+  for (final c in certificates) {
+    add(c.due, 'due.${c.kind.name}', {'name': c.name});
+  }
+
+  final latest = <String, DateTime>{};
+  for (final s in soilTests) {
+    final old = latest[s.parcelId];
+    if (old == null || s.date.isAfter(old)) latest[s.parcelId] = s.date;
+  }
+  for (final MapEntry(key: id, value: date) in latest.entries) {
+    final number = parcels[id];
+    if (number == null) continue;
+    add(DateTime(date.year + 4, date.month, date.day), 'due.soil', {
+      'parcels': number,
+    });
+  }
+
+  final from = DateTime(today.year, today.month, today.day - 60);
+  final to = DateTime(today.year, today.month + 13, today.day);
+  return out
+      .where((d) => !d.date.isBefore(from) && d.date.isBefore(to))
+      .toList()
+    ..sort((a, b) => a.date.compareTo(b.date));
+}

@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.15.0
+
+- Mapa z granicami działek i ortofotomapą.
+- Zdjęcia z lokalizacją, przypisywane do działki i synchronizowane (serwer zaktualizuje się sam).
+- Ekoschematy działek i lista terminów.
+- Terminy opryskiwacza, szkolenia i badań gleby.
+- Kopia zapasowa nie obejmuje plików zdjęć.
+
 ## 0.14.0
 
 - Siew: wysiew kg/ha z obsady, MTZ i zdolności kiełkowania, ilość na pole.

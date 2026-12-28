@@ -1,0 +1,98 @@
+/// Parcel outlines in WGS84, as ULDK gives them.
+library;
+
+import 'dart:math';
+
+typedef GeoPoint = ({double lat, double lon});
+
+/// The rings of a POLYGON or MULTIPOLYGON in WKT; holes are rings too.
+List<List<GeoPoint>> parseOutline(String wkt) {
+  if (!wkt.contains('POLYGON')) return const [];
+  final rings = <List<GeoPoint>>[];
+  for (final ring in RegExp(r'\(([^()]+)\)').allMatches(wkt)) {
+    final points = <GeoPoint>[];
+    for (final pair in ring[1]!.split(',')) {
+      final n = pair.trim().split(RegExp(r'\s+'));
+      if (n.length < 2) return const [];
+      var a = double.tryParse(n[0]), b = double.tryParse(n[1]);
+      if (a == null || b == null) return const [];
+      // in Poland the longitude is below 30 and the latitude above it
+      if (a > 30) (a, b) = (b, a);
+      if (b.abs() > 90 || a.abs() > 180) return const [];
+      points.add((lat: b, lon: a));
+    }
+    if (points.length >= 3) rings.add(points);
+  }
+  return rings;
+}
+
+/// Even-odd rule, so that a point in a hole is outside.
+bool insideOutline(GeoPoint p, List<List<GeoPoint>> rings) {
+  var inside = false;
+  for (final ring in rings) {
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      final a = ring[i], b = ring[j];
+      if ((a.lat > p.lat) != (b.lat > p.lat) &&
+          p.lon < (b.lon - a.lon) * (p.lat - a.lat) / (b.lat - a.lat) + a.lon) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/// The rectangle shown on a canvas of [width] by [height], holding all
+/// [points] with a margin, without distorting shapes.
+class MapView {
+  MapView(Iterable<GeoPoint> points, this.width, this.height) {
+    var south = 90.0, north = -90.0, west = 180.0, east = -180.0;
+    for (final p in points) {
+      south = min(south, p.lat);
+      north = max(north, p.lat);
+      west = min(west, p.lon);
+      east = max(east, p.lon);
+    }
+    final midLat = (south + north) / 2, midLon = (west + east) / 2;
+    final k = cos(midLat * pi / 180);
+    // degrees of latitude per pixel; at least about 200 m across
+    final scale = max(
+      max((east - west) * k / width, (north - south) / height) * 1.15,
+      0.002 / min(width, height),
+    );
+    this.south = midLat - scale * height / 2;
+    this.north = midLat + scale * height / 2;
+    this.west = midLon - scale * width / 2 / k;
+    this.east = midLon + scale * width / 2 / k;
+  }
+
+  final double width, height;
+  late final double south, north, west, east;
+
+  (double, double) toCanvas(GeoPoint p) => (
+    (p.lon - west) / (east - west) * width,
+    (north - p.lat) / (north - south) * height,
+  );
+
+  GeoPoint fromCanvas(double x, double y) => (
+    lat: north - y / height * (north - south),
+    lon: west + x / width * (east - west),
+  );
+
+  /// The orthophoto of GUGiK for exactly this rectangle.
+  Uri ortho(int pixels) => Uri.https(
+    'mapy.geoportal.gov.pl',
+    '/wss/service/PZGIK/ORTO/WMS/StandardResolution',
+    {
+      'SERVICE': 'WMS',
+      'VERSION': '1.1.1',
+      'REQUEST': 'GetMap',
+      'LAYERS': 'Raster',
+      'STYLES': '',
+      'SRS': 'EPSG:4326',
+      'BBOX': '$west,$south,$east,$north',
+      'WIDTH': '$pixels',
+      'HEIGHT': '${(pixels * height / width).round()}',
+      'FORMAT': 'image/jpeg',
+    },
+  );
+}

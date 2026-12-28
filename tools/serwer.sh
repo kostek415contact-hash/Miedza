@@ -10,7 +10,7 @@ VER=${VER:-0.43.3}
 BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
 AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-auto.sh}
-MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js"
+MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 [ -e /etc/pve ] && fail "to jest host Proxmox. Wejdź do kontenera: pct enter NUMER"

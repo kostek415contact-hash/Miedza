@@ -90,6 +90,9 @@ class SyncStatus extends ChangeNotifier {
     await _attempt(() async {
       final r = await sync.run();
       if (r == null) return null;
+      if (r.photosFailed > 0 && r.conflicts == 0) {
+        return (key: 'sync.photos_failed', args: {'count': r.photosFailed});
+      }
       return r.conflicts > 0
           ? (key: 'sync.conflicts', args: {'count': r.conflicts})
           : null;

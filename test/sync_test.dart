@@ -7,6 +7,7 @@ import 'package:miedza/data/live_updates.dart';
 import 'package:miedza/data/server_api.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/data/sync.dart';
+import 'package:miedza/domain/photo.dart';
 
 /// The parts of PocketBase that synchronisation uses, with the rules of
 /// server/pb_migrations.
@@ -15,6 +16,52 @@ class FakeServer {
   final records = <Map<String, Object?>>[];
   var _clock = 0;
   var accounts = 0;
+  final photos = <String, (String, List<int>)>{}; // id to rid and content
+
+  Future<void> _photo(HttpRequest q) async {
+    final bytes = [await for (final chunk in q) ...chunk];
+    Object answer = {};
+    var status = 200;
+    final last = q.uri.pathSegments.last;
+    if (q.uri.path == '/api/files/token') {
+      answer = {'token': 'f'};
+    } else if (q.uri.path.startsWith('/api/files/photos/')) {
+      final found = photos[q.uri.pathSegments[3]];
+      if (found == null || q.uri.queryParameters['token'] != 'f') {
+        status = 404;
+      } else {
+        q.response.add(found.$2);
+        await q.response.close();
+        return;
+      }
+    } else if (q.method == 'GET') {
+      answer = {
+        'items': [
+          for (final e in photos.entries)
+            {'id': e.key, 'rid': e.value.$1, 'file': '${e.value.$1}.jpg'},
+        ],
+      };
+    } else if (q.method == 'DELETE') {
+      photos.remove(last);
+      status = 204;
+    } else {
+      // the file is the last part of the form
+      final text = latin1.decode(bytes);
+      final boundary = q.headers.contentType!.parameters['boundary']!;
+      final rid = RegExp('name="rid"\r\n\r\n([^\r]+)').firstMatch(text)![1]!;
+      final from = text.indexOf('\r\n\r\n', text.indexOf('name="file"')) + 4;
+      photos['p${photos.length}'] = (
+        rid,
+        bytes.sublist(from, text.indexOf('\r\n--$boundary--')),
+      );
+    }
+    q.response
+      ..statusCode = status
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(answer))
+      ..close();
+  }
+
   final listeners = <HttpResponse>[];
 
   Future<String> start() async {
@@ -36,6 +83,10 @@ class FakeServer {
       listeners.add(q.response);
       await q.response.flush();
       return;
+    }
+    if (q.uri.path.startsWith('/api/collections/photos/') ||
+        q.uri.path.startsWith('/api/files/')) {
+      return _photo(q);
     }
     final text = await utf8.decodeStream(q);
     final body = text.isEmpty
@@ -125,6 +176,7 @@ void main() {
   setUp(() async {
     run++;
     fake.records.clear();
+    fake.photos.clear();
     dir = Directory.systemTemp.createTempSync('miedza-sync');
     phone = Farm(Store.open('${dir.path}/a.db'));
     computer = Farm(Store.open('${dir.path}/b.db'));
@@ -146,6 +198,22 @@ void main() {
       farm.store.all('parcel')[rid];
   void put(Farm farm, String rid, String number) =>
       farm.store.put('parcel', rid, {'number': number, 'area': 100});
+
+  test('a photo travels with its picture and is removed', () async {
+    phone.store.photoFolder = '${dir.path}/phone';
+    computer.store.photoFolder = '${dir.path}/computer';
+    final photo = FieldPhoto(id: id('f'), date: DateTime(2027, 5, 1));
+    final picture = [255, 216, 0, 13, 10, 45, 45, 200, 255, 217];
+    phone.addPhoto(photo, picture);
+    expect((await onPhone.run())!.photosFailed, 0);
+    expect((await onComputer.run())!.photosFailed, 0);
+    expect(computer.photoFile(photo)!.readAsBytesSync(), picture);
+    computer.deletePhoto(photo);
+    await onComputer.run();
+    await onPhone.run();
+    expect(phone.photoFile(photo)!.existsSync(), isFalse);
+    if (real == null) expect(fake.photos, isEmpty);
+  });
 
   test('records travel both ways, removals too', () async {
     final a = id('a'), b = id('b');

@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
+import '../domain/deadlines.dart';
 import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
 import '../domain/models.dart';
+import '../domain/photo.dart';
 import '../domain/other_use.dart';
+import '../domain/schemes.dart';
 import '../domain/soil.dart';
 import '../domain/treatment.dart';
 import 'store.dart';
@@ -138,6 +143,61 @@ class Farm extends ChangeNotifier {
 
   /// After data arrived from the server.
   void reload() => notifyListeners();
+
+  /// Newest first.
+  List<FieldPhoto> get photos => [
+    for (final e in store.all('photo').entries)
+      FieldPhoto.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  /// The picture of a photo; it may still be on its way from another device.
+  File? photoFile(FieldPhoto x) {
+    final dir = store.photoDir;
+    return dir == null ? null : File('$dir/${x.fileName}');
+  }
+
+  void addPhoto(FieldPhoto x, List<int> bytes) {
+    final file = photoFile(x)!;
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync(bytes, flush: true);
+    savePhoto(x);
+  }
+
+  void savePhoto(FieldPhoto x) => _put('photo', x.id, x.toJson());
+
+  void deletePhoto(FieldPhoto x) {
+    store.delete('photo', x.id);
+    final file = photoFile(x);
+    if (file != null && file.existsSync()) file.deleteSync();
+    notifyListeners();
+  }
+
+  List<Declaration> get declarations => [
+    for (final x in store.all('declaration').values) Declaration.fromJson(x),
+  ];
+
+  void saveDeclaration(Declaration x) => _put('declaration', x.id, x.toJson());
+
+  List<Certificate> get certificates => [
+    for (final e in store.all('certificate').entries)
+      Certificate.fromJson(e.key, e.value),
+  ]..sort((a, b) => a.due.compareTo(b.due));
+
+  void saveCertificate(Certificate x) => _put('certificate', x.id, x.toJson());
+
+  void deleteCertificate(String id) {
+    store.delete('certificate', id);
+    notifyListeners();
+  }
+
+  List<Deadline> get dueDates => deadlines(
+    today: today,
+    parcels: {for (final p in parcels) p.id: p.number},
+    declarations: declarations,
+    certificates: certificates,
+    soilTests: soilTests,
+    fertilisations: fertilisations,
+  );
 
   void saveParcel(Parcel p) => _put('parcel', p.id, p.toJson());
 

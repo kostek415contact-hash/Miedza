@@ -5,6 +5,8 @@ import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'crop_form.dart';
+import 'deadline_pages.dart';
+import 'map_page.dart';
 import 'parcel_form.dart';
 import 'widgets.dart';
 
@@ -55,6 +57,30 @@ class FieldsPage extends StatelessWidget {
       body: PageBody(
         children: [
           SeasonPicker(farm: farm),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _open(context, MapPage(farm: farm)),
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(t('map.title')),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _open(context, DeadlinesPage(farm: farm)),
+                  icon: const Icon(Icons.event),
+                  label: Text(
+                    soon(farm) == 0
+                        ? t('due.title')
+                        : '${t('due.title')} (${soon(farm)})',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          gap,
           if (parcels.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),

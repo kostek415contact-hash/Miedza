@@ -18,8 +18,8 @@ W tej kolejności:
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).
 - [x] Siew: ilość wysiewu w kg/ha i na całe pole, wyliczana z obsady, MTZ i zdolności kiełkowania (0.14).
 - [x] Kolejność prac i nawożenie (0.8.0). Plan, badania gleby, stoki i wody (0.14). Do zrobienia: pełny wykaz nawozów MRiRW (potrzebny przykładowy plik).
-- [ ] Zdjęcia geotagowane, granice działek na mapie.
-- [ ] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń.
+- [x] Zdjęcia geotagowane, granice działek na mapie (0.15), do sprawdzenia na telefonie.
+- [x] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń (0.15, zasady z 2026). Do zrobienia: powiadomienia w telefonie, aktualizacja zasad na 2027.
 - [ ] Zwierzęta i IRZplus.
 - [ ] Asystent AI (niżej).
 
@@ -28,7 +28,7 @@ W tej kolejności:
 | System | Co daje | Stan |
 |---|---|---|
 | Rejestr środków (MRiRW) | środki, dawki, etykiety | działa |
-| ULDK (GUGiK) | dane i granice działek | pobieranie danych działa, granice na mapie do zrobienia |
+| ULDK (GUGiK) | dane i granice działek | pobieranie danych działa, granice na mapie działają (0.15) |
 | IMGW | pogoda przy oprysku | działa |
 | eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | do zrobienia, potrzebny przykładowy plik |
 | eDWIN | dane ze stacji pogodowych | do zrobienia |

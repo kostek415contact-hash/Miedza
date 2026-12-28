@@ -34,6 +34,7 @@ class Parcel {
     this.name = '',
     this.water = NearWater.none,
     this.slope = false,
+    this.outline = '',
   });
 
   factory Parcel.fromJson(String id, Map<String, Object?> j) => Parcel(
@@ -46,6 +47,7 @@ class Parcel {
     name: j['name'] as String? ?? '',
     water: NearWater.values.asNameMap()[j['water']] ?? NearWater.none,
     slope: j['slope'] as bool? ?? false,
+    outline: j['outline'] as String? ?? '',
   );
 
   final String id;
@@ -60,6 +62,9 @@ class Parcel {
   /// Steeper than 10% towards surface water.
   final bool slope;
 
+  /// The border in WGS84 WKT, empty until fetched.
+  final String outline;
+
   Map<String, Object?> toJson() => {
     'number': number,
     'area': area,
@@ -69,7 +74,11 @@ class Parcel {
     'name': name,
     'water': water.name,
     'slope': slope,
+    'outline': outline,
   };
+
+  Parcel withOutline(String wkt) =>
+      Parcel.fromJson(id, {...toJson(), 'outline': wkt});
 }
 
 /// The part of a crop that lies on one parcel.

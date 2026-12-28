@@ -77,3 +77,64 @@ Future<Map<String, Object?>> callServer(
     client.close(force: true);
   }
 }
+
+Future<T> _with<T>(Future<T> Function(HttpClient) run) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  try {
+    return await run(client).timeout(const Duration(minutes: 2));
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Creates a record with one file, as a multipart form.
+Future<void> uploadFile(
+  String server,
+  String path,
+  String token,
+  Map<String, String> fields,
+  String fileName,
+  List<int> bytes,
+) => _with((client) async {
+  final boundary = 'miedza-${DateTime.now().microsecondsSinceEpoch}';
+  final body = <int>[
+    for (final e in fields.entries)
+      ...utf8.encode(
+        '--$boundary\r\ncontent-disposition: form-data; '
+        'name="${e.key}"\r\n\r\n${e.value}\r\n',
+      ),
+    ...utf8.encode(
+      '--$boundary\r\ncontent-disposition: form-data; name="file"; '
+      'filename="$fileName"\r\ncontent-type: application/octet-stream'
+      '\r\n\r\n',
+    ),
+    ...bytes,
+    ...utf8.encode('\r\n--$boundary--\r\n'),
+  ];
+  final request = await client.postUrl(Uri.parse('$server$path'));
+  request.followRedirects = false;
+  request.headers
+    ..set('authorization', token)
+    ..set('content-type', 'multipart/form-data; boundary=$boundary');
+  request.contentLength = body.length;
+  request.add(body);
+  final response = await request.close();
+  await response.drain<void>();
+  if (response.statusCode < 200 || response.statusCode > 299) {
+    throw ServerException(response.statusCode);
+  }
+});
+
+Future<List<int>> downloadFile(String server, String path, String fileToken) =>
+    _with((client) async {
+      final uri = Uri.parse('$server$path')
+          .replace(queryParameters: {'token': fileToken});
+      final request = await client.getUrl(uri);
+      request.followRedirects = false;
+      final response = await request.close();
+      if (response.statusCode != 200) {
+        await response.drain<void>();
+        throw ServerException(response.statusCode);
+      }
+      return [await for (final chunk in response) ...chunk];
+    });
