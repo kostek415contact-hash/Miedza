@@ -55,7 +55,22 @@ List<Widget> fertilisationList(BuildContext context, Farm farm) {
             ),
           ),
         ),
-        child: Text(t('export.save')),
+        child: Text(t('fert.export_nitrogen')),
+      ),
+      gap,
+      OutlinedButton(
+        onPressed: () => saveToFile(
+          context,
+          'miedza-nawozy-wszystkie.csv',
+          Uint8List.fromList(
+            utf8.encode(
+              nutrientsCsv(all, [
+                for (final i in [1, 2, 11, 4, 8, 9]) t('fert.column$i'),
+              ]),
+            ),
+          ),
+        ),
+        child: Text(t('fert.export_all')),
       ),
       gap,
     ],
@@ -67,10 +82,7 @@ List<Widget> fertilisationList(BuildContext context, Farm farm) {
             [
               '${t('parcel.title', {'number': f.parcels})} · ${formatHectares(f.area)} ha',
               '${f.name} · ${f.dose} ${f.type.unit}',
-              t('fert.result', {
-                'perHa': formatAmount(f.nitrogenPerHa),
-                'total': formatAmount(f.nitrogenTotal),
-              }),
+              '${[if (f.nitrogenPerHa > 0) 'N ${formatAmount(f.nitrogenPerHa)}', for (final n in f.nutrients.keys) '${n.formula} ${formatAmount(f.nutrientPerHa(n))}'].join(' · ')} kg/ha',
             ].join('\n'),
           ),
           onTap: () => open(f),

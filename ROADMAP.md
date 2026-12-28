@@ -15,7 +15,7 @@ W tej kolejności:
 - [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus.
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [ ] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte.
-- [x] Kolejność prac i nawożenie (0.8.0). Do zrobienia: plan nawożenia, badania gleby, wykaz nawozów, limity dla stoków i wód.
+- [x] Kolejność prac i nawożenie (0.8.0). Do zrobienia: plan nawożenia, badania gleby, pełny wykaz nawozów MRiRW, limity dla stoków i wód.
 - [ ] Zdjęcia geotagowane, granice działek na mapie.
 - [ ] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń.
 - [ ] Zwierzęta i IRZplus.

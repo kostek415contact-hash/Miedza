@@ -3,10 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
+import '../domain/fertiliser_catalog.dart';
 import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+
+String catalogName(CatalogFertiliser f) =>
+    f.name.startsWith('fertiliser.') ? t(f.name) : f.name;
+
+String _content(double v) => v == 0
+    ? ''
+    : v.toString().replaceAll(RegExp(r'\.0$'), '').replaceAll('.', ',');
+
+/// "N 26 · SO3 32,5"
+String composition(CatalogFertiliser f) => [
+  if (f.n > 0) 'N ${_content(f.n)}',
+  for (final e in f.others.entries) '${e.key.formula} ${_content(e.value)}',
+].join(' · ');
 
 class FertilisationForm extends StatefulWidget {
   const FertilisationForm({
@@ -40,29 +54,70 @@ class _FertilisationFormState extends State<FertilisationForm> {
   late FertiliserType _type = e?.type ?? FertiliserType.mineral;
   late final _name = TextEditingController(text: e?.name);
   late final _dose = TextEditingController(text: e?.dose);
-  late final _content = TextEditingController(text: e?.content);
+  late final _nitrogen = TextEditingController(text: e?.content);
+  late final _others = {
+    for (final n in Nutrient.values)
+      n: TextEditingController(text: e?.nutrients[n]),
+  };
   late final _area = TextEditingController(
     text: formatHectares(e?.area ?? _crop?.area ?? 0),
   );
 
   @override
   void dispose() {
-    for (final c in [_name, _dose, _content, _area]) {
+    for (final c in [_name, _dose, _nitrogen, _area, ..._others.values]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Type, content and dose from the last use of this fertiliser.
+  /// From the last use of this name, otherwise from the catalogue.
   void _nameChosen(String name) {
     final last = _known.where((f) => f.name == name).firstOrNull;
-    if (last == null) return;
+    if (last != null) {
+      setState(() {
+        _type = last.type;
+        _nitrogen.text = last.content;
+        _dose.text = last.dose;
+        for (final n in Nutrient.values) {
+          _others[n]!.text = last.nutrients[n] ?? '';
+        }
+      });
+      return;
+    }
+    final known = fertiliserCatalog
+        .where((f) => catalogName(f) == name)
+        .firstOrNull;
+    if (known == null) return;
     setState(() {
-      _type = last.type;
-      _content.text = last.content;
-      _dose.text = last.dose;
+      // a dose of another unit would be wrong
+      if (known.type != _type) _dose.clear();
+      _type = known.type;
+      _nitrogen.text = _content(known.n);
+      for (final n in Nutrient.values) {
+        _others[n]!.text = _content(known.others[n] ?? 0);
+      }
     });
   }
+
+  Future<void> _browse() async {
+    final chosen = await showDialog<CatalogFertiliser>(
+      context: context,
+      builder: (_) => const _CatalogDialog(),
+    );
+    if (chosen == null) return;
+    _name.text = catalogName(chosen);
+    _nameChosen(_name.text);
+  }
+
+  /// Doses used before with this fertiliser first, then usual ones.
+  List<String> get _doses => {
+    ..._known
+        .where((f) => f.name == _name.text.trim() && f.type == _type)
+        .map((f) => f.dose)
+        .take(3),
+    ...commonDoses[_type]!,
+  }.toList();
 
   String get _numbers {
     final numbers = {for (final p in widget.farm.parcels) p.id: p.number};
@@ -84,10 +139,17 @@ class _FertilisationFormState extends State<FertilisationForm> {
       name: _name.text.trim(),
       type: _type,
       dose: _dose.text.trim(),
-      content: _content.text.trim(),
+      content: _nitrogen.text.trim(),
+      nutrients: {
+        for (final x in _others.entries)
+          if (positive(x.value.text) != null) x.key: x.value.text.trim(),
+      },
       ploughedOn: _type.natural ? _ploughedOn : null,
     );
-    final period = nitrogenPeriodWarning(_date);
+    // the periods concern nitrogen
+    final period = entry.nitrogenPerHa > 0
+        ? nitrogenPeriodWarning(_date)
+        : null;
     final warnings = [
       if (_date.isAfter(widget.farm.today)) t('fert.check.future'),
       if (period != null) t('fert.check.$period'),
@@ -130,11 +192,9 @@ class _FertilisationFormState extends State<FertilisationForm> {
   @override
   Widget build(BuildContext context) {
     final dose = positive(_dose.text);
-    final content = positive(_content.text);
+    final content = positive(_nitrogen.text) ?? 0;
     final area = parseHectares(_area.text);
-    final perHa = dose == null || content == null
-        ? null
-        : _type.nitrogen(dose, content);
+    final perHa = dose == null ? null : _type.perHa(dose, content);
     return Scaffold(
       appBar: AppBar(title: Text(t(e == null ? 'fert.add' : 'fert.edit'))),
       body: Form(
@@ -179,10 +239,19 @@ class _FertilisationFormState extends State<FertilisationForm> {
               SuggestField(
                 controller: _name,
                 label: t('fert.name'),
-                options: suggestions(_known.map((f) => f.name)),
-                onChanged: _nameChosen,
+                options: {
+                  ...suggestions(_known.map((f) => f.name)),
+                  ...fertiliserCatalog.map(catalogName),
+                }.toList(),
+                onChanged: (v) => setState(() => _nameChosen(v)),
                 validator: (v) =>
                     v!.trim().isEmpty ? t('error.required') : null,
+              ),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: _browse,
+                icon: const Icon(Icons.list),
+                label: Text(t('fert.catalog')),
               ),
               gap,
               DropdownButtonFormField<FertiliserType>(
@@ -202,8 +271,64 @@ class _FertilisationFormState extends State<FertilisationForm> {
               ),
               gap,
               _number(_dose, t('fert.dose', {'unit': _type.unit})),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final d in _doses)
+                    ChoiceChip(
+                      label: Text(d),
+                      selected: _dose.text.trim() == d,
+                      onSelected: (_) => setState(() => _dose.text = d),
+                    ),
+                ],
+              ),
               gap,
-              _number(_content, t('fert.content.${_type.name}')),
+              TextFormField(
+                controller: _nitrogen,
+                keyboardType: decimalKeyboard,
+                inputFormatters: decimalInput,
+                decoration: InputDecoration(
+                  labelText: t('fert.content.${_type.name}'),
+                ),
+                onChanged: (_) => setState(() {}),
+                validator: (v) =>
+                    (v!.trim().isEmpty || positive(v) != null) &&
+                        (positive(v) != null ||
+                            _others.values.any((c) => positive(c.text) != null))
+                    ? null
+                    : t('fert.no_nutrient'),
+              ),
+              gap,
+              Text(t('fert.others.${_type.name}')),
+              for (var i = 0; i < Nutrient.values.length; i += 3)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    children: [
+                      for (var j = i; j < i + 3; j++) ...[
+                        if (j > i) const SizedBox(width: 8),
+                        Expanded(
+                          child: j >= Nutrient.values.length
+                              ? const SizedBox()
+                              : TextFormField(
+                                  controller: _others[Nutrient.values[j]],
+                                  keyboardType: decimalKeyboard,
+                                  inputFormatters: decimalInput,
+                                  decoration: InputDecoration(
+                                    labelText: Nutrient.values[j].formula,
+                                  ),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 4),
+              Text(
+                t('fert.check_label'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               gap,
               TextFormField(
                 controller: _area,
@@ -228,7 +353,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 ),
               ],
               gap,
-              if (perHa != null)
+              if (perHa != null) ...[
                 Text(
                   t('fert.result', {
                     'perHa': formatAmount(perHa),
@@ -238,6 +363,19 @@ class _FertilisationFormState extends State<FertilisationForm> {
                   }),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                for (final n in Nutrient.values)
+                  if (positive(_others[n]!.text) case final c?)
+                    Text(
+                      '${n.formula}: ${formatAmount(_type.perHa(dose!, c))} kg/ha',
+                    ),
+                if (area != null)
+                  Text(
+                    t('fert.amount', {
+                      'amount': formatAmount(dose! * area / 100),
+                      'unit': _type.unit.split('/').first,
+                    }),
+                  ),
+              ],
               gap,
               FilledButton(onPressed: _save, child: Text(t('action.save'))),
               if (e != null) ...[
@@ -249,6 +387,53 @@ class _FertilisationFormState extends State<FertilisationForm> {
               ],
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogDialog extends StatefulWidget {
+  const _CatalogDialog();
+
+  @override
+  State<_CatalogDialog> createState() => _CatalogDialogState();
+}
+
+class _CatalogDialogState extends State<_CatalogDialog> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final found = fertiliserCatalog
+        .where((f) => catalogName(f).toLowerCase().contains(_query))
+        .toList();
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              TextField(
+                decoration: InputDecoration(labelText: t('fert.search')),
+                onChanged: (v) =>
+                    setState(() => _query = v.trim().toLowerCase()),
+              ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final f in found)
+                      ListTile(
+                        title: Text(catalogName(f)),
+                        subtitle: Text(composition(f)),
+                        onTap: () => Navigator.pop(context, f),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

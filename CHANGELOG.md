@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.9.0
+
+- Baza nawozów ze składem (N, P2O5, K2O, CaO, MgO, SO3), także bez azotu.
+- Szybki wybór dawki i ilość nawozu na pole.
+- Na komputerze okno startuje zmaksymalizowane.
+- Zaktualizuj wszystkie urządzenia: starsza wersja przy edycji gubi nowe składniki.
+
 ## 0.8.0
 
 - Ewidencja nawożenia azotem z wyliczaniem N i eksportem CSV.

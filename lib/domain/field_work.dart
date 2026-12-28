@@ -13,10 +13,22 @@ enum FertiliserType {
 
   bool get natural => this == naturalSolid || this == naturalLiquid;
 
-  /// Kilograms of nitrogen per hectare. [content] is % for [mineral], kg in
+  /// Kilograms of a nutrient per hectare. [content] is % for [mineral], kg in
   /// 100 l for [mineralLiquid] and kg per t or m³ for natural fertilisers.
-  double nitrogen(double dose, double content) =>
+  double perHa(double dose, double content) =>
       natural ? dose * content : dose * content / 100;
+}
+
+/// What a fertiliser brings besides nitrogen.
+enum Nutrient {
+  p2o5('P2O5'),
+  k2o('K2O'),
+  cao('CaO'),
+  mgo('MgO'),
+  so3('SO3');
+
+  const Nutrient(this.formula);
+  final String formula;
 }
 
 /// Parses "3,5" or "3.5"; null unless the number is above zero.
@@ -36,7 +48,7 @@ String formatAmount(double v) {
 
 String _day(DateTime d) => d.toIso8601String().substring(0, 10);
 
-/// Nitrogen fertilisation of one crop.
+/// Fertilisation of one crop.
 class Fertilisation {
   const Fertilisation({
     required this.id,
@@ -52,6 +64,7 @@ class Fertilisation {
     required this.content,
     this.plotLabel = '',
     this.ploughedOn,
+    this.nutrients = const {},
   });
 
   factory Fertilisation.fromJson(String id, Map<String, Object?> j) =>
@@ -68,6 +81,10 @@ class Fertilisation {
         type: FertiliserType.values.byName(j['type'] as String),
         dose: j['dose'] as String,
         content: j['n_content'] as String,
+        nutrients: {
+          for (final n in Nutrient.values)
+            if ((j['nutrients'] as Map?)?[n.name] case final String v) n: v,
+        },
         ploughedOn: j['ploughed_on'] == null
             ? null
             : DateTime.parse(j['ploughed_on'] as String),
@@ -86,11 +103,16 @@ class Fertilisation {
   /// As typed, in [FertiliserType.unit].
   final String dose, content;
 
+  /// Contents of the other nutrients as typed, on the same basis as [content].
+  final Map<Nutrient, String> nutrients;
+
   /// For natural fertilisers on steep slopes.
   final DateTime? ploughedOn;
 
   double get nitrogenPerHa =>
-      type.nitrogen(positive(dose) ?? 0, positive(content) ?? 0);
+      type.perHa(positive(dose) ?? 0, positive(content) ?? 0);
+  double nutrientPerHa(Nutrient n) =>
+      type.perHa(positive(dose) ?? 0, positive(nutrients[n] ?? '') ?? 0);
   double get nitrogenTotal => nitrogenPerHa * area / 100;
 
   Map<String, Object?> toJson() => {
@@ -105,6 +127,7 @@ class Fertilisation {
     'type': type.name,
     'dose': dose,
     'n_content': content,
+    'nutrients': {for (final e in nutrients.entries) e.key.name: e.value},
     'ploughed_on': ploughedOn == null ? null : _day(ploughedOn!),
   };
 }
@@ -134,7 +157,10 @@ String fertilisationsCsv(
   List<String> header,
   String Function(FertiliserType) type,
 ) {
-  final sorted = [...all]..sort((a, b) => a.date.compareTo(b.date));
+  final sorted = [
+    for (final f in all)
+      if (f.nitrogenPerHa > 0) f,
+  ]..sort((a, b) => a.date.compareTo(b.date));
   final lines = [
     header,
     for (final f in sorted)
@@ -152,6 +178,26 @@ String fertilisationsCsv(
         f.parcels,
         f.plotLabel,
         f.ploughedOn == null ? '' : _day(f.ploughedOn!),
+      ],
+  ];
+  return '\uFEFF${lines.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';
+}
+
+/// Every entry with all nutrients per hectare.
+String nutrientsCsv(Iterable<Fertilisation> all, List<String> header) {
+  final sorted = [...all]..sort((a, b) => a.date.compareTo(b.date));
+  final lines = [
+    [...header, 'N', for (final n in Nutrient.values) n.formula],
+    for (final f in sorted)
+      [
+        _day(f.date),
+        f.cropName,
+        f.parcels,
+        formatHectares(f.area),
+        f.name,
+        '${f.dose} ${f.type.unit}',
+        formatAmount(f.nitrogenPerHa),
+        for (final n in Nutrient.values) formatAmount(f.nutrientPerHa(n)),
       ],
   ];
   return '\uFEFF${lines.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';
