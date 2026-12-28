@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.5.3
+
+- Pogoda: do identyfikatora zawierającego sam obręb dopisywany jest numer działki. Błąd pokazuje szukany identyfikator.
+
 ## 0.5.2
 
 - Naprawione pobieranie pogody: odpowiedź GUGiK błędnie oznaczona jako skompresowana jest czytana poprawnie. Ta sama obsługa przy wyszukiwaniu działki.

@@ -117,7 +117,9 @@ Future<Weather?> _fetch(String cadastralId) async {
     (body) =>
         pointFromWkt(body) ??
         // the start of the answer says what the service did not like
-        (throw FormatException(body.substring(0, min(80, body.length)))),
+        (throw FormatException(
+          '$cadastralId: ${body.substring(0, min(80, body.length))}',
+        )),
   );
   return _from(
     'IMGW',

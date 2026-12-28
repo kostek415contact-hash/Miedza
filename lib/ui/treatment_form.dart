@@ -137,10 +137,14 @@ class _TreatmentFormState extends State<TreatmentForm> {
 
   /// Of the first parcel of the crop that has one.
   String _cadastralId() {
-    final ids = {for (final p in widget.farm.parcels) p.id: p.cadastralId};
+    // older entries may hold the precinct only, so the number is added
+    final ids = {
+      for (final p in widget.farm.parcels)
+        p.id: completeCadastralId(p.cadastralId, p.number),
+    };
     for (final part in _crop?.parts ?? const <CropPart>[]) {
       final id = ids[part.parcelId] ?? '';
-      if (id.contains('.')) return id;
+      if (numberFromCadastralId(id) != null) return id;
     }
     return '';
   }
