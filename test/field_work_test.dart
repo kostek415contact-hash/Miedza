@@ -5,6 +5,7 @@ import 'package:miedza/data/store.dart';
 import 'package:miedza/domain/field_work.dart';
 import 'package:miedza/domain/models.dart';
 import 'package:miedza/ui/app.dart';
+import 'package:miedza/ui/fertilisation_form.dart';
 
 void main() {
   test('nitrogen from each type of fertiliser', () {
@@ -73,6 +74,59 @@ void main() {
       fertilisationsCsv([saved], ['x'], (t) => '').split('\r\n').length,
       2,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the database follows the type of fertiliser', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final farm = Farm(Store.memory(), clock: () => DateTime(2027, 4, 12));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FertilisationForm(farm: farm, cropId: 'c'),
+      ),
+    );
+    expect(find.text('Najpierw dodaj uprawę w zakładce Pola.'), findsOneWidget);
+    farm.saveCrop(
+      const Crop(
+        id: 'c',
+        name: 'żyto',
+        season: 2027,
+        parts: [CropPart('p', 500)],
+      ),
+    );
+    farm.saveParcel(const Parcel(id: 'p', number: '1', area: 500));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FertilisationForm(farm: farm, cropId: 'c'),
+      ),
+    );
+
+    Future<void> tap(String text) async {
+      await tester.ensureVisible(find.text(text).last);
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Baza nawozów');
+    expect(find.text('Azotowe'), findsOneWidget);
+    expect(find.text('RSM 32'), findsNothing);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await tap('Mineralny stały');
+    await tap('Mineralny płynny (np. RSM)');
+    await tap('Baza nawozów');
+    expect(find.text('RSM 32'), findsOneWidget);
+    expect(find.text('Saletra amonowa'), findsNothing);
+    await tap('RSM 32');
+    expect(find.widgetWithText(TextFormField, '42,2'), findsOneWidget);
+    // another type takes the fertiliser out of the form
+    await tap('Mineralny płynny (np. RSM)');
+    await tap('Obornik, pomiot');
+    expect(find.text('RSM 32'), findsNothing);
+    expect(find.widgetWithText(TextFormField, '42,2'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

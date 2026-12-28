@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.9.1
+
+- Baza nawozów i podpowiedzi pokazują nawozy wybranego rodzaju, pogrupowane.
+
 ## 0.9.0
 
 - Baza nawozów ze składem (N, P2O5, K2O, CaO, MgO, SO3), także bez azotu.

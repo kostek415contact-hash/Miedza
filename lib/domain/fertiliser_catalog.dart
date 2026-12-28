@@ -1,5 +1,13 @@
 import 'field_work.dart';
 
+enum FertiliserGroup {
+  nitrogen,
+  compound,
+  phosphorusPotassium,
+  magnesiumCalcium,
+  natural,
+}
+
 /// A fertiliser with its usual composition: % for solid mineral ones, kg in
 /// 100 l for liquid ones and kg per t or m³ for natural ones. A [name] starting
 /// with `fertiliser.` is a translation key, other names are trade names.
@@ -22,6 +30,19 @@ class CatalogFertiliser {
   final String name;
   final FertiliserType type;
   final double n, p2o5, k2o, cao, mgo, so3;
+
+  /// What the fertiliser is mainly used for, told from its composition.
+  FertiliserGroup get group {
+    if (type.natural) return FertiliserGroup.natural;
+    if (n > 0) {
+      return p2o5 > 0 || k2o > 0
+          ? FertiliserGroup.compound
+          : FertiliserGroup.nitrogen;
+    }
+    return p2o5 > 0 || k2o > 0
+        ? FertiliserGroup.phosphorusPotassium
+        : FertiliserGroup.magnesiumCalcium;
+  }
 
   Map<Nutrient, double> get others => {
     if (p2o5 > 0) Nutrient.p2o5: p2o5,

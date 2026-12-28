@@ -100,10 +100,27 @@ class _FertilisationFormState extends State<FertilisationForm> {
     });
   }
 
+  /// A fertiliser of another type does not stay in the form.
+  void _typeChosen(FertiliserType type) => setState(() {
+    final name = _name.text.trim();
+    final other =
+        _known.any((f) => f.name == name && f.type != type) ||
+        fertiliserCatalog.any((f) => catalogName(f) == name && f.type != type);
+    _type = type;
+    // the unit changes with the type
+    _dose.clear();
+    if (!other) return;
+    _name.clear();
+    _nitrogen.clear();
+    for (final c in _others.values) {
+      c.clear();
+    }
+  });
+
   Future<void> _browse() async {
     final chosen = await showDialog<CatalogFertiliser>(
       context: context,
-      builder: (_) => const _CatalogDialog(),
+      builder: (_) => _CatalogDialog(type: _type),
     );
     if (chosen == null) return;
     _name.text = catalogName(chosen);
@@ -236,24 +253,6 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 onChanged: (d) => setState(() => _date = d!),
               ),
               gap,
-              SuggestField(
-                controller: _name,
-                label: t('fert.name'),
-                options: {
-                  ...suggestions(_known.map((f) => f.name)),
-                  ...fertiliserCatalog.map(catalogName),
-                }.toList(),
-                onChanged: (v) => setState(() => _nameChosen(v)),
-                validator: (v) =>
-                    v!.trim().isEmpty ? t('error.required') : null,
-              ),
-              const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: _browse,
-                icon: const Icon(Icons.list),
-                label: Text(t('fert.catalog')),
-              ),
-              gap,
               DropdownButtonFormField<FertiliserType>(
                 // rebuilt when the name fills the type
                 key: ValueKey(_type),
@@ -267,7 +266,31 @@ class _FertilisationFormState extends State<FertilisationForm> {
                       child: Text(t('fert.type.${x.name}')),
                     ),
                 ],
-                onChanged: (v) => setState(() => _type = v!),
+                onChanged: (v) => _typeChosen(v!),
+              ),
+              gap,
+              SuggestField(
+                // the suggestions depend on the type
+                key: ValueKey('name ${_type.name}'),
+                controller: _name,
+                label: t('fert.name'),
+                options: {
+                  ...suggestions(
+                    _known.where((f) => f.type == _type).map((f) => f.name),
+                  ),
+                  ...fertiliserCatalog
+                      .where((f) => f.type == _type)
+                      .map(catalogName),
+                }.toList(),
+                onChanged: (v) => setState(() => _nameChosen(v)),
+                validator: (v) =>
+                    v!.trim().isEmpty ? t('error.required') : null,
+              ),
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: _browse,
+                icon: const Icon(Icons.list),
+                label: Text(t('fert.catalog')),
               ),
               gap,
               _number(_dose, t('fert.dose', {'unit': _type.unit})),
@@ -394,7 +417,10 @@ class _FertilisationFormState extends State<FertilisationForm> {
 }
 
 class _CatalogDialog extends StatefulWidget {
-  const _CatalogDialog();
+  const _CatalogDialog({required this.type});
+
+  /// Shown first; the others are one tap away.
+  final FertiliserType type;
 
   @override
   State<_CatalogDialog> createState() => _CatalogDialogState();
@@ -402,12 +428,22 @@ class _CatalogDialog extends StatefulWidget {
 
 class _CatalogDialogState extends State<_CatalogDialog> {
   String _query = '';
+  late FertiliserType? _type = widget.type;
+
+  Widget _chip(FertiliserType? type) => ChoiceChip(
+    label: Text(type == null ? t('fert.all') : t('fert.type.${type.name}')),
+    selected: _type == type,
+    onSelected: (_) => setState(() => _type = type),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final found = fertiliserCatalog
-        .where((f) => catalogName(f).toLowerCase().contains(_query))
-        .toList();
+    final found = [
+      for (final f in fertiliserCatalog)
+        if ((_type == null || f.type == _type) &&
+            catalogName(f).toLowerCase().contains(_query))
+          f,
+    ];
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -415,6 +451,13 @@ class _CatalogDialogState extends State<_CatalogDialog> {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final x in FertiliserType.values) _chip(x),
+                  _chip(null),
+                ],
+              ),
               TextField(
                 decoration: InputDecoration(labelText: t('fert.search')),
                 onChanged: (v) =>
@@ -423,12 +466,22 @@ class _CatalogDialogState extends State<_CatalogDialog> {
               Expanded(
                 child: ListView(
                   children: [
-                    for (final f in found)
-                      ListTile(
-                        title: Text(catalogName(f)),
-                        subtitle: Text(composition(f)),
-                        onTap: () => Navigator.pop(context, f),
-                      ),
+                    for (final group in FertiliserGroup.values)
+                      if (found.any((f) => f.group == group)) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: Text(
+                            t('fert.group.${group.name}'),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        for (final f in found.where((f) => f.group == group))
+                          ListTile(
+                            title: Text(catalogName(f)),
+                            subtitle: Text(composition(f)),
+                            onTap: () => Navigator.pop(context, f),
+                          ),
+                      ],
                   ],
                 ),
               ),
