@@ -42,6 +42,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the quantity follows the dose and the amount', (tester) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final farm = Farm(Store.memory(), clock: () => DateTime(2027, 9, 12));
+    await tester.pumpWidget(MaterialApp(home: OtherUseForm(farm: farm)));
+    Future<void> type(String label, String text) async {
+      final field = find.widgetWithText(TextFormField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
+      await tester.pump();
+    }
+
+    await type('Ilość materiału', '2000');
+    await type('Dawka', '200');
+    expect(find.widgetWithText(TextFormField, '4'), findsOneWidget);
+    await type('Ilość materiału', '300');
+    expect(find.widgetWithText(TextFormField, '600'), findsOneWidget);
+    // a quantity typed by hand is not overwritten
+    await type('Ilość środka', '650');
+    await type('Dawka', '100');
+    expect(find.widgetWithText(TextFormField, '650'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('the PDF holds Polish letters and several pages', () async {
     ByteData asset(String name) =>
         ByteData.sublistView(File('assets/fonts/$name').readAsBytesSync());

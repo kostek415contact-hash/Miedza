@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.12.0
+
+- Zaprawianie i pomieszczenia: baza środków z rejestru, dawki i obliczanie potrzebnej ilości środka i wody.
+
 ## 0.11.0
 
 - Ewidencja zaprawiania nasion i zabiegów w magazynach i szklarniach.

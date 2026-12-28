@@ -5,7 +5,7 @@ import 'field_work.dart';
 /// third table of the annex to regulation 2023/564).
 enum UseKind {
   /// Storage rooms, empty grain stores, greenhouses.
-  enclosed(['m²', 'm³']),
+  enclosed(['m²', 'm³', 't']),
 
   /// Seed and other propagating material.
   seed(['kg', 't', 'seeds']);

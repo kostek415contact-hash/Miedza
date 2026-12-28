@@ -8,8 +8,12 @@ import '../domain/autofill.dart';
 import '../domain/checks.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/field_work.dart';
+import '../domain/material_dose.dart';
 import '../domain/other_use.dart';
+import '../domain/register.dart';
 import '../l10n/strings.dart';
+import 'label_button.dart';
+import 'uses_page.dart';
 import 'widgets.dart';
 
 /// The treated-object unit as the user reads it.
@@ -46,8 +50,95 @@ class _OtherUseFormState extends State<OtherUseForm> {
   late final _method = TextEditingController(text: old?.method);
   late final _reason = TextEditingController(text: old?.reason);
 
+  late final _dose = TextEditingController();
+
+  /// The unit of the dose typed or taken from the register.
+  late DoseRate _rate = standardRates(_kind).first;
+
+  /// Water to add, from the chosen registered use.
+  ({double from, double to})? _water;
+
+  /// The quantity filled in by the calculator; a value typed by hand stays.
+  String? _autoQuantity;
+
+  /// Fills the quantity from the dose and the size of the object.
+  void _calculate() {
+    final dose = positive(_dose.text), size = positive(_size.text);
+    final need = dose == null || size == null
+        ? null
+        : _rate.withValue(dose).needed(size, _sizeUnit);
+    if (_quantity.text.isNotEmpty && _quantity.text != _autoQuantity) return;
+    setState(() {
+      _quantity.text = _autoQuantity = need == null
+          ? ''
+          : formatRate(need.value);
+      if (need != null) _quantityUnit = need.unit;
+    });
+  }
+
+  void _setDose(DoseRate rate) {
+    _rate = rate;
+    _dose.text = formatRate(rate.value);
+    _calculate();
+  }
+
+  /// Lets the user pick a product from the register.
+  Future<void> _browse() async {
+    final all = materialUses(register.uses, _kind);
+    final crop = _crop.text.trim();
+    final ofCrop = [
+      for (final (u, _) in all)
+        if (crop.isNotEmpty && u.covers(crop)) u,
+    ];
+    final use = await Navigator.push<RegisterUse>(
+      context,
+      MaterialPageRoute<RegisterUse>(
+        builder: (_) => UsesPage.list(
+          title: t('use.base.${_kind.name}'),
+          only: ofCrop.isEmpty ? [for (final (u, _) in all) u] : ofCrop,
+        ),
+      ),
+    );
+    if (use == null || !mounted) return;
+    setState(() {
+      _name.text = use.product.name;
+      _permit.text = use.product.permitNo;
+      if (_reason.text.trim().isEmpty) _reason.text = use.pest;
+      _water = waterAddition(use.dose);
+    });
+    _setDose(all.firstWhere((e) => identical(e.$1, use)).$2);
+  }
+
+  /// Takes permit and dose from the last record of the product.
+  void _lastUse(String name) {
+    final last = _known
+        .where((x) => x.name == name && x.kind == _kind)
+        .firstOrNull;
+    if (last == null) {
+      _nameChosen(name);
+      return;
+    }
+    setState(() {
+      _name.text = last.name;
+      _permit.text = last.permitNo;
+      _water = null;
+    });
+    final rate = last.rate;
+    if (rate == null || last.sizeUnit == 'seeds') return;
+    final per = _kind == UseKind.seed && last.sizeUnit == 'kg' ? 100.0 : 1.0;
+    _setDose(
+      DoseRate(
+        rate * per,
+        last.quantityUnit,
+        last.sizeUnit == 't' ? 1000 : per,
+        last.sizeUnit == 't' ? 'kg' : last.sizeUnit,
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _dose.dispose();
     for (final c in [
       _name,
       _permit,
@@ -117,6 +208,10 @@ class _OtherUseFormState extends State<OtherUseForm> {
     Navigator.pop(context);
   }
 
+  /// Litres of water for [size] when the label gives [millilitres] per dose.
+  double _litres(double millilitres, double size) =>
+      millilitres * (_sizeUnit == 't' ? size * 1000 : size) / _rate.per / 1000;
+
   String? _required(String? v) =>
       v!.trim().isEmpty ? t('error.required') : null;
 
@@ -163,7 +258,10 @@ class _OtherUseFormState extends State<OtherUseForm> {
           keyboard: decimalKeyboard,
           formatters: decimalInput,
           check: _number,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) {
+            if (controller == _size) _calculate();
+            setState(() {});
+          },
         ),
       ),
       const SizedBox(width: 8),
@@ -206,9 +304,38 @@ class _OtherUseFormState extends State<OtherUseForm> {
                 onSelectionChanged: (v) => setState(() {
                   _kind = v.single;
                   _sizeUnit = _kind.sizeUnits.first;
+                  _rate = standardRates(_kind).first;
+                  _dose.clear();
+                  _water = null;
                 }),
               ),
             ),
+            if (_known.any((x) => x.kind == _kind))
+              _padded(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(t('treatment.recent')),
+                    for (final name in {
+                      for (final x in _known)
+                        if (x.kind == _kind) x.name,
+                    }.take(5))
+                      ActionChip(
+                        label: Text(name),
+                        onPressed: () => _lastUse(name),
+                      ),
+                  ],
+                ),
+              ),
+            if (register.uses.isNotEmpty)
+              _padded(
+                OutlinedButton(
+                  onPressed: _browse,
+                  child: Text(t('use.base.${_kind.name}')),
+                ),
+              ),
             _padded(
               SuggestField(
                 controller: _name,
@@ -220,6 +347,8 @@ class _OtherUseFormState extends State<OtherUseForm> {
               ),
             ),
             _field(_permit, 'treatment.permit'),
+            if (register.byName(_name.text) case final known?)
+              LabelButton(key: ValueKey(known.permitNo), product: known),
             _padded(
               DateField(
                 label: t('treatment.date'),
@@ -235,18 +364,68 @@ class _OtherUseFormState extends State<OtherUseForm> {
               check: (v) => normalizeTime(v!) == null ? t('check.time') : null,
             ),
             _amount(
+              _size,
+              enclosed ? 'use.size_room' : 'use.size_seed',
+              _kind.sizeUnits,
+              _sizeUnit,
+              (u) {
+                _sizeUnit = u;
+                _calculate();
+              },
+            ),
+            if (_sizeUnit != 'seeds')
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: _field(
+                      _dose,
+                      'treatment.dose',
+                      keyboard: decimalKeyboard,
+                      formatters: decimalInput,
+                      onChanged: (_) => _calculate(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey('dose ${_kind.name} ${_rate.label}'),
+                      initialValue: _rate.label,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: t('treatment.unit'),
+                      ),
+                      items: [
+                        for (final r in {
+                          for (final r in [...standardRates(_kind), _rate])
+                            r.label: r,
+                        }.values)
+                          DropdownMenuItem(
+                            value: r.label,
+                            child: Text(r.label),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        setState(
+                          () => _rate = [
+                            ...standardRates(_kind),
+                            _rate,
+                          ].firstWhere((r) => r.label == v),
+                        );
+                        _calculate();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            _amount(
               _quantity,
               'use.quantity',
               quantityUnits,
               _quantityUnit,
               (u) => _quantityUnit = u,
-            ),
-            _amount(
-              _size,
-              enclosed ? 'use.size_room' : 'use.size_seed',
-              _kind.sizeUnits,
-              _sizeUnit,
-              (u) => _sizeUnit = u,
             ),
             if (q != null && s != null)
               _padded(
@@ -254,6 +433,16 @@ class _OtherUseFormState extends State<OtherUseForm> {
                   t('use.rate', {
                     'rate': formatRate(q / s),
                     'unit': '$_quantityUnit/${sizeUnitName(_sizeUnit)}',
+                  }),
+                ),
+              ),
+            if (_water case final w?
+                when s != null && _rate.base == 'kg' && _sizeUnit != 'seeds')
+              _padded(
+                Text(
+                  t('use.water', {
+                    'from': formatRate(_litres(w.from, s)),
+                    'to': formatRate(_litres(w.to, s)),
                   }),
                 ),
               ),
