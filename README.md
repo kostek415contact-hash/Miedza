@@ -24,6 +24,8 @@ GitHub buduje te pliki przy każdym wypchnięciu (zakładka Actions, pliki w sek
 
 ## Klucz Androida
 
+Stały klucz tworzy i dodaje do sekretów GitHuba skrypt `sh tools/klucz-androida.sh` (dodaje sam, jeśli `gh` jest zalogowane).
+
 Bez własnego klucza APK jest podpisane kluczem testowym, a każde budowanie na GitHubie ma inny. Aktualizacja wymaga wtedy odinstalowania, co **kasuje dane**. Przed prawdziwym użyciem dodaj sekrety `ANDROID_KEYSTORE_B64` i `ANDROID_KEYSTORE_PASSWORD` (klucz PKCS12, alias `miedza`).
 
 ## Dokumenty
