@@ -86,6 +86,9 @@ List<Warning> treatmentWarnings(
     if (p.preHarvestDays == null) add('check.no_interval', {'name': p.name});
   }
   if (x.eppo.isEmpty) add('check.no_eppo');
+  // Dz.U. 2026 poz. 353; 5 m/s only with drift reduction of at least 75 %
+  final wind = parseDose(x.wind);
+  if (wind != null && wind > 4) add('check.wind', {'wind': x.wind});
   return found;
 }
 

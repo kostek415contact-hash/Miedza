@@ -91,7 +91,7 @@ class _ExportPageState extends State<ExportPage> {
   late DateTime _to = widget.farm.today;
 
   Future<void> _export(List<Treatment> chosen) async {
-    final header = [for (var i = 1; i <= 13; i++) t('export.column$i')];
+    final header = [for (var i = 1; i <= 16; i++) t('export.column$i')];
     final csv = treatmentsCsv(chosen, header);
     String day(DateTime d) => d.toIso8601String().substring(0, 10);
     await saveToFile(

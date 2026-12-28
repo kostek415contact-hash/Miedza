@@ -37,6 +37,9 @@ String treatmentsCsv(List<Treatment> treatments, List<String> header) {
           p.dose,
           p.unit,
           t.reason,
+          t.temperature,
+          t.wind,
+          t.weatherSource,
         ],
   ];
   return '\uFEFF${lines.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';

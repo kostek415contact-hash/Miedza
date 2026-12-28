@@ -51,6 +51,9 @@ class Treatment {
     this.time = '',
     this.bbch = '',
     this.reason = '',
+    this.temperature = '',
+    this.wind = '',
+    this.weatherSource = '',
   });
 
   factory Treatment.fromJson(String id, Map<String, Object?> j) => Treatment(
@@ -69,6 +72,9 @@ class Treatment {
     time: j['time'] as String? ?? '',
     bbch: j['bbch'] as String? ?? '',
     reason: j['reason'] as String? ?? '',
+    temperature: j['temperature'] as String? ?? '',
+    wind: j['wind'] as String? ?? '',
+    weatherSource: j['weather_source'] as String? ?? '',
   );
 
   final String id;
@@ -86,6 +92,11 @@ class Treatment {
   final String time;
   final String bbch;
   final String reason;
+
+  /// Weather during the treatment: °C, m/s and where the numbers came from.
+  final String temperature;
+  final String wind;
+  final String weatherSource;
 
   /// First day the crop may be harvested, or null when no product states a
   /// pre-harvest interval.
@@ -116,6 +127,9 @@ class Treatment {
     'time': time,
     'bbch': bbch,
     'reason': reason,
+    'temperature': temperature,
+    'wind': wind,
+    'weather_source': weatherSource,
   };
 }
 

@@ -14,6 +14,7 @@ import 'label_button.dart';
 import 'mix_card.dart';
 import 'pre_harvest_note.dart';
 import 'uses_page.dart';
+import 'weather_fields.dart';
 import 'widgets.dart';
 
 const _units = ['l/ha', 'kg/ha', 'g/ha', 'ml/ha'];
@@ -100,6 +101,9 @@ class _TreatmentFormState extends State<TreatmentForm> {
   );
   late final _bbch = TextEditingController(text: old?.bbch);
   late final _reason = TextEditingController(text: from?.reason);
+  late final _temperature = TextEditingController(text: old?.temperature);
+  late final _wind = TextEditingController(text: old?.wind);
+  late final _weatherSource = TextEditingController(text: old?.weatherSource);
   late final List<_Product> _products = from == null
       ? [_Product()]
       : [for (final p in from!.products) _Product(p)];
@@ -108,7 +112,15 @@ class _TreatmentFormState extends State<TreatmentForm> {
 
   @override
   void dispose() {
-    for (final c in [_time, _area, _bbch, _reason]) {
+    for (final c in [
+      _time,
+      _area,
+      _bbch,
+      _reason,
+      _temperature,
+      _wind,
+      _weatherSource,
+    ]) {
       c.dispose();
     }
     for (final p in _products) {
@@ -122,6 +134,16 @@ class _TreatmentFormState extends State<TreatmentForm> {
     c.name,
     c.parts.map((p) => _numbers[p.parcelId] ?? '?').join(', '),
   ].where((s) => s.isNotEmpty).join(' · ');
+
+  /// Of the first parcel of the crop that has one.
+  String _cadastralId() {
+    final ids = {for (final p in widget.farm.parcels) p.id: p.cadastralId};
+    for (final part in _crop?.parts ?? const <CropPart>[]) {
+      final id = ids[part.parcelId] ?? '';
+      if (id.contains('.')) return id;
+    }
+    return '';
+  }
 
   /// Fills permit, unit, dose and interval from the last use of the product.
   void _productChosen(_Product row, String name) {
@@ -211,6 +233,9 @@ class _TreatmentFormState extends State<TreatmentForm> {
       time: normalizeTime(_time.text)!,
       bbch: _bbch.text.trim(),
       reason: _reason.text.trim(),
+      temperature: _temperature.text.trim(),
+      wind: _wind.text.trim(),
+      weatherSource: _weatherSource.text,
     );
     final warnings = treatmentWarnings(
       treatment,
@@ -465,6 +490,14 @@ class _TreatmentFormState extends State<TreatmentForm> {
             'treatment.time',
             keyboard: TextInputType.datetime,
             check: (v) => normalizeTime(v!) == null ? t('check.time') : null,
+          ),
+          WeatherFields(
+            key: ValueKey('$_cropId'),
+            temperature: _temperature,
+            wind: _wind,
+            source: _weatherSource,
+            cadastralId: _cadastralId(),
+            today: _date == widget.farm.today,
           ),
           _field(
             _area,

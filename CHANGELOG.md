@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.5.0
+
+- Temperatura i wiatr przy zabiegu, z przyciskiem pobrania z IMGW (najbliższa stacja).
+- Ostrzeżenie przy wietrze powyżej 4 m/s.
+
 ## 0.4.0
 
 - Kalkulator przy zabiegu: ilość środka na powierzchnię, ciecz i podział na zbiorniki.

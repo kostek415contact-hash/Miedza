@@ -6,12 +6,13 @@
 - [x] Automatyczne aktualizacje i uzupełnianie formularzy (0.1).
 - [x] Ewidencja oprysków, karencja, eksport z przedziału dat do CSV, kopia zapasowa (0.2).
 - [x] Rejestr środków ochrony roślin z odświeżaniem i etykietami (0.3).
+- [x] Kalkulator cieczy i karencja z etykiety (0.4), pogoda z IMGW (0.5).
 
 ## Do zrobienia
 
 W tej kolejności:
 
-- [ ] Integracje, które nie wymagają konta: pogoda z IMGW przy oprysku, działki i uprawy z pliku GML z eWniosekPlus.
+- [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus.
 - [ ] Synchronizacja telefon–komputer przez własny serwer (PocketBase).
 - [ ] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte.
 - [ ] Kolejność prac i nawożenie.
@@ -26,7 +27,7 @@ W tej kolejności:
 |---|---|---|
 | Rejestr środków (MRiRW) | środki, dawki, etykiety | działa |
 | ULDK (GUGiK) | dane i granice działek | pobieranie danych działa, granice na mapie do zrobienia |
-| IMGW | pogoda przy oprysku | do zrobienia |
+| IMGW | pogoda przy oprysku | działa |
 | eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | do zrobienia, potrzebny przykładowy plik |
 | eDWIN | dane ze stacji pogodowych | do zrobienia |
 | EPPO | kody upraw | do zrobienia, najpierw licencja |

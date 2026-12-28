@@ -13,6 +13,7 @@ Podstawa: rozp. (WE) 1107/2009 art. 67, rozp. (UE) 2023/564 i 2025/2203, ustawa 
 - [U] Zaprawianie nasion i sadzeniaków: ilość środka na kg, t lub liczbę nasion, ilość zaprawiona, nr partii.
 - Od 1.01.2027 forma elektroniczna do odczytu maszynowego. Za lata 2027-2029 zapisy z papieru przenosi się do 31 stycznia roku następnego.
   https://www.gov.pl/attachment/49999f1b-edfa-495f-97ca-63bfd8e9c1b2
+- [U] Wiatr przy oprysku naziemnym do 4 m/s, do 5 m/s z techniką ograniczającą znoszenie o co najmniej 75% (Dz.U. 2026 poz. 353). https://eli.gov.pl/api/acts/DU/2026/353/text/O/D20260353.pdf
 - [P] Przechowywanie: 3 lata. https://zpe.gov.pl/a/Dp50I1H2b
 
 ## 2. Sprzęt i uprawnienia
