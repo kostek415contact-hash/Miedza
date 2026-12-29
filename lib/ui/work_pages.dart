@@ -449,7 +449,10 @@ class _WorkFormState extends State<WorkForm> {
         SuggestField(
           controller: _machine,
           label: t('work.machine'),
-          options: suggestions(_earlier.map((x) => x.machine)),
+          options: [
+            ...suggestions(_earlier.map((x) => x.machine)),
+            ...widget.farm.machines.map((m) => m.name),
+          ],
         ),
         gap,
         SuggestField(
@@ -467,10 +470,13 @@ class _WorkFormState extends State<WorkForm> {
         ),
         gap,
         if (_filled) ...[Text(t('work.filled')), gap],
-        TextField(
+        SuggestField(
           controller: _note,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: t('work.note')),
+          label: t('work.note'),
+          options: suggestions([
+            for (final w in _earlier)
+              if (w.kind == _kind) w.note,
+          ]),
         ),
         gap,
         HintBoxes(

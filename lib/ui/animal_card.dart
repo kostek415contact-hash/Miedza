@@ -807,12 +807,13 @@ class _LeaveFormState extends State<LeaveForm> {
             ),
             gap,
           ],
-          TextField(
+          SuggestField(
             controller: _note,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: t(sale ? 'herd.sale.note' : 'herd.death.note'),
-            ),
+            label: t(sale ? 'herd.sale.note' : 'herd.death.note'),
+            options: suggestions([
+              for (final e in widget.farm.animalEvents)
+                if (e.kind == widget.kind) e.note,
+            ]),
           ),
           gap,
           if (widget.farm.can('animal_event') && widget.farm.can('animal'))

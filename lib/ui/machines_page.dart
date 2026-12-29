@@ -6,6 +6,7 @@ import '../domain/business.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'widgets.dart';
+import '../domain/autofill.dart';
 
 class MachinesPage extends StatelessWidget {
   const MachinesPage({super.key, required this.farm});
@@ -83,6 +84,16 @@ class _MachineFormState extends State<MachineForm> {
   final _entry = TextEditingController();
   String? _nameError;
 
+  /// What was done before, on this machine first, then the usual jobs.
+  List<String> get _jobs => [
+    ...suggestions(_log.map((e) => e.text)),
+    ...suggestions([
+      for (final m in widget.farm.machines)
+        for (final e in m.log) e.text,
+    ]),
+    for (var i = 1; i <= 12; i++) t('suggest.repair.$i'),
+  ];
+
   @override
   void dispose() {
     _name.dispose();
@@ -98,6 +109,8 @@ class _MachineFormState extends State<MachineForm> {
       _log.insert(0, (date: widget.farm.today, text: text));
       _entry.clear();
     });
+    // the list of suggestions would cover the new entry
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   void _save() {
@@ -148,13 +161,11 @@ class _MachineFormState extends State<MachineForm> {
       ),
       body: PageBody(
         children: [
-          TextField(
+          SuggestField(
             controller: _name,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: t('machine.name'),
-              errorText: _nameError,
-            ),
+            label: t('machine.name'),
+            error: _nameError,
+            options: [for (var i = 1; i <= 12; i++) t('suggest.machine.$i')],
           ),
           gap,
           TextField(
@@ -181,17 +192,15 @@ class _MachineFormState extends State<MachineForm> {
             onChanged: (d) => setState(() => _service = d),
           ),
           gap,
-          TextField(
+          SuggestField(
             controller: _entry,
-            textCapitalization: TextCapitalization.sentences,
+            label: t('machine.entry'),
+            options: _jobs,
             onSubmitted: (_) => _addEntry(),
-            decoration: InputDecoration(
-              labelText: t('machine.entry'),
-              suffixIcon: IconButton(
-                tooltip: t('machine.add_entry'),
-                icon: const Icon(Icons.add),
-                onPressed: _addEntry,
-              ),
+            suffix: IconButton(
+              tooltip: t('machine.add_entry'),
+              icon: const Icon(Icons.add),
+              onPressed: _addEntry,
             ),
           ),
           for (final (i, e) in _log.indexed)

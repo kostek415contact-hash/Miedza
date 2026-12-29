@@ -12,6 +12,7 @@ import 'herd_extras.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
 import 'widgets.dart';
+import '../domain/autofill.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -382,10 +383,10 @@ class _AnimalFormState extends State<AnimalForm> {
             ],
           ],
           gap,
-          TextField(
+          SuggestField(
             controller: _note,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: t('animal.other')),
+            label: t('animal.other'),
+            options: suggestions(_all.map((e) => e.note)),
           ),
           gap,
           if (widget.farm.can('animal_event'))

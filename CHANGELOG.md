@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.48.0
+
+- Podpowiedzi z historii i z gotowej listy: naprawy i nazwy maszyn, opisy zdjęć.
+- Podpowiedzi z historii: sprzedawca i nabywca na fakturze, uwagi do prac, zwierząt, sprzedaży i padnięć, powód użycia środka, osoba przy szkoleniu.
+- Przy pracy podpowiadają się też maszyny z Twojej listy.
+
 ## 0.47.0
 
 - Wyczyść bazę (Ustawienia): z hasłem i potwierdzeniem, po kopii na serwerze; dane znikają też z innych urządzeń.

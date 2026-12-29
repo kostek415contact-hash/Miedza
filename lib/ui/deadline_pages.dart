@@ -8,6 +8,7 @@ import '../domain/schemes.dart';
 import '../l10n/strings.dart';
 import 'fields_page.dart';
 import 'widgets.dart';
+import '../domain/autofill.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -366,10 +367,15 @@ class _CertificateFormState extends State<CertificateForm> {
           onChanged: (d) => setState(() => _date = d!),
         ),
         gap,
-        TextField(
+        SuggestField(
           controller: _name,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: t('cert.name')),
+          label: t('cert.name'),
+          capitalization: TextCapitalization.words,
+          options: suggestions([
+            ...widget.farm.certificates.map((c) => c.name),
+            for (final c in widget.farm.crops)
+              ...widget.farm.worksOf(c.id).map((w) => w.worker),
+          ]),
         ),
         gap,
         if (widget.farm.can('certificate'))

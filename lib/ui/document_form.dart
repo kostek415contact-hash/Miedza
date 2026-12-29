@@ -19,6 +19,7 @@ import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'live_scan_page.dart';
 import 'widgets.dart';
+import '../domain/autofill.dart';
 
 class DocumentForm extends StatefulWidget {
   const DocumentForm({super.key, required this.farm, this.paper});
@@ -382,12 +383,14 @@ class _DocumentFormState extends State<DocumentForm> {
               decoration: InputDecoration(labelText: t('paper.number')),
             ),
             gap,
-            TextField(
+            SuggestField(
               controller: _party,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: t(_sale ? 'paper.buyer' : 'paper.seller'),
-              ),
+              label: t(_sale ? 'paper.buyer' : 'paper.seller'),
+              capitalization: TextCapitalization.words,
+              options: suggestions([
+                for (final p in widget.farm.papers)
+                  if (p.sale == _sale) p.party,
+              ]),
             ),
           ],
           gap,

@@ -7,6 +7,7 @@ import '../domain/geo.dart';
 import '../domain/photo.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import '../domain/autofill.dart';
 
 /// The parcel whose border holds [place], if any.
 String parcelAt(Farm farm, GeoPoint? place) {
@@ -193,10 +194,13 @@ class _PhotoFormState extends State<PhotoForm> {
           onChanged: (v) => _parcel = v!,
         ),
         gap,
-        TextField(
+        SuggestField(
           controller: _note,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: t('photo.note')),
+          label: t('photo.note'),
+          options: [
+            ...suggestions(widget.farm.photos.map((p) => p.note)),
+            for (var i = 1; i <= 7; i++) t('suggest.photo.$i'),
+          ],
         ),
         gap,
         if (widget.farm.can('photo'))

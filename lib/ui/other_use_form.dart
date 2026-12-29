@@ -544,7 +544,11 @@ class _OtherUseFormState extends State<OtherUseForm> {
                 ),
               ),
             ],
-            _field(_reason, 'treatment.reason'),
+            SuggestField(
+              controller: _reason,
+              label: t('treatment.reason'),
+              options: suggestions(_known.map((x) => x.reason)),
+            ),
             if (widget.farm.can('other_use'))
               FilledButton(onPressed: _save, child: Text(t('action.save'))),
             if (old != null) ...[

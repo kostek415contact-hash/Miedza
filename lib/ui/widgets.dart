@@ -121,7 +121,14 @@ class SuggestField extends StatefulWidget {
     this.validator,
     this.capitalization = TextCapitalization.sentences,
     this.search,
+    this.onSubmitted,
+    this.suffix,
+    this.error,
   });
+
+  final ValueChanged<String>? onSubmitted;
+  final Widget? suffix;
+  final String? error;
 
   final TextEditingController controller;
   final String label;
@@ -163,7 +170,12 @@ class _SuggestFieldState extends State<SuggestField> {
       focusNode: focus,
       textCapitalization: widget.capitalization,
       textInputAction: TextInputAction.next,
-      decoration: InputDecoration(labelText: widget.label),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        errorText: widget.error,
+        suffixIcon: widget.suffix,
+      ),
+      onFieldSubmitted: widget.onSubmitted,
       onChanged: widget.onChanged,
       validator: widget.validator,
     ),
