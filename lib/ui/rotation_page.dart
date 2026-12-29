@@ -5,8 +5,8 @@ import '../data/parcel_split.dart';
 import '../data/register_asset.dart';
 import '../data/store.dart';
 import '../domain/crop_catalog.dart';
-import '../domain/models.dart';
 import '../domain/geo.dart';
+import '../domain/models.dart';
 import '../domain/rotation.dart';
 import '../domain/rotation_extras.dart';
 import '../domain/soil.dart';
@@ -16,7 +16,10 @@ import 'records_page.dart' show savePdf;
 import 'soil_pages.dart';
 import 'widgets.dart';
 
+part 'rotation_map_page.dart';
 part 'rotation_plan_page.dart';
+part 'rotation_planning.dart';
+part 'rotation_settings_pages.dart';
 
 /// The catalogue key of a crop name; the name itself when it is not there.
 String cropKey(String name) =>

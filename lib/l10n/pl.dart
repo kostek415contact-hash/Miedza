@@ -1667,4 +1667,9 @@ const polish = <String, String>{
   'area.free': 'wolne {area}',
   'map.crops': 'Uprawy',
   'map.total': 'Działki {area} · w uprawach {used} · wolne {free}',
+  'scheme.certifiedSeed': 'Materiał siewny elitarny lub kwalifikowany',
+  'scheme.certifiedSeed.rules': 'Na co najmniej 25% gruntów ornych. Płatność do zbóż, strączkowych i ziemniaków. Faktura lub wydanie z magazynu od 15.07 poprzedniego roku. Łączyć z praktyką rolnictwa węglowego, międzyplonem albo biologiczną uprawą.',
+  'due.seed_documents':
+      'Dokumenty materiału siewnego do ARiMR (działki {parcels})',
+  'export.note2027': 'Od 2027 ewidencja ma być elektroniczna, do odczytu maszynowego: taki jest plik CSV. PDF służy do wydruku.',
 };

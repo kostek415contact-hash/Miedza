@@ -1,6 +1,6 @@
 # Miedza: wymagania, normy i integracje
 
-Stan na 28.12.2026. [U] = strona urzędowa, [P] = portal lub prasa (potwierdzić przed kodowaniem), [?] = nie sprawdzone.
+Stan na 29.12.2026. [U] = strona urzędowa, [P] = portal lub prasa (potwierdzić przed kodowaniem), [?] = nie sprawdzone.
 "Normy" oznaczają tu akty prawne, nie normy PN. To nie jest porada prawna.
 
 ## 1. Ewidencja środków ochrony roślin
@@ -38,6 +38,9 @@ Podstawa: rozp. MRiRW, Dz.U. 2023 poz. 493 ze zm.
 - [P] Projekt zmian na 2027 był 11.12.2026 w konsultacjach, planowane wejście w życie 15.03.2027. https://www.tygodnik-rolniczy.pl/pieniadze/doplaty-bezposrednie/zmiany-w-ekoschematach-od-15-marca-2027-roku-ministerstwo-przedstawilo-projekt-2697249
 - [P] Kolumny formularza ARiMR: oznaczenie działki, nr działki ewidencyjnej, data, powierzchnia, plon główny lub poplon, czynność, środek lub nawóz, ilość, symbol praktyki, uwagi. https://ewidencjarolnika.pl/poradniki-rolnicze/zabiegi-agrotechniczne/wzor-rejestru-zabiegow-agrotechnicznych/
 - [?] Oficjalny formularz i terminy przekazania na kampanię 2027.
+
+- [U] Materiał siewny elitarny lub kwalifikowany: co najmniej 25% gruntów ornych, faktura lub wydanie z magazynu od 15 lipca roku poprzedniego, dokumenty do ARiMR w 25 dni po terminie wniosku (stan 2026). https://www.gov.pl/attachment/9b35bc38-f7f4-4e84-b7fa-10f884595b80
+- Rozporządzenie o ekoschematach na 2027 było w grudniu 2026 projektem. Po publikacji sprawdzić warunki i terminy.
 
 ## 5. Zwierzęta
 

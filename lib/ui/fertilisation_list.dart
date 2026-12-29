@@ -9,8 +9,8 @@ import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_form.dart';
 import 'plan_page.dart';
-import 'soil_pages.dart';
 import 'records_page.dart';
+import 'soil_pages.dart';
 import 'widgets.dart';
 
 /// The record of nitrogen fertilisation.

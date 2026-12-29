@@ -3,6 +3,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../data/updater.dart';
 import '../data/vet_register.dart';
 import '../domain/animals.dart';
 import '../domain/autofill.dart';
@@ -11,7 +12,6 @@ import '../domain/field_work.dart';
 import '../domain/herd.dart';
 import '../domain/vet.dart';
 import '../l10n/strings.dart';
-import '../data/updater.dart';
 import 'herd_plan.dart';
 import 'widgets.dart';
 

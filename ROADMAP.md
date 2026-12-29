@@ -25,7 +25,7 @@ W tej kolejności:
    - po wejściu w mapę widać, gdzie są jakie uprawy,
    - przy zaznaczaniu uprawy powierzchnia w arach lub hektarach, czytelna także dla małych upraw,
    - sprawdzenie, czy uprawy zgadzają się z całą powierzchnią działki.
-6. [ ] Zasady na 2027, przebudowa, przegląd modułowości i wydajności oraz przegląd testów (braki i zaległości).
+6. [x] Zasady na 2027, przebudowa, modułowość, wydajność i przegląd testów (0.46.0). Do sprawdzenia, gdy wyjdzie ostateczne rozporządzenie o ekoschematach 2027.
 7. [ ] Reszta z makiet serwera: zdjęcia tylko w sieci domowej, VPN, sprawdzanie aktualizacji przy starcie, aktualizacja PocketBase i poprawki w nocy, liczba trzymanych kopii, druga kopia poza serwerem, historia i cofanie operacji, wersja przy urządzeniu.
 
 Poza tą kolejnością: asystent AI.

@@ -1,5 +1,3 @@
-import 'data/vet_register.dart';
-
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'data/farm.dart';
 import 'data/register_asset.dart';
 import 'data/store.dart';
+import 'data/vet_register.dart';
 import 'l10n/strings.dart';
 import 'ui/app.dart';
 

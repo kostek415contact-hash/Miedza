@@ -205,6 +205,10 @@ class _ExportPageState extends State<ExportPage> {
           ),
           gap,
           Text(t('export.count', {'count': chosen.length + others.length})),
+          Text(
+            t('export.note2027'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           if (incomplete > 0)
             Text(t('export.incomplete', {'count': incomplete})),
           gap,

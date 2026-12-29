@@ -2,14 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqlite3/sqlite3.dart' show sqlite3;
-import 'package:miedza/domain/business.dart';
 import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/live_updates.dart';
 import 'package:miedza/data/server_api.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/data/sync.dart';
+import 'package:miedza/domain/business.dart';
 import 'package:miedza/domain/photo.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 /// The parts of PocketBase that synchronisation uses, with the rules of
 /// server/pb_migrations.

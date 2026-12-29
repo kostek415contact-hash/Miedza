@@ -8,9 +8,9 @@ import '../domain/crop_catalog.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'end_crop_page.dart';
+import 'parcel_balance.dart';
 import 'shape_page.dart';
 import 'treatment_form.dart';
-import 'parcel_balance.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
 

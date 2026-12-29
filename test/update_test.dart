@@ -1,8 +1,7 @@
-import 'package:crypto/crypto.dart';
-
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miedza/data/updater.dart';
 import 'package:miedza/l10n/pl.dart';

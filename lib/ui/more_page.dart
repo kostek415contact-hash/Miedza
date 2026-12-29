@@ -1,5 +1,3 @@
-import 'rotation_page.dart';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -9,20 +7,21 @@ import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'deadline_pages.dart';
 import 'documents_page.dart';
-import 'machines_page.dart';
-import 'notes_page.dart';
-import 'profit_page.dart';
-import 'warehouse_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
+import 'machines_page.dart';
 import 'map_page.dart';
+import 'notes_page.dart';
 import 'notify_page.dart';
 import 'photo_pages.dart';
 import 'plan_page.dart';
+import 'profit_page.dart';
 import 'records_page.dart';
-import 'soil_pages.dart';
+import 'rotation_page.dart';
 import 'security_page.dart';
+import 'soil_pages.dart';
 import 'sync_page.dart';
+import 'warehouse_page.dart';
 import 'widgets.dart';
 
 /// Every part of the app that has no place on the bottom bar.

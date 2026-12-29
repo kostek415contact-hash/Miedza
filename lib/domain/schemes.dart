@@ -1,4 +1,4 @@
-/// Area eco-schemes as of the 2026 campaign. Names and conditions are texts
+/// Area eco-schemes as of the 2026 and 2027 campaigns. Names and conditions are texts
 /// under `scheme.<name>` and `scheme.<name>.rules`.
 enum EcoScheme {
   extensiveGrass,
@@ -15,6 +15,7 @@ enum EcoScheme {
   biological,
   waterRetention,
   fallow,
+  certifiedSeed,
 }
 
 /// What is declared for one parcel in one season.

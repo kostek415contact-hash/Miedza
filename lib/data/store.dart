@@ -190,16 +190,38 @@ class Store {
     _materialise(kind, rid, [...earlier, change]);
   }
 
+  /// The decoded records of each kind, kept until the database changes.
+  final _decoded = <String, Map<String, Map<String, Object?>>>{};
+  (int, int)? _decodedAt;
+
+  /// Grows with every write of this connection or of another one.
+  (int, int) get _version {
+    final row = _db
+        .select(
+          'SELECT total_changes() AS own, data_version AS other '
+          'FROM pragma_data_version',
+        )
+        .first;
+    return (row['own'] as int, row['other'] as int);
+  }
+
+  /// Read only. The same object comes back as long as nothing was written, so
+  /// that callers can keep what they made of it.
   Map<String, Map<String, Object?>> all(String kind) {
-    final rows = _db.select(
-      'SELECT rid, data FROM records WHERE kind = ? AND deleted = 0',
-      [kind],
-    );
-    return {
-      for (final row in rows)
-        row['rid'] as String: (jsonDecode(row['data'] as String) as Map)
-            .cast<String, Object?>(),
-    };
+    final version = _version;
+    if (version != _decodedAt) {
+      _decoded.clear();
+      _decodedAt = version;
+    }
+    return _decoded[kind] ??= Map.unmodifiable({
+      for (final row in _db.select(
+        'SELECT rid, data FROM records WHERE kind = ? AND deleted = 0',
+        [kind],
+      ))
+        row['rid'] as String: Map<String, Object?>.unmodifiable(
+          jsonDecode(row['data'] as String) as Map,
+        ),
+    });
   }
 
   /// Copy of the database next to it, taken before an update or a restore.
@@ -496,6 +518,8 @@ class Store {
       return result;
     } catch (_) {
       _db.execute('ROLLBACK');
+      // what was read inside the transaction never happened
+      _decodedAt = null;
       rethrow;
     } finally {
       _depth--;

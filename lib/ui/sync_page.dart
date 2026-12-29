@@ -6,8 +6,8 @@ import 'server/data_tab.dart';
 import 'server/new_server_page.dart';
 import 'server/pairing_page.dart';
 import 'server/pill_tabs.dart';
-import 'server/server_common.dart';
 import 'server/proxmox_tab.dart';
+import 'server/server_common.dart';
 import 'server/server_tab.dart';
 import 'server/versions_tab.dart';
 

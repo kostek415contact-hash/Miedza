@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/field_work.dart';
+import '../domain/hints.dart';
 import '../domain/models.dart';
 import '../domain/sowing.dart';
 import '../domain/treatment.dart';
-import '../domain/autofill.dart';
-import '../domain/hints.dart';
 import '../l10n/strings.dart';
 import 'fertilisation_form.dart';
 import 'hint_boxes.dart';

@@ -59,6 +59,7 @@ bool? _scheme(EcoScheme scheme, Operation op, DateTime date) {
           ? true
           : (tillage || sowing ? false : null),
     EcoScheme.integratedProduction => op.spray ? false : null,
+    EcoScheme.certifiedSeed => sowing ? false : null,
     EcoScheme.biological => op.spray || op.fertiliser ? false : null,
     EcoScheme.waterRetention => work == WorkKind.irrigation ? false : null,
     // nothing is produced from 1 January to 31 July

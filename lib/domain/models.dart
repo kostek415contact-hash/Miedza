@@ -26,6 +26,10 @@ String formatArea(double squareMetres) {
   return '$ares a (${formatHectares((m2 / 100).round())} ha)';
 }
 
+/// A date as written in Poland.
+String formatDate(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+
 String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
 DateTime? _parseDate(Object? v) => v == null ? null : DateTime.parse('$v');
 

@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.46.0
+
+- Nowy ekoschemat: materiał siewny elitarny lub kwalifikowany, z terminem na dokumenty.
+- Ewidencja: informacja, że od 2027 do odczytu maszynowego służy plik CSV.
+- Aplikacja działa dużo szybciej przy dużej liczbie wpisów.
+- Porządek w kodzie: podzielone największe ekrany, testy pilnują warstw i ekranów bez testów.
+
 ## 0.45.0
 
 Mapa i powierzchnie:

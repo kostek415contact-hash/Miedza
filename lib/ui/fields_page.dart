@@ -1,5 +1,3 @@
-import 'application_import.dart';
-
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +7,12 @@ import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
+import 'application_import.dart';
 import 'crop_form.dart';
 import 'map_page.dart';
 import 'parcel_form.dart';
-import 'treatment_form.dart';
 import 'today_card.dart';
+import 'treatment_form.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
 

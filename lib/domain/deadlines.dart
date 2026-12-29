@@ -89,6 +89,13 @@ List<Deadline> deadlines({
         due(year, 9, 30, 'due.plan_winter');
       case EcoScheme.pollinators:
         due(year, 8, 31, 'due.pollinators');
+      case EcoScheme.certifiedSeed:
+        // the invoice or the release note, 25 days after the application ends
+        add(
+          DateTime(year, end.month, end.day + 25),
+          'due.seed_documents',
+          args,
+        );
       case EcoScheme.biological:
         due(year, 9, 15, 'due.biological');
       case EcoScheme.waterRetention:

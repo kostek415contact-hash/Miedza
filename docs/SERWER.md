@@ -53,8 +53,8 @@ usługa `miedza-panel` na serwerze.
 
 Karta **Proxmox** wymaga tokenu API (Centrum danych → Uprawnienia → Tokeny API).
 Daj mu prawa tylko do kontenera Miedzy (`/vms/NUMER`): `VM.Audit`,
-`VM.PowerMgmt`, `VM.Snapshot`, `VM.Snapshot.Rollback`, `VM.Config.Disk`, a do
-powiększania dysku także `Datastore.AllocateSpace` na magazynie. Przy
+`VM.PowerMgmt`, `VM.Snapshot`, `VM.Snapshot.Rollback`, `VM.Config.CPU`,
+`VM.Config.Memory`. Przy
 pierwszym połączeniu porównaj odcisk certyfikatu z tym w Proxmoxie.
 
 ## Zabezpieczenia

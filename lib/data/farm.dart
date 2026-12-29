@@ -11,10 +11,10 @@ import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
 import '../domain/herd.dart';
 import '../domain/models.dart';
-import '../domain/photo.dart';
-import '../domain/reminders.dart';
-import '../domain/reminders.dart' as rem;
 import '../domain/other_use.dart';
+import '../domain/photo.dart';
+import '../domain/reminders.dart' as rem;
+import '../domain/reminders.dart';
 import '../domain/schemes.dart';
 import '../domain/soil.dart';
 import '../domain/treatment.dart';
@@ -126,24 +126,43 @@ class Farm extends ChangeNotifier {
       if (p.retired == null) p,
   ];
 
-  /// Also the split and merged ones, which earlier records point at.
-  List<Parcel> get allParcels => [
-    for (final e in store.all('parcel').entries)
-      Parcel.fromJson(e.key, e.value),
-  ]..sort((a, b) => a.number.compareTo(b.number));
+  /// The records of a kind as objects, made again only after a change.
+  final _made = <String, (Object, List<Object>)>{};
 
-  List<Crop> get crops =>
-      [for (final e in store.all('crop').entries) Crop.fromJson(e.key, e.value)]
-        ..sort((a, b) {
-          final byLabel = a.plotLabel.compareTo(b.plotLabel);
-          return byLabel != 0 ? byLabel : a.name.compareTo(b.name);
-        });
+  /// A copy, so that the caller may sort it.
+  List<T> _records<T extends Object>(
+    String kind,
+    T Function(String id, Map<String, Object?> json) read,
+    int Function(T, T) order,
+  ) {
+    final raw = store.all(kind);
+    var made = _made[kind];
+    if (made == null || !identical(made.$1, raw)) {
+      final list = [for (final e in raw.entries) read(e.key, e.value)]
+        ..sort(order);
+      made = _made[kind] = (raw, list);
+    }
+    return List<T>.from(made.$2);
+  }
+
+  /// Also the split and merged ones, which earlier records point at.
+  List<Parcel> get allParcels => _records(
+    'parcel',
+    Parcel.fromJson,
+    (a, b) => a.number.compareTo(b.number),
+  );
+
+  List<Crop> get crops => _records('crop', Crop.fromJson, (a, b) {
+    final byLabel = a.plotLabel.compareTo(b.plotLabel);
+    return byLabel != 0 ? byLabel : a.name.compareTo(b.name);
+  });
 
   /// Newest first.
-  List<Treatment> get treatments => [
-    for (final e in store.all('treatment').entries)
-      Treatment.fromJson(e.key, e.value),
-  ]..sort((a, b) => b.date.compareTo(a.date));
+  List<Treatment> get treatments => _records(
+    'treatment',
+    Treatment.fromJson,
+    (a, b) => b.date.compareTo(a.date),
+  );
 
   /// A crop and the crops it was split or merged from.
   Set<String> idsOf(String cropId) => {

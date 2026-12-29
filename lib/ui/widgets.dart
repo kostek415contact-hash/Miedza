@@ -1,7 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models.dart' show formatDate;
 import '../l10n/strings.dart';
+
+export '../domain/models.dart' show formatDate;
 
 /// Scrolling page body with a readable width on wide screens.
 class PageBody extends StatelessWidget {
@@ -29,9 +32,6 @@ class PageBody extends StatelessWidget {
 }
 
 const gap = SizedBox(height: 12);
-
-String formatDate(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 
 class DateField extends StatelessWidget {
   const DateField({
