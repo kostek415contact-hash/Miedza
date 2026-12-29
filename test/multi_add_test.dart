@@ -60,7 +60,9 @@ void main() {
         ),
       );
     await tester.pumpWidget(
-      MaterialApp(home: FertilisationForm(farm: farm, cropId: 'ca')),
+      MaterialApp(
+        home: FertilisationForm(farm: farm, cropId: 'ca'),
+      ),
     );
     await _tap(tester, find.text('Saletra wiosną'));
     await _tap(tester, find.byType(FilterChip));
@@ -92,7 +94,9 @@ void main() {
         ),
       );
     await tester.pumpWidget(
-      MaterialApp(home: TreatmentForm(farm: farm, cropId: 'ca')),
+      MaterialApp(
+        home: TreatmentForm(farm: farm, cropId: 'ca'),
+      ),
     );
     await _tap(tester, find.text('T1 pszenica'));
     await _tap(tester, find.byType(FilterChip));

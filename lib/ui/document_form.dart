@@ -234,8 +234,10 @@ class _DocumentFormState extends State<DocumentForm> {
       }
       final rows = await readRows(file!);
       if (mounted) _fill(parseText(rows));
-    } catch (_) {
-      if (mounted) setState(() => _read = t('paper.read_error'));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _read = '${t('paper.read_error')}\n$e');
+      }
     } finally {
       await temp?.delete(recursive: true);
       if (mounted) setState(() => _reading = false);

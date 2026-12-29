@@ -160,4 +160,28 @@ void main() {
     expect(csv, contains(";-10,50;"));
     expect(csv, contains(";'=cmd;"));
   });
+
+  test('till receipts without the unit', () {
+    final r = parseText([
+      'BIEDRONKA',
+      'NIP 779-10-11-327',
+      'PARAGON FISKALNY',
+      'Mleko 3,2% 1l C 2 x3,49 6,98C',
+      'FILTR PALIWA 2.000*35,50 71,00A',
+      'OLEJ HYDRAULICZNY 20L',
+      '1 * 219,00 = 219,00 A',
+      'Rękawice 1 8,99 8,99A',
+      'SUMA PLN 305,97',
+    ]);
+    expect(r.party, 'BIEDRONKA');
+    expect(
+      [for (final l in r.lines) (l.name, l.quantity, l.value)],
+      [
+        ('Mleko 3,2% 1l', 2.0, 6.98),
+        ('FILTR PALIWA', 2.0, 71.0),
+        ('OLEJ HYDRAULICZNY 20L', 1.0, 219.0),
+        ('Rękawice', 1.0, 8.99),
+      ],
+    );
+  });
 }

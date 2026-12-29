@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.49.1
+
+- Paragony: odczyt pozycji bez jednostki („2 x3,49”, „1.000*4,99”) i w kolumnach; nazwa sklepu z góry paragonu.
+- Android: poprawka ustawień budowania, przez które odczyt tekstu i kodów mógł nie działać w wydanej aplikacji.
+- Nieudany odczyt pokazuje treść błędu.
+
 ## 0.49.0
 
 - Jeden oprysk lub nawożenie na kilka upraw naraz: osobny wpis dla każdej, według jej powierzchni. Przy oprysku tylko ta sama roślina.

@@ -167,6 +167,20 @@ final _times = RegExp(
   caseSensitive: false,
 );
 
+/// Most tills leave the unit out: "2 x3,49", "1.000*4,99".
+final _plainTimes = RegExp(
+  '(?<![\\d.,a-z])$_count\\s*[*x×]\\s*$_money',
+  caseSensitive: false,
+);
+
+/// Columns without the times sign: name, quantity, price, value.
+final _columns = RegExp(
+  '^(.*?\\S)\\s+$_count\\s+$_money\\s+$_money\\s*[A-G]?\$',
+);
+
+/// The letter of the tax rate which tills print after a name.
+final _rateLetter = RegExp(r'\s+[A-G]$');
+
 /// An invoice: name, unit and quantity in either order, price, the rest.
 final _unitQty = RegExp(
   '^(.*?\\S)\\s+$_units\\.?\\s+$_count\\s+$_money(.*)\$',
@@ -279,22 +293,24 @@ List<ReadLine> _items(List<String> rows) {
       continue;
     }
 
-    final times = _times.firstMatch(row);
+    final withUnit = _times.firstMatch(row);
+    final times = withUnit ?? _plainTimes.firstMatch(row);
     if (times != null) {
       final name = _cleanName(
         [...pending, row.substring(0, times.start)].join(' '),
-      );
+      ).replaceFirst(_rateLetter, '');
       var value = _trailing.firstMatch(row.substring(times.end))?[1];
       // the value may stand alone on the next row
       if (value == null && i + 1 < rows.length) {
         value = _onlyTotal.firstMatch(rows[i + 1])?[1];
         if (value != null) i++;
       }
-      final quantity = _number(times[1]!), price = money(times[3]!)!;
+      final quantity = _number(times[1]!);
+      final price = money(times[withUnit == null ? 2 : 3]!)!;
       pending.clear();
       items.add((
         name: name,
-        unit: unitOf(times[2]!) ?? 'pcs',
+        unit: withUnit == null ? 'pcs' : unitOf(times[2]!) ?? 'pcs',
         quantity: quantity,
         price: price,
         value: value == null ? _round(quantity * price) : money(value)!,
@@ -307,6 +323,24 @@ List<ReadLine> _items(List<String> rows) {
       pending.clear();
       items.add(invoice);
       continue;
+    }
+    // only on a till receipt, and only when the numbers agree
+    final columns = header < 0 ? null : _columns.firstMatch(row);
+    if (columns != null) {
+      final quantity = _number(columns[2]!);
+      final price = money(columns[3]!)!, value = money(columns[4]!)!;
+      if ((_round(quantity * price) - value).abs() <= 0.02) {
+        final name = _cleanName([...pending, columns[1]!].join(' '));
+        pending.clear();
+        items.add((
+          name: name.replaceFirst(_rateLetter, ''),
+          unit: 'pcs',
+          quantity: quantity,
+          price: price,
+          value: value,
+        ));
+        continue;
+      }
     }
     if (_onlyTotal.hasMatch(row) || _heading.hasMatch(row)) {
       pending.clear();
@@ -379,6 +413,18 @@ Reading parseText(List<String> source) {
         if (v != null && (total == null || v > total)) total = v;
       }
     }
+  }
+  // on a till receipt the shop stands at the top
+  final header = rows.indexWhere(_start.hasMatch);
+  if (party.isEmpty && header > 0) {
+    party =
+        rows
+            .take(header)
+            .where(
+              (r) => !_heading.hasMatch(r) && RegExp('[A-Za-z]{3}').hasMatch(r),
+            )
+            .firstOrNull ??
+        '';
   }
   return Reading(
     date: date,
