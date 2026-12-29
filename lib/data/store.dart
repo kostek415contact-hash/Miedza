@@ -3,10 +3,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/sqlite3.dart' hide Version;
 
-/// Local record store. The columns mirror the server collection planned for
-/// synchronisation (kind, rid, data, deleted, rev, updated).
+import '../domain/crdt.dart';
+
+/// Kinds which stay on their device: no history is kept for them.
+const _localKinds = {'setting'};
+
+/// Local record store. `records` is what the screens read; `changes` is the
+/// history it is made of and what synchronisation exchanges (see crdt.dart).
 class Store {
   Store(this._db, [this.path]) {
     _db.execute('''
@@ -30,7 +35,57 @@ class Store {
       'rid TEXT NOT NULL, remote_id TEXT NOT NULL, rev INTEGER NOT NULL, '
       'PRIMARY KEY (kind, rid))',
     );
+    _db.execute(
+      'CREATE TABLE IF NOT EXISTS changes (cid TEXT PRIMARY KEY, '
+      'kind TEXT NOT NULL, rid TEXT NOT NULL, hlc TEXT NOT NULL, '
+      'device TEXT NOT NULL, ops TEXT NOT NULL, sent INTEGER NOT NULL)',
+    );
+    _db.execute(
+      'CREATE INDEX IF NOT EXISTS changes_record ON changes (kind, rid)',
+    );
+    _db.execute('CREATE INDEX IF NOT EXISTS changes_time ON changes (hlc)');
+    if (local('crdt').isEmpty) _startHistory();
   }
+
+  /// Gives the records of an older version their history. What the server
+  /// already has becomes a seed, which any real change replaces; what was
+  /// never sent is a change made at the time it was written.
+  void _startHistory() => _transaction(() {
+    final rows = _db.select(
+      'SELECT r.kind, r.rid, r.data, r.deleted, r.updated, r.dirty, '
+      'b.rid AS known FROM records r LEFT JOIN sync_base b '
+      'ON b.kind = r.kind AND b.rid = r.rid ORDER BY r.updated, r.rowid',
+    );
+    var n = 0;
+    for (final row in rows) {
+      final kind = row['kind'] as String;
+      if (_localKinds.contains(kind)) continue;
+      final seed = row['known'] != null && row['dirty'] == 0;
+      final hlc = seed
+          ? Hlc.format(0, n++, device)
+          : _stamp(DateTime.parse(row['updated'] as String));
+      final data = (jsonDecode(row['data'] as String) as Map)
+          .cast<String, Object?>();
+      final ops = {
+        for (final e in flatten(kind, data).entries) e.key: Op(e.value),
+      };
+      if (row['deleted'] == 1) {
+        ops[deletedPath] = Op(true, base: [hlc]);
+      }
+      _insert(
+        ChangeSet(
+          cid: newId(),
+          kind: kind,
+          rid: row['rid'] as String,
+          hlc: hlc,
+          device: device,
+          ops: ops,
+        ),
+        sent: seed,
+      );
+    }
+    setLocal('crdt', '1');
+  });
 
   factory Store.open(String path) => Store(sqlite3.open(path), path);
   factory Store.memory() => Store(sqlite3.openInMemory());
@@ -54,21 +109,80 @@ class Store {
       List.generate(16, (_) => _random.nextInt(16).toRadixString(16)).join();
 
   void put(String kind, String rid, Map<String, Object?> data) {
-    _db.execute(
-      '''INSERT INTO records (kind, rid, data, updated) VALUES (?, ?, ?, ?)
-         ON CONFLICT (kind, rid) DO UPDATE SET data = excluded.data,
-           deleted = 0, rev = rev + 1, updated = excluded.updated, dirty = 1''',
-      [kind, rid, jsonEncode(data), _now()],
-    );
+    if (_localKinds.contains(kind)) {
+      _save(kind, rid, data, deleted: false);
+      return;
+    }
+    _transaction(() {
+      final changes = _changesOf(kind, rid);
+      final now = merge(kind, rid, changes);
+      final before = flatten(kind, now.data);
+      // through JSON, so that equal values compare equal
+      final after = flatten(
+        kind,
+        (jsonDecode(jsonEncode(data)) as Map).cast<String, Object?>(),
+      );
+      final ops = <String, Op>{
+        for (final e in after.entries)
+          if (!before.containsKey(e.key) ||
+              canonicalJson(before[e.key]) != canonicalJson(e.value))
+            e.key: Op(e.value, base: now.heads[e.key] ?? const []),
+        for (final key in before.keys)
+          if (!after.containsKey(key))
+            key: Op(null, removed: true, base: now.heads[key] ?? const []),
+      };
+      if (now.deleted) {
+        ops[deletedPath] = Op(false, base: now.heads[deletedPath] ?? const []);
+      }
+      if (ops.isNotEmpty) _write(kind, rid, ops, changes);
+    });
   }
 
   /// Soft delete, so that the removal can be synchronised later.
   void delete(String kind, String rid) {
-    _db.execute(
-      'UPDATE records SET deleted = 1, rev = rev + 1, updated = ?, dirty = 1 '
-      'WHERE kind = ? AND rid = ?',
-      [_now(), kind, rid],
+    if (_localKinds.contains(kind)) {
+      _db.execute('UPDATE records SET deleted = 1 WHERE kind = ? AND rid = ?', [
+        kind,
+        rid,
+      ]);
+      return;
+    }
+    _transaction(() {
+      final changes = _changesOf(kind, rid);
+      if (changes.isEmpty) return;
+      final now = merge(kind, rid, changes);
+      if (now.deleted) return;
+      // the removal names every value it has seen
+      final seen = [for (final h in now.heads.values) ...h];
+      _write(kind, rid, {deletedPath: Op(true, base: seen)}, changes);
+    });
+  }
+
+  void undelete(String kind, String rid) => _transaction(() {
+    final changes = _changesOf(kind, rid);
+    final now = merge(kind, rid, changes);
+    if (!now.deleted) return;
+    _write(kind, rid, {
+      deletedPath: Op(false, base: now.heads[deletedPath] ?? const []),
+    }, changes);
+  });
+
+  void _write(
+    String kind,
+    String rid,
+    Map<String, Op> ops,
+    List<ChangeSet> earlier,
+  ) {
+    final change = ChangeSet(
+      cid: newId(),
+      kind: kind,
+      rid: rid,
+      hlc: _stamp(DateTime.now()),
+      device: device,
+      ops: ops,
     );
+    _insert(change, sent: false);
+    _materialise(kind, rid, [...earlier, change]);
   }
 
   Map<String, Map<String, Object?>> all(String kind) {
@@ -103,6 +217,7 @@ class Store {
       try {
         copy.execute('DELETE FROM local');
         copy.execute('DELETE FROM sync_base');
+        copy.execute('DELETE FROM changes');
         copy.execute('VACUUM');
       } finally {
         copy.close();
@@ -128,25 +243,29 @@ class Store {
       check.close();
     }
     backup('before-restore.db');
-    _db.execute('ATTACH DATABASE ? AS source', [from]);
+    final source = sqlite3.open(from, mode: OpenMode.readOnly);
     try {
-      _db.execute('BEGIN');
-      try {
-        _db.execute('DELETE FROM records');
-        _db.execute(
-          'INSERT INTO records (kind, rid, data, deleted, rev, updated, dirty) '
-          'SELECT kind, rid, data, deleted, rev, updated, 1 FROM source.records',
-        );
-        // merge with the server from the beginning
-        _db.execute('DELETE FROM sync_base');
-        _db.execute("DELETE FROM local WHERE key = 'cursor'");
-        _db.execute('COMMIT');
-      } catch (_) {
-        _db.execute('ROLLBACK');
-        rethrow;
-      }
+      final wanted = {
+        for (final r in source.select(
+          'SELECT kind, rid, data FROM records WHERE deleted = 0',
+        ))
+          (r['kind'] as String, r['rid'] as String):
+              (jsonDecode(r['data'] as String) as Map).cast<String, Object?>(),
+      };
+      // as new changes, so that the other devices get the restored state too
+      _transaction(() {
+        for (final r in _db.select(
+          'SELECT kind, rid FROM records WHERE deleted = 0',
+        )) {
+          final key = (r['kind'] as String, r['rid'] as String);
+          if (!wanted.containsKey(key)) delete(key.$1, key.$2);
+        }
+        for (final e in wanted.entries) {
+          put(e.key.$1, e.key.$2, e.value);
+        }
+      });
     } finally {
-      _db.execute('DETACH DATABASE source');
+      source.close();
     }
   }
 
@@ -164,36 +283,150 @@ class Store {
     [key, value],
   );
 
-  /// Another server or account: everything has to be compared again.
+  /// Another server or account: the whole history has to go there.
   void forgetServer() {
-    _db.execute('DELETE FROM sync_base');
-    _db.execute("DELETE FROM local WHERE key = 'cursor'");
-    _db.execute('UPDATE records SET dirty = 1');
+    _db.execute("DELETE FROM local WHERE key IN ('cursor', 'imported')");
+    _db.execute('UPDATE changes SET sent = 0');
   }
 
-  StoredRecord? record(String kind, String rid) =>
-      _records('WHERE kind = ? AND rid = ?', [kind, rid]).firstOrNull;
+  StoredRecord? record(String kind, String rid) {
+    final r = _db.select(
+      'SELECT data, deleted FROM records WHERE kind = ? AND rid = ?',
+      [kind, rid],
+    ).firstOrNull;
+    return r == null
+        ? null
+        : StoredRecord(
+            data: (jsonDecode(r['data'] as String) as Map)
+                .cast<String, Object?>(),
+            deleted: r['deleted'] == 1,
+          );
+  }
 
-  /// Changed on this device and not yet on the server.
-  List<StoredRecord> unsent() => _records('WHERE dirty = 1', const []);
+  /// The random mark of this device.
+  String get device {
+    var id = local('device');
+    if (id.isEmpty) setLocal('device', id = newId());
+    return id;
+  }
 
-  List<StoredRecord> _records(String where, List<Object?> args) => [
+  /// Not yet on the server, oldest first.
+  List<ChangeSet> unsent() => _changes('WHERE sent = 0 ORDER BY hlc', const []);
+
+  void markSent(String cid) =>
+      _db.execute('UPDATE changes SET sent = 1 WHERE cid = ?', [cid]);
+
+  /// Takes change sets of the server or of the import and rebuilds the records
+  /// they touch. Known ones are only marked as being there. Returns how many
+  /// were new and the conflicts that appeared.
+  ({int added, List<Conflict> conflicts}) receive(
+    Iterable<ChangeSet> incoming, {
+    required bool onServer,
+  }) {
+    var added = 0;
+    final fresh = <Conflict>[];
+    _transaction(() {
+      final touched = <(String, String), Set<String>>{};
+      var latest = local('hlc');
+      for (final change in incoming) {
+        if (_db.select('SELECT 1 FROM changes WHERE cid = ?', [
+          change.cid,
+        ]).isNotEmpty) {
+          if (onServer) markSent(change.cid);
+          continue;
+        }
+        final key = (change.kind, change.rid);
+        touched.putIfAbsent(
+          key,
+          () => {
+            for (final c in merge(
+              key.$1,
+              key.$2,
+              _changesOf(key.$1, key.$2),
+            ).conflicts)
+              c.key,
+          },
+        );
+        _insert(change, sent: onServer);
+        added++;
+        if (change.hlc.compareTo(latest) > 0) latest = change.hlc;
+      }
+      if (latest.isNotEmpty) setLocal('hlc', latest);
+      for (final MapEntry(key: (kind, rid), value: known) in touched.entries) {
+        final merged = _materialise(kind, rid, _changesOf(kind, rid));
+        fresh.addAll(merged.conflicts.where((c) => !known.contains(c.key)));
+      }
+    });
+    return (added: added, conflicts: fresh);
+  }
+
+  /// Every field still waiting for a look.
+  List<Conflict> conflicts() => [
     for (final r in _db.select(
-      'SELECT kind, rid, data, deleted, rev, dirty FROM records $where',
-      args,
+      'SELECT kind, rid FROM changes GROUP BY kind, rid '
+      'HAVING COUNT(DISTINCT device) > 1',
     ))
-      StoredRecord(
-        kind: r['kind'] as String,
-        rid: r['rid'] as String,
-        data: (jsonDecode(r['data'] as String) as Map).cast<String, Object?>(),
-        deleted: r['deleted'] == 1,
-        rev: r['rev'] as int,
-        dirty: r['dirty'] == 1,
-      ),
+      ...merge(
+        r['kind'] as String,
+        r['rid'] as String,
+        _changesOf(r['kind'] as String, r['rid'] as String),
+      ).conflicts,
   ];
 
-  /// Takes the version of the server.
-  void receive(
+  /// Gives the field the chosen [version] and closes the question everywhere.
+  void resolve(Conflict c, Version version) => _transaction(() {
+    final changes = _changesOf(c.kind, c.rid);
+    final heads = merge(c.kind, c.rid, changes).heads[c.path] ?? const [];
+    _write(c.kind, c.rid, {
+      c.path: Op(version.value, removed: version.removed, base: heads),
+    }, changes);
+  });
+
+  /// The newest changes first, seeds left out.
+  List<ChangeSet> history([int limit = 100]) => _changes(
+    "WHERE hlc > '0000000000001' ORDER BY hlc DESC LIMIT ?",
+    [limit],
+  );
+
+  List<ChangeSet> _changesOf(String kind, String rid) =>
+      _changes('WHERE kind = ? AND rid = ?', [kind, rid]);
+
+  List<ChangeSet> _changes(String where, List<Object?> args) => [
+    for (final r in _db.select(
+      'SELECT cid, kind, rid, hlc, device, ops FROM changes $where',
+      args,
+    ))
+      ChangeSet.fromJson({
+        'cid': r['cid'],
+        'kind': r['kind'],
+        'rid': r['rid'],
+        'hlc': r['hlc'],
+        'device': r['device'],
+        'ops': jsonDecode(r['ops'] as String),
+      }),
+  ];
+
+  void _insert(ChangeSet c, {required bool sent}) => _db.execute(
+    'INSERT INTO changes (cid, kind, rid, hlc, device, ops, sent) '
+    'VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [
+      c.cid,
+      c.kind,
+      c.rid,
+      c.hlc,
+      c.device,
+      jsonEncode(c.toJson()['ops']),
+      sent ? 1 : 0,
+    ],
+  );
+
+  Merged _materialise(String kind, String rid, List<ChangeSet> changes) {
+    final merged = merge(kind, rid, changes);
+    _save(kind, rid, merged.data, deleted: merged.deleted);
+    return merged;
+  }
+
+  void _save(
     String kind,
     String rid,
     Map<String, Object?> data, {
@@ -207,33 +440,29 @@ class Store {
     [kind, rid, jsonEncode(data), deleted ? 1 : 0, _now()],
   );
 
-  /// Unless it was changed again since it was read as [rev].
-  void markSent(String kind, String rid, int rev) => _db.execute(
-    'UPDATE records SET dirty = 0 WHERE kind = ? AND rid = ? AND rev = ?',
-    [kind, rid, rev],
-  );
-
-  void undelete(String kind, String rid) => _db.execute(
-    'UPDATE records SET deleted = 0, rev = rev + 1, updated = ?, dirty = 1 '
-    'WHERE kind = ? AND rid = ? AND deleted = 1',
-    [_now(), kind, rid],
-  );
-
-  ({String id, int rev})? base(String kind, String rid) {
-    final row = _db.select(
-      'SELECT remote_id, rev FROM sync_base WHERE kind = ? AND rid = ?',
-      [kind, rid],
-    ).firstOrNull;
-    return row == null
-        ? null
-        : (id: row['remote_id'] as String, rev: row['rev'] as int);
+  String _stamp(DateTime at) {
+    final next = Hlc.next(local('hlc'), at.millisecondsSinceEpoch, device);
+    setLocal('hlc', next);
+    return next;
   }
 
-  void setBase(String kind, String rid, String id, int rev) => _db.execute(
-    'INSERT OR REPLACE INTO sync_base (kind, rid, remote_id, rev) '
-    'VALUES (?, ?, ?, ?)',
-    [kind, rid, id, rev],
-  );
+  var _depth = 0;
+
+  T _transaction<T>(T Function() action) {
+    if (_depth > 0) return action();
+    _db.execute('BEGIN');
+    _depth++;
+    try {
+      final result = action();
+      _db.execute('COMMIT');
+      return result;
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      _depth--;
+    }
+  }
 
   void close() => _db.close();
 
@@ -241,17 +470,8 @@ class Store {
 }
 
 class StoredRecord {
-  const StoredRecord({
-    required this.kind,
-    required this.rid,
-    required this.data,
-    required this.deleted,
-    required this.rev,
-    required this.dirty,
-  });
+  const StoredRecord({required this.data, required this.deleted});
 
-  final String kind, rid;
   final Map<String, Object?> data;
-  final bool deleted, dirty;
-  final int rev;
+  final bool deleted;
 }

@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.36.0
+
+- Nowa synchronizacja (CRDT): wysyłane są pojedyncze zmienione pola, więc zmiany z kilku urządzeń łączą się same i niczego nie nadpisują.
+- To samo pole zmienione na dwóch urządzeniach: obowiązuje nowsza wartość, a „Historia zmian” pozwala przywrócić drugą.
+- Poprawka wygrywa z usunięciem tego samego wpisu gdzie indziej.
+- Serwer ogranicza liczbę prób logowania.
+- Po aktualizacji serwera zaktualizuj aplikację na wszystkich urządzeniach: starsze wersje nie wyślą zmian, dopóki nie zostaną zaktualizowane.
+
 ## 0.35.0
 
 - Paragony i faktury jak w Obwodzie: skanowanie na żywo (Android) z latarką, długi paragon składany w jedną listę.

@@ -14,6 +14,9 @@ W tej kolejności:
 
 - [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus (import napisany w 0.22.0, do sprawdzenia na prawdziwym pliku: nazwa rośliny i kody ekoschematów).
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
+- [x] Synchronizacja po polach (CRDT), historia zmian i przywracanie, limit prób logowania (0.36.0). Do sprawdzenia na prawdziwych urządzeniach.
+- [ ] Bezpieczeństwo: token w magazynie kluczy systemu, blokada odciskiem lub PIN-em, lista urządzeń, konta pracowników.
+- [ ] Codzienna kopia na serwerze i druga w innym miejscu.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).
 - [x] Siew: ilość wysiewu w kg/ha i na całe pole, wyliczana z obsady, MTZ i zdolności kiełkowania (0.14).

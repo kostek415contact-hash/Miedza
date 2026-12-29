@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:miedza/domain/business.dart';
 import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/live_updates.dart';
@@ -78,7 +79,12 @@ class FakeServer {
 
   Future<void> stop() => _http.close(force: true);
 
-  String _stamp() => '${++_clock}'.padLeft(8, '0');
+  final changes = <Map<String, Object?>>[];
+
+  void _add(Map<String, Object?> change) {
+    final n = '${++_clock}'.padLeft(8, '0');
+    changes.add({...change, 'id': 'c$n', 'created': n});
+  }
 
   Future<void> _handle(HttpRequest q) async {
     if (q.uri.path == '/api/realtime' && q.method == 'GET') {
@@ -99,7 +105,7 @@ class FakeServer {
         ? <String, Object?>{}
         : (jsonDecode(text) as Map).cast<String, Object?>();
     var status = 200;
-    Object answer = {};
+    Object answer = <String, Object?>{};
     if (q.uri.path == '/api/realtime') {
       status = 204; // as PocketBase answers to a subscription
     } else if (q.uri.path.endsWith('/users/records')) {
@@ -110,49 +116,49 @@ class FakeServer {
         'token': 't',
         'record': {'id': 'u1'},
       };
+    } else if (q.uri.path == '/api/batch') {
+      // all or nothing, as PocketBase
+      final added = <Map<String, Object?>>[];
+      for (final r in body['requests'] as List) {
+        final change = ((r as Map)['body'] as Map).cast<String, Object?>();
+        if (changes.any((c) => c['cid'] == change['cid'])) status = 400;
+        added.add(change);
+      }
+      if (status == 200) {
+        added.forEach(_add);
+        answer = [for (final _ in added) {}];
+      }
+    } else if (q.uri.path.contains('/collections/records/')) {
+      answer = {'items': q.uri.queryParameters['page'] == '1' ? records : []};
     } else if (q.method == 'GET') {
       final filter = q.uri.queryParameters['filter'] ?? '';
       final values = [
         for (final m in RegExp('"([^"]*)"').allMatches(filter)) m[1]!,
       ];
-      final items =
-          records.where((r) {
-              if (filter.startsWith('kind=')) {
-                return r['kind'] == values[0] && r['rid'] == values[1];
-              }
-              if (values.isEmpty) return true;
-              final updated = r['updated'] as String;
-              return updated.compareTo(values[0]) > 0 ||
-                  (updated == values[1] &&
-                      (r['id'] as String).compareTo(values[2]) > 0);
-            }).toList()
-            ..sort((a, b) => '${a['updated']}'.compareTo('${b['updated']}'));
+      final items = changes.where((c) {
+        if (filter.startsWith('cid=')) return c['cid'] == values[0];
+        if (values.isEmpty) return true;
+        final created = c['created'] as String;
+        if (filter.startsWith('created>=')) {
+          return created.compareTo(values[0]) >= 0;
+        }
+        return created.compareTo(values[0]) > 0 ||
+            (created == values[1] &&
+                (c['id'] as String).compareTo(values[2]) > 0);
+      }).toList();
       answer = {'items': items.take(200).toList()};
     } else if (q.method == 'POST') {
-      final taken = records.any(
-        (r) => r['kind'] == body['kind'] && r['rid'] == body['rid'],
-      );
-      if (taken || body['rev'] != 1) {
+      if (changes.any((c) => c['cid'] == body['cid'])) {
         status = 400;
       } else {
-        records.add(
-          answer = {...body, 'id': 'r${records.length}', 'updated': _stamp()},
-        );
-      }
-    } else {
-      final r = records.firstWhere((r) => r['id'] == q.uri.pathSegments.last);
-      if ((body['rev'] as int) <= (r['rev'] as int)) {
-        status = 404;
-      } else {
-        r.addAll({...body, 'updated': _stamp()});
-        answer = r;
+        _add(body);
       }
     }
-    if (q.uri.path.contains('/collections/records/') &&
-        q.method != 'GET' &&
+    if ((q.uri.path == '/api/batch' || q.uri.path.contains('/changes/')) &&
+        q.method == 'POST' &&
         status == 200) {
       for (final l in listeners) {
-        l.write('event:records/*\ndata:{}\n\n');
+        l.write('event:changes/*\ndata:{}\n\n');
         await l.flush();
       }
     }
@@ -176,20 +182,37 @@ void main() {
   late Sync onPhone, onComputer;
   var run = 0;
 
-  setUpAll(() async => url = real ?? await fake.start());
+  // a real server limits how often a password may be tried: log in once
+  final session = <String, String>{};
+  setUpAll(() async {
+    url = real ?? await fake.start();
+    if (real == null) return;
+    final farm = Farm(Store.memory());
+    await Sync(farm).login(url, email, password);
+    for (final key in ['server', 'email', 'token', 'account']) {
+      session[key] = farm.store.local(key);
+    }
+    farm.store.close();
+  });
   tearDownAll(() => real == null ? fake.stop() : null);
 
   setUp(() async {
     run++;
     fake.records.clear();
+    fake.changes.clear();
     fake.photos.clear();
     dir = Directory.systemTemp.createTempSync('miedza-sync');
     phone = Farm(Store.open('${dir.path}/a.db'));
     computer = Farm(Store.open('${dir.path}/b.db'));
     onPhone = Sync(phone);
     onComputer = Sync(computer);
-    await onPhone.login(url, email, password);
-    await onComputer.login(url, email, password);
+    for (final sync in [onPhone, onComputer]) {
+      if (real == null) {
+        await sync.login(url, email, password);
+      } else {
+        session.forEach(sync.farm.store.setLocal);
+      }
+    }
   });
 
   tearDown(() {
@@ -286,19 +309,49 @@ void main() {
     expect((quiet!.sent, quiet.received), (0, 0));
   });
 
-  test('a change on both devices keeps the server one and a copy', () async {
+  test('changes of different fields are both kept', () async {
     final a = id('a');
     put(phone, a, '1');
     await onPhone.run();
     await onComputer.run();
-    put(phone, a, 'phone');
-    put(computer, a, 'computer');
+    phone.store.put('parcel', a, {'number': 'phone', 'area': 100});
+    computer.store.put('parcel', a, {'number': '1', 'area': 250});
     await onPhone.run();
     final result = await onComputer.run();
-    expect(result!.conflicts, 1);
-    expect(parcel(computer, a)!['number'], 'phone');
-    expect(File('${dir.path}/before-conflict.db').existsSync(), isTrue);
+    await onPhone.run();
+    expect(result!.conflicts, 0);
+    for (final farm in [phone, computer]) {
+      expect(parcel(farm, a), {'number': 'phone', 'area': 250});
+    }
   });
+
+  test(
+    'one field changed twice: the later wins, asks, and can return',
+    () async {
+      final a = id('a');
+      put(phone, a, '1');
+      await onPhone.run();
+      await onComputer.run();
+      put(phone, a, 'phone');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      put(computer, a, 'computer');
+      await onPhone.run();
+      expect((await onComputer.run())!.conflicts, 1);
+      expect((await onPhone.run())!.conflicts, 1);
+      for (final farm in [phone, computer]) {
+        expect(parcel(farm, a)!['number'], 'computer');
+      }
+      final found = phone.store.conflicts().singleWhere((c) => c.rid == a);
+      expect(found.versions.map((v) => v.value), ['computer', 'phone']);
+      phone.store.resolve(found, found.versions[1]);
+      await onPhone.run();
+      await onComputer.run();
+      for (final farm in [phone, computer]) {
+        expect(parcel(farm, a)!['number'], 'phone');
+        expect(farm.store.conflicts().where((c) => c.rid == a), isEmpty);
+      }
+    },
+  );
 
   test('an edit wins over a removal made elsewhere', () async {
     final a = id('a');
@@ -306,11 +359,47 @@ void main() {
     await onPhone.run();
     await onComputer.run();
     computer.store.delete('parcel', a);
-    await onComputer.run();
     put(phone, a, 'edited');
+    await onComputer.run();
     await onPhone.run();
     await onComputer.run();
-    expect(parcel(computer, a)!['number'], 'edited');
+    for (final farm in [phone, computer]) {
+      expect(parcel(farm, a)!['number'], 'edited');
+    }
+  });
+
+  test('records of an older version come over once, on any device', () async {
+    if (real != null) return; // there the old collection is read only
+    fake.records.add({
+      'id': 'old1',
+      'kind': 'parcel',
+      'rid': 'o',
+      'data': {'number': '7', 'area': 3},
+      'deleted': false,
+      'updated': '2026-12-01 10:00:00.000Z',
+    });
+    await onPhone.run();
+    await onComputer.run();
+    expect(parcel(phone, 'o')!['number'], '7');
+    expect(parcel(computer, 'o')!['number'], '7');
+    expect(fake.changes.where((c) => c['rid'] == 'o'), hasLength(1));
+    expect(phone.store.conflicts(), isEmpty);
+  });
+
+  test('what an older version had stored is not lost', () async {
+    // as written before changes existed
+    final path = '${dir.path}/old.db';
+    final old = Store.open(path);
+    old.put('parcel', 'p', {'number': '1', 'area': 1});
+    old.close();
+    final db = sqlite3.open(path)
+      ..execute('DELETE FROM changes')
+      ..execute("DELETE FROM local WHERE key = 'crdt'");
+    db.close();
+    final again = Store.open(path);
+    expect(again.all('parcel')['p']!['number'], '1');
+    expect(again.unsent().single.rid, 'p');
+    again.close();
   });
 
   test('settings and the session stay on the device', () async {

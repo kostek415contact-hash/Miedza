@@ -44,9 +44,12 @@ serwerze. Włącz logowanie dwuskładnikowe.
 - Po zmianie, od razu po zmianie na drugim urządzeniu (stałe połączenie), przy
   starcie, po powrocie do aplikacji i co minutę. Gdy masz otwarty
   formularz, synchronizacja czeka.
-- Ten sam wpis zmieniony na obu urządzeniach: zostaje wersja z serwera, a stan sprzed
-  zmiany trafia do `before-conflict.db` obok bazy.
+- Wysyłane są pojedyncze zmienione pola. Różne pola tego samego wpisu z dwóch
+  urządzeń łączą się same.
+- To samo pole zmienione na dwóch urządzeniach: obowiązuje nowsza wartość, a
+  **Synchronizacja → Historia zmian** pozwala przywrócić drugą.
 - Poprawka wygrywa z usunięciem tego samego wpisu na drugim urządzeniu.
+- Po 10 nieudanych próbach logowania na minutę serwer przez chwilę odmawia.
 
 ## Kopie zapasowe
 Aplikacja raz dziennie przed przyjęciem zmian zapisuje `sync-DATA.db` obok bazy

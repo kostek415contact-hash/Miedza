@@ -2,15 +2,16 @@
 
 Nazwy tabel i pól po angielsku (publiczne repozytorium), interfejs po polsku z katalogu tłumaczeń.
 
-## Synchronizacja (tak jak w Obwodzie)
+## Synchronizacja (CRDT)
 
-- Lokalnie SQLite na każdym urządzeniu, serwer PocketBase (Proxmox). Osobna instancja lub katalog danych, niezależnie od Obwodu.
-- Jedna kolekcja `records`: `kind`, `rid`, `data` (JSON), `deleted`, `rev`, `created`, `updated`. `rev` musi rosnąć, więc zapis na starej wersji jest odrzucany.
-- Pobieranie zmian od ostatniego kursora (`updated` + `id`), potem wysyłanie lokalnych.
-- Konflikt: łączenie trójstronne, gdy zmiany się nie nakładają; w przeciwnym razie wersja trafia do tabeli odłożonych zmian (`conflicts`).
-- Usunięcie to znacznik `deleted`. 10 lub więcej usunięć naraz wymaga potwierdzenia.
-- Kopia dzienna przed przyjęciem zmian (zostaje 7), baza testowa z osobnymi danymi, role: owner, worker, viewer.
-- Poza domem: Back To Home, bez przekierowania portów.
+- Lokalnie SQLite na każdym urządzeniu, serwer PocketBase. Praca bez sieci jest normalna.
+- Każdy zapis to zestaw zmian pojedynczych pól (`cid`, `kind`, `rid`, `hlc`, `device`, `ops`) w kolekcji `changes`, do której można tylko dopisywać.
+- Czas to hybrydowy zegar logiczny (HLC). Każda zmiana pamięta, które wartości zastępuje (`base`).
+- Te same zestawy zmian dają ten sam wpis na każdym urządzeniu, bez względu na kolejność (`lib/domain/crdt.dart`).
+- Dwie wartości, z których żadna nie widziała drugiej: obowiązuje nowsza, pole trafia do „Do sprawdzenia”.
+- Listy części uprawy i środków w zabiegu łączą się po pozycjach.
+- Usunięcie to pole `_deleted`; nie obowiązuje, jeśli ktoś w tym czasie poprawił wpis.
+- Dawna kolekcja `records` jest tylko do odczytu i jest przenoszona raz.
 
 ## Etap 1: gospodarstwo i pola
 

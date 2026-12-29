@@ -69,9 +69,11 @@ Future<Map<String, Object?>> callServer(
         throw ServerException(response.statusCode);
       }
       // 204 comes without a body
-      return text.isEmpty
-          ? <String, Object?>{}
-          : (jsonDecode(text) as Map).cast<String, Object?>();
+      final answer = text.isEmpty ? <String, Object?>{} : jsonDecode(text);
+      // a batch answers with a list
+      return answer is Map
+          ? answer.cast<String, Object?>()
+          : <String, Object?>{'items': answer};
     }().timeout(const Duration(seconds: 30));
   } finally {
     client.close(force: true);

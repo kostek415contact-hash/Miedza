@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
+import 'changes_page.dart';
 import 'widgets.dart';
 
 class SyncPage extends StatefulWidget {
@@ -56,6 +57,26 @@ class _SyncPageState extends State<SyncPage> {
       decoration: InputDecoration(labelText: t(label)),
     ),
   );
+
+  Widget _changes(BuildContext context) {
+    final farm = widget.status.sync.farm;
+    final count = farm.store.conflicts().length;
+    return OutlinedButton.icon(
+      icon: Icon(count > 0 ? Icons.warning_amber : Icons.history),
+      label: Text(
+        count > 0
+            ? t('changes.open_check', {'count': count})
+            : t('changes.open'),
+      ),
+      onPressed: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => ChangesPage(farm: farm)),
+        );
+        if (mounted) setState(() {});
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -114,6 +135,8 @@ class _SyncPageState extends State<SyncPage> {
             ],
             if (status.busy) ...[gap, const LinearProgressIndicator()],
             if (message != null) ...[gap, Text(t(message.key, message.args))],
+            gap,
+            _changes(context),
           ],
         );
       },

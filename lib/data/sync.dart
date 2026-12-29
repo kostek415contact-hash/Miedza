@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../domain/crdt.dart';
 import 'farm.dart';
 import 'server_api.dart';
 import 'store.dart';
@@ -33,12 +33,18 @@ const _withFiles = ['photo', 'document', 'note'];
 
 const _photos = '/api/collections/photos/records';
 
+const _changes = '/api/collections/changes/records';
+
+/// Where older versions kept whole records; only read, once.
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
 
-/// How many records went each way. [conflicts] were changed on both sides.
+/// How many changes went each way. [conflicts] are new fields to check.
 class SyncResult {
   int sent = 0, received = 0, conflicts = 0;
+
+  /// Another device's clock is far ahead.
+  bool clockAhead = false;
 
   /// Pictures that could not be exchanged this time.
   int photosFailed = 0;
@@ -119,6 +125,7 @@ class Sync {
         _store.setLocal('kinds', kinds);
       }
       try {
+        await _import(result);
         await _pull(result);
         _keepReferenced();
         await _push(result);
@@ -150,32 +157,112 @@ class Sync {
 
   static String _quoted(String s) => '"${s.replaceAll('"', '')}"';
 
-  /// Everything changed since the last time, ordered by time and id.
-  Future<void> _pull(SyncResult result) async {
-    while (true) {
-      final cursor = _store.local('cursor').split('|');
+  /// Records which older versions left on the server become changes, the same
+  /// ones on every device, so they reach the history only once.
+  Future<void> _import(SyncResult result) async {
+    if (_store.local('imported') == '1') return;
+    final found = <ChangeSet>[];
+    for (var page = 1; ; page++) {
       final r = await _call(
         'GET',
         _records,
         query: {
           'perPage': '200',
+          'page': '$page',
           'skipTotal': '1',
           'sort': 'updated,id',
-          if (cursor.length == 2)
-            'filter':
-                '(updated>${_quoted(cursor[0])} || '
-                '(updated=${_quoted(cursor[0])} && id>${_quoted(cursor[1])}))',
         },
       );
       final items = (r['items'] as List).cast<Map<String, Object?>>();
-      if (items.isEmpty) return;
-      _dailyBackup();
       for (final item in items) {
-        _take(item, result);
+        final kind = item['kind'] as String;
+        if (!syncedKinds.contains(kind)) continue;
+        final at = DateTime.tryParse('${item['updated']}');
+        final hlc = Hlc.format(at?.millisecondsSinceEpoch ?? 1, 0, 'legacy');
+        final data = (item['data'] as Map).cast<String, Object?>();
+        found.add(
+          ChangeSet(
+            cid: 'm${item['id']}',
+            kind: kind,
+            rid: item['rid'] as String,
+            hlc: hlc,
+            device: 'legacy',
+            ops: {
+              for (final e in flatten(kind, data).entries) e.key: Op(e.value),
+              if (item['deleted'] == true) deletedPath: Op(true, base: [hlc]),
+            },
+          ),
+        );
       }
-      final last = items.last;
-      _store.setLocal('cursor', '${last['updated']}|${last['id']}');
+      if (items.length < 200) break;
     }
+    // what is there already must not come back as unsent
+    final there = <ChangeSet>[];
+    await _fetch('', (items) => there.addAll(items));
+    _dailyBackup();
+    _take([...there], result, onServer: true);
+    _take(found, result, onServer: false);
+    _store.setLocal('imported', '1');
+  }
+
+  /// Change sets the server got since [cursor], in its order. Returns the new
+  /// cursor.
+  Future<String> _fetch(
+    String cursor,
+    void Function(List<ChangeSet>) take,
+  ) async {
+    var at = cursor, id = '';
+    while (true) {
+      final r = await _call(
+        'GET',
+        _changes,
+        query: {
+          'perPage': '200',
+          'skipTotal': '1',
+          'sort': 'created,id',
+          if (at.isNotEmpty)
+            'filter': id.isEmpty
+                ? 'created>=${_quoted(at)}'
+                : '(created>${_quoted(at)} || '
+                      '(created=${_quoted(at)} && id>${_quoted(id)}))',
+        },
+      );
+      final items = (r['items'] as List).cast<Map<String, Object?>>();
+      if (items.isEmpty) return at;
+      take([
+        for (final x in items)
+          if (syncedKinds.contains(x['kind'])) ChangeSet.fromJson(x),
+      ]);
+      at = '${items.last['created']}';
+      id = '${items.last['id']}';
+      if (items.length < 200) return at;
+    }
+  }
+
+  void _take(
+    List<ChangeSet> changes,
+    SyncResult result, {
+    required bool onServer,
+  }) {
+    final taken = _store.receive(changes, onServer: onServer);
+    if (onServer) result.received += taken.added;
+    result.conflicts += taken.conflicts.length;
+    final limit = DateTime.now()
+        .add(const Duration(minutes: 10))
+        .millisecondsSinceEpoch;
+    if (changes.any((c) => Hlc.millis(c.hlc) > limit)) result.clockAhead = true;
+  }
+
+  /// Everything the server got since the last time. It is read whole before
+  /// anything is merged, so no record is seen half made.
+  Future<void> _pull(SyncResult result) async {
+    final all = <ChangeSet>[];
+    final cursor = await _fetch(_store.local('cursor'), all.addAll);
+    if (all.isNotEmpty) {
+      _dailyBackup();
+      _take(all, result, onServer: true);
+    }
+    _store.setLocal('cursor', cursor);
   }
 
   /// One copy a day before data from the server goes in; a week is kept.
@@ -195,48 +282,6 @@ class Sync {
       f.deleteSync();
     }
   }
-
-  /// Joins one record of the server with the local one.
-  void _take(Map<String, Object?> remote, SyncResult result) {
-    final kind = remote['kind'] as String, rid = remote['rid'] as String;
-    if (!syncedKinds.contains(kind)) return;
-    final id = remote['id'] as String;
-    final rev = (remote['rev'] as num).toInt();
-    final base = _store.base(kind, rid);
-    if (base != null && rev <= base.rev) return; // already known
-    final data = (remote['data'] as Map).cast<String, Object?>();
-    final deleted = remote['deleted'] == true;
-    final local = _store.record(kind, rid);
-    _store.setBase(kind, rid, id, rev);
-    if (local != null && local.dirty) {
-      if (local.deleted == deleted && _same(local.data, data)) {
-        _store.markSent(kind, rid, local.rev);
-        return;
-      }
-      // an edit wins over a removal made elsewhere and is sent again
-      if (deleted && !local.deleted) return;
-      if (!local.deleted) {
-        // changed on both: the server wins, this device keeps a copy
-        if (result.conflicts == 0) _store.backup('before-conflict.db');
-        result.conflicts++;
-      }
-    }
-    _store.receive(kind, rid, data, deleted: deleted);
-    result.received++;
-  }
-
-  /// Equal whatever the order of the keys.
-  static bool _same(Object? a, Object? b) =>
-      jsonEncode(_sorted(a)) == jsonEncode(_sorted(b));
-
-  static Object? _sorted(Object? v) => v is Map
-      ? {
-          for (final k in v.keys.cast<String>().toList()..sort())
-            k: _sorted(v[k]),
-        }
-      : v is List
-      ? [for (final x in v) _sorted(x)]
-      : v;
 
   /// Sends the pictures the server lacks, fetches the missing ones and
   /// removes those whose photo was deleted. A failure here does not stop the
@@ -333,41 +378,57 @@ class Sync {
     }
   }
 
+  /// Sends the waiting changes, many in one request. The server only adds, so
+  /// sending one twice cannot harm anything.
   Future<void> _push(SyncResult result) async {
-    for (final doc in _store.unsent()) {
-      if (!syncedKinds.contains(doc.kind)) continue;
-      final base = _store.base(doc.kind, doc.rid);
-      if (base == null && doc.deleted) {
-        _store.markSent(doc.kind, doc.rid, doc.rev);
-        continue;
-      }
-      final rev = (base?.rev ?? 0) + 1;
-      final body = {'data': doc.data, 'deleted': doc.deleted, 'rev': rev};
+    final author = _store.local('account').split(' ').last;
+    final waiting = [
+      for (final c in _store.unsent())
+        if (syncedKinds.contains(c.kind)) c,
+    ];
+    for (var i = 0; i < waiting.length; i += 50) {
+      final part = waiting.skip(i).take(50).toList();
       try {
-        final r = base == null
-            ? await _call(
-                'POST',
-                _records,
-                body: {...body, 'kind': doc.kind, 'rid': doc.rid},
-              )
-            : await _call('PATCH', '$_records/${base.id}', body: body);
-        _store.setBase(doc.kind, doc.rid, r['id'] as String, rev);
-        _store.markSent(doc.kind, doc.rid, doc.rev);
-        result.sent++;
-      } on ServerException catch (e) {
-        if (![400, 404].contains(e.status)) rethrow;
-        // another device was faster: join its version, send the rest next time
-        final r = await _call(
-          'GET',
-          _records,
-          query: {
-            'filter': 'kind=${_quoted(doc.kind)} && rid=${_quoted(doc.rid)}',
+        await _call(
+          'POST',
+          '/api/batch',
+          body: {
+            'requests': [
+              for (final c in part)
+                {
+                  'method': 'POST',
+                  'url': _changes,
+                  'body': {...c.toJson(), 'author': author},
+                },
+            ],
           },
         );
-        final found = (r['items'] as List).cast<Map<String, Object?>>();
-        if (found.isEmpty) rethrow;
-        _take(found.first, result);
+        for (final c in part) {
+          _store.markSent(c.cid);
+        }
+      } on ServerException catch (e) {
+        if (![400, 403].contains(e.status)) rethrow;
+        // one of them is there already, or batches are off: one by one
+        for (final c in part) {
+          await _send(c, author);
+        }
       }
+      result.sent += part.length;
     }
+  }
+
+  Future<void> _send(ChangeSet c, String author) async {
+    try {
+      await _call('POST', _changes, body: {...c.toJson(), 'author': author});
+    } on ServerException catch (e) {
+      if (e.status != 400) rethrow;
+      final r = await _call(
+        'GET',
+        _changes,
+        query: {'filter': 'cid=${_quoted(c.cid)}'},
+      );
+      if ((r['items'] as List).isEmpty) rethrow;
+    }
+    _store.markSent(c.cid);
   }
 }

@@ -90,6 +90,9 @@ class SyncStatus extends ChangeNotifier {
     await _attempt(() async {
       final r = await sync.run();
       if (r == null) return null;
+      if (r.clockAhead) {
+        return (key: 'sync.clock', args: const <String, Object>{});
+      }
       if (r.photosFailed > 0 && r.conflicts == 0) {
         return (key: 'sync.photos_failed', args: {'count': r.photosFailed});
       }
@@ -149,6 +152,8 @@ class SyncStatus extends ChangeNotifier {
       message = switch (e.status) {
         400 || 403 => (key: 'sync.error.rejected', args: const {}),
         401 => (key: 'sync.error.session', args: const {}),
+        404 => (key: 'sync.error.old_server', args: const {}),
+        429 => (key: 'sync.error.too_many', args: const {}),
         _ => (key: 'sync.error.server', args: {'status': e.status}),
       };
     } catch (e) {

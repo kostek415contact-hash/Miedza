@@ -50,13 +50,13 @@ class LiveUpdates {
               token: token(),
               body: {
                 'clientId': data['clientId'],
-                'subscriptions': ['records/*'],
+                'subscriptions': ['changes/*'],
               },
             );
             _wait = 2;
             // something may have changed before the connection
             onChange();
-          } else if (event == 'records/*') {
+          } else if (event == 'changes/*') {
             onChange();
           }
         }
