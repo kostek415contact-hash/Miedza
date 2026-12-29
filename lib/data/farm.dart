@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/accounts.dart';
 import '../domain/animals.dart';
+import '../domain/business.dart';
 import '../domain/deadlines.dart';
 import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
@@ -194,6 +196,69 @@ class Farm extends ChangeNotifier {
     store.delete('work', id);
     notifyListeners();
   }
+
+  /// Invoices, receipts and stock counts, newest first.
+  List<Paper> get papers => [
+    for (final e in store.all('document').entries)
+      Paper.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void savePaper(Paper x) => _put('document', x.id, x.toJson());
+
+  void deletePaper(Paper x) => _deleteWithFile('document', x.id, x.file);
+
+  List<Machine> get machines => [
+    for (final e in store.all('machine').entries)
+      Machine.fromJson(e.key, e.value),
+  ]..sort((a, b) => a.name.compareTo(b.name));
+
+  void saveMachine(Machine x) => _put('machine', x.id, x.toJson());
+
+  void deleteMachine(String id) {
+    store.delete('machine', id);
+    notifyListeners();
+  }
+
+  /// Newest first.
+  List<Note> get notes =>
+      [for (final e in store.all('note').entries) Note.fromJson(e.key, e.value)]
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveNote(Note x) => _put('note', x.id, x.toJson());
+
+  void deleteNote(Note x) => _deleteWithFile('note', x.id, x.audio);
+
+  /// Where the file attached to the record [id] is kept, beside the photos.
+  File? attachment(String id, String extension) {
+    final dir = store.photoDir;
+    return dir == null || extension.isEmpty
+        ? null
+        : File('$dir/$id.$extension');
+  }
+
+  void _deleteWithFile(String kind, String id, String extension) {
+    store.delete(kind, id);
+    final file = attachment(id, extension);
+    if (file != null && file.existsSync()) file.deleteSync();
+    notifyListeners();
+  }
+
+  /// Every file which belongs to a record: photos, scans and recordings.
+  Map<String, File> get files => {
+    for (final x in photos) x.id: ?photoFile(x),
+    for (final x in papers) x.id: ?attachment(x.id, x.file),
+    for (final x in notes) x.id: ?attachment(x.id, x.audio),
+  };
+
+  List<Use> get used => uses(
+    treatments: treatments,
+    fertilisations: fertilisations,
+    otherUses: otherUses,
+    works: [
+      for (final e in store.all('work').entries) Work.fromJson(e.key, e.value),
+    ],
+    crops: crops,
+  );
 
   /// Replaces all data with a backup made by the app.
   void restore(String path) {
@@ -503,7 +568,23 @@ class Farm extends ChangeNotifier {
   }
 
   List<Deadline> get dueDates =>
-      [..._recordDates, ...herdDates]..sort((a, b) => a.date.compareTo(b.date));
+      [..._recordDates, ...herdDates, ..._machineDates]
+        ..sort((a, b) => a.date.compareTo(b.date));
+
+  List<Deadline> get _machineDates {
+    final from = today.subtract(const Duration(days: 60));
+    final to = DateTime(today.year, today.month + 13, today.day);
+    return [
+      for (final m in machines)
+        for (final (date, key) in [
+          (m.inspection, 'due.inspection'),
+          (m.insurance, 'due.insurance'),
+          (m.service, 'due.service'),
+        ])
+          if (date != null && !date.isBefore(from) && !date.isAfter(to))
+            Deadline(date, key, {'name': m.name}),
+    ];
+  }
 
   List<Deadline> get _recordDates => deadlines(
     today: today,

@@ -23,7 +23,13 @@ const syncedKinds = {
   'building',
   'animal',
   'vet_treatment',
+  'document',
+  'machine',
+  'note',
 };
+
+/// Records which may have a file beside them.
+const _withFiles = ['photo', 'document', 'note'];
 
 const _photos = '/api/collections/photos/records';
 
@@ -259,17 +265,16 @@ class Sync {
     }
     String? fileToken;
     var changed = false;
-    for (final photo in farm.photos) {
-      final file = farm.photoFile(photo)!;
-      final there = remote[photo.id];
+    for (final MapEntry(key: id, value: file) in farm.files.entries) {
+      final there = remote[id];
       try {
         if (there == null && file.existsSync()) {
           await uploadFile(
             server,
             _photos,
             _store.local('token'),
-            {'rid': photo.id},
-            photo.fileName,
+            {'rid': id},
+            file.uri.pathSegments.last,
             file.readAsBytesSync(),
           );
         } else if (there != null && !file.existsSync()) {
@@ -292,7 +297,7 @@ class Sync {
       }
     }
     for (final MapEntry(key: rid, value: there) in remote.entries) {
-      if (_store.record('photo', rid)?.deleted != true) continue;
+      if (!_removed(rid)) continue;
       try {
         await _call('DELETE', '$_photos/${there.$1}');
       } catch (_) {
@@ -304,11 +309,14 @@ class Sync {
     if (folder.existsSync()) {
       for (final f in folder.listSync().whereType<File>()) {
         final id = f.uri.pathSegments.last.split('.').first;
-        if (_store.record('photo', id)?.deleted == true) f.deleteSync();
+        if (_removed(id)) f.deleteSync();
       }
     }
     if (changed) farm.reload();
   }
+
+  bool _removed(String id) =>
+      _withFiles.any((kind) => _store.record(kind, id)?.deleted == true);
 
   /// Another device may have removed what a record here still points to.
   void _keepReferenced() {

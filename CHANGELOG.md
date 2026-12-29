@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.32.0
+
+- Magazyn: zakupy z faktur minus zużycie z zabiegów, nawożenia i siewu, z ręcznym spisem.
+- Faktury i paragony ze zdjęciem lub PDF, zakupy i sprzedaż, z wyszukiwaniem.
+- Koszty i zysk: cały rok oraz wynik każdej uprawy i na hektar.
+- Maszyny: przegląd, ubezpieczenie, serwis z przypomnieniami i historia napraw.
+- Notatki głosowe i pisane, też z przycisku „+”.
+- Serwer synchronizacji przyjmuje PDF i nagrania (aktualizuje się sam).
+
 ## 0.31.0
 
 - Podział uprawy na mapie jak w eWniosekPlus: linia z załamaniami, obie części zachowują roślinę, zabiegi i karencja idą za obiema.

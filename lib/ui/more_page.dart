@@ -8,6 +8,11 @@ import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'deadline_pages.dart';
+import 'documents_page.dart';
+import 'machines_page.dart';
+import 'notes_page.dart';
+import 'profit_page.dart';
+import 'warehouse_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
 import 'map_page.dart';
@@ -72,6 +77,31 @@ class MorePage extends StatelessWidget {
               ),
               tile('spread', null, 'plan.title', () => PlanPage(farm: farm)),
               tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
+              tile(
+                '',
+                Icons.inventory_2_outlined,
+                'stock.title',
+                () => WarehousePage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.receipt_long,
+                'paper.title',
+                () => DocumentsPage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.savings_outlined,
+                'profit.title',
+                () => ProfitPage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.agriculture,
+                'machine.title',
+                () => MachinesPage(farm: farm),
+              ),
+              tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
               tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
               tile(
                 'harvest',

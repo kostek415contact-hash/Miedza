@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:miedza/domain/business.dart';
 import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/live_updates.dart';
 import 'package:miedza/data/server_api.dart';
@@ -52,10 +53,9 @@ class FakeServer {
       final from = text.indexOf('\r\n\r\n', text.indexOf('name="file"')) + 4;
       final file = bytes.sublist(from, text.indexOf('\r\n--$boundary--'));
       // as PocketBase, which accepts only the types of the collection
-      if (file.length < 3 ||
-          file[0] != 255 ||
-          file[1] != 216 ||
-          file[2] != 255) {
+      final start = latin1.decode(file.take(12).toList());
+      final jpeg = start.startsWith('\xff\xd8\xff');
+      if (!jpeg && !start.startsWith('%PDF') && !start.contains('ftyp')) {
         status = 400;
       } else {
         photos['p${photos.length}'] = (rid, file);
@@ -220,6 +220,53 @@ void main() {
     await onPhone.run();
     expect(phone.photoFile(photo)!.existsSync(), isFalse);
     if (real == null) expect(fake.photos, isEmpty);
+  });
+
+  test('a scan and a recording travel with their records', () async {
+    phone.store.photoFolder = '${dir.path}/phone';
+    computer.store.photoFolder = '${dir.path}/computer';
+    final paper = Paper(
+      id: id('d'),
+      kind: PaperKind.invoice,
+      date: DateTime(2027, 5, 1),
+      file: 'pdf',
+      lines: const [],
+    );
+    final note = Note(id: id('n'), date: DateTime(2027, 5, 1), audio: 'm4a');
+    // a server checks the content: how a PDF and an MP4 sound file start
+    final pdf = '%PDF-1.4 %%EOF'.codeUnits;
+    final sound = [
+      0,
+      0,
+      0,
+      24,
+      ...'ftypmp42'.codeUnits,
+      0,
+      0,
+      0,
+      0,
+      ...'mp42isom'.codeUnits,
+    ];
+    for (final (record, extension, bytes) in [
+      (paper.id, paper.file, pdf),
+      (note.id, note.audio, sound),
+    ]) {
+      final file = phone.attachment(record, extension)!;
+      file.parent.createSync(recursive: true);
+      file.writeAsBytesSync(bytes);
+    }
+    phone.savePaper(paper);
+    phone.saveNote(note);
+    expect((await onPhone.run())!.photosFailed, 0);
+    expect((await onComputer.run())!.photosFailed, 0);
+    expect(computer.attachment(paper.id, 'pdf')!.readAsBytesSync(), pdf);
+    expect(computer.attachment(note.id, 'm4a')!.readAsBytesSync(), sound);
+    computer.deletePaper(paper);
+    computer.deleteNote(note);
+    await onComputer.run();
+    await onPhone.run();
+    expect(phone.attachment(paper.id, 'pdf')!.existsSync(), isFalse);
+    expect(phone.attachment(note.id, 'm4a')!.existsSync(), isFalse);
   });
 
   test('records travel both ways, removals too', () async {

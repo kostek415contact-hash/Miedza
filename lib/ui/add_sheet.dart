@@ -5,9 +5,11 @@ import '../domain/field_work.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'animal_pages.dart';
+import 'documents_page.dart';
 import 'end_crop_page.dart';
 import 'farm_icons.dart';
 import 'fertilisation_form.dart';
+import 'notes_page.dart';
 import 'photo_pages.dart';
 import 'treatment_form.dart';
 import 'work_pages.dart';
@@ -45,6 +47,10 @@ Future<void> showAddSheet(BuildContext context, Farm farm) async {
       open(AnimalForm(farm: farm));
     case 'photo':
       open(PhotosPage(farm: farm));
+    case 'paper':
+      open(DocumentForm(farm: farm));
+    case 'note':
+      open(NoteForm(farm: farm));
     case WorkKind.harvest:
       final crop = await _pickCrop(context, farm);
       if (crop == null || !context.mounted) return;
@@ -95,7 +101,7 @@ class _AddSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <(Object, String, String)>[
+    final items = <(Object, Object, String)>[
       ('spray', 'spray', t('work.spray')),
       ('fertilisation', 'spread', t('work.fertilisation')),
       for (final k in WorkKind.values)
@@ -103,6 +109,8 @@ class _AddSheet extends StatelessWidget {
       (WorkKind.other, 'other', t('add.other_work')),
       ('animal', 'cow', t('add.animal')),
       ('photo', 'cam', t('add.photo')),
+      ('paper', Icons.receipt_long, t('add.paper')),
+      ('note', Icons.mic, t('add.note')),
     ];
     return SafeArea(
       child: SingleChildScrollView(

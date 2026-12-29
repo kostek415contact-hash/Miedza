@@ -45,7 +45,8 @@ W tej kolejności:
 - [x] Płodozmian: obornik i gnojowica z własnej hodowli (ilość wpisywana ręcznie) (0.27.0).
 - [x] Płodozmian: końce dzierżaw (0.27.0).
 - [x] Podział i łączenie działek (0.28.0).
-- [ ] Faktury i paragony: zdjęcie lub plik przy zakupie (środki, nawozy, pasze, leki), data, kwota, sprzedawca, wyszukiwanie; razem z magazynem i kosztami.
+- [x] Faktury i paragony: zdjęcie lub PDF, data, kwota, sprzedawca, wyszukiwanie (0.32.0).
+- [x] Magazyn, koszty i zysk, maszyny, notatki głosowe (0.32.0). Do zrobienia: rozchód leków i paszy z rejestru zwierząt, odczyt faktury ze zdjęcia, eksport kosztów.
 - [ ] Asystent AI (niżej).
 
 ## Integracje
