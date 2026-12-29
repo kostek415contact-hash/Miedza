@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' hide Category;
 
+import '../domain/preset.dart';
 import '../domain/accounts.dart';
 import '../domain/animals.dart';
 import '../domain/business.dart';
@@ -254,6 +255,19 @@ class Farm extends ChangeNotifier {
   void savePaper(Paper x) => _put('document', x.id, x.toJson());
 
   void deletePaper(Paper x) => _deleteWithFile('document', x.id, x.file);
+
+  /// Saved sets of one form, by name.
+  List<Preset> presets(String form) => [
+    for (final e in store.all('preset').entries)
+      if (e.value['form'] == form) Preset.fromJson(e.key, e.value),
+  ]..sort((a, b) => a.name.compareTo(b.name));
+
+  void savePreset(Preset x) => _put('preset', x.id, x.toJson());
+
+  void deletePreset(String id) {
+    store.delete('preset', id);
+    notifyListeners();
+  }
 
   List<Machine> get machines => [
     for (final e in store.all('machine').entries)

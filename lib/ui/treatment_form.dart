@@ -15,6 +15,7 @@ import '../l10n/strings.dart';
 import 'hint_boxes.dart';
 import 'label_button.dart';
 import 'mix_card.dart';
+import 'preset_bar.dart';
 import 'pre_harvest_note.dart';
 import 'uses_page.dart';
 import 'weather_fields.dart';
@@ -124,6 +125,63 @@ class _TreatmentFormState extends State<TreatmentForm> {
 
   Crop? get _crop => _crops.where((c) => c.id == _cropId).firstOrNull;
 
+  /// Further crops of a new treatment, saved one record each.
+  final Set<String> _more = {};
+
+  /// Only the same plant: the label limits depend on it.
+  List<Crop> get _same => [
+    for (final c in _crops)
+      if (c.id != _cropId && c.name == _crop?.name) c,
+  ];
+
+  List<Crop> get _picked => [
+    ?_crop,
+    for (final c in _same)
+      if (_more.contains(c.id)) c,
+  ];
+
+  /// The area sprayed: typed for one crop, whole crops for more.
+  int? get _total => _picked.length > 1
+      ? _picked.fold<int>(0, (sum, c) => sum + c.area)
+      : parseHectares(_area.text);
+
+  Map<String, Object?>? _preset() {
+    final products = [
+      for (final p in _products)
+        if (p.name.text.trim().isNotEmpty)
+          UsedProduct(
+            name: p.name.text.trim(),
+            permitNo: p.permit.text.trim(),
+            dose: p.dose.text.trim(),
+            unit: p.unit,
+          ).toJson(),
+    ];
+    return products.isEmpty
+        ? null
+        : {'products': products, 'reason': _reason.text.trim()};
+  }
+
+  void _applyPreset(Map<String, Object?> data) {
+    final used = [
+      for (final p in data['products'] as List? ?? const [])
+        UsedProduct.fromJson((p as Map).cast<String, Object?>()),
+    ];
+    if (used.isEmpty) return;
+    final old = [..._products];
+    setState(() {
+      _products
+        ..clear()
+        ..addAll([for (final p in used) _Product(p)]);
+      _reason.text = data['reason'] as String? ?? '';
+    });
+    // the fields are still attached until the next frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final p in old) {
+        p.dispose();
+      }
+    });
+  }
+
   @override
   void dispose() {
     for (final c in [
@@ -229,12 +287,13 @@ class _TreatmentFormState extends State<TreatmentForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final crop = _crop!;
-    if (afterEnd(crop, _date)) return;
-    final treatment = Treatment(
+    final crops = _picked;
+    if (crops.any((c) => afterEnd(c, _date))) return;
+    Treatment record(Crop crop, int area) => Treatment(
       id: old?.id ?? Store.newId(),
       cropId: crop.id,
       date: _date,
-      area: parseHectares(_area.text)!,
+      area: area,
       products: [
         for (final p in _products)
           UsedProduct(
@@ -260,22 +319,30 @@ class _TreatmentFormState extends State<TreatmentForm> {
       wind: _wind.text.trim(),
       weatherSource: _weatherSource.text,
     );
-    final warnings = treatmentWarnings(
-      treatment,
-      _known,
-      today: widget.farm.today,
-      register: register,
-    );
+    final records = crops.length == 1
+        ? [record(crop, parseHectares(_area.text)!)]
+        : [for (final c in crops) record(c, c.area)];
+    // the same remark for several crops is said once
+    final warnings = {
+      for (final x in records)
+        for (final w in treatmentWarnings(
+          x,
+          _known,
+          today: widget.farm.today,
+          register: register,
+        ))
+          '• ${t(w.key, w.args)}',
+    };
     if (warnings.isNotEmpty) {
       final yes = await confirm(
         context,
         t('check.title'),
-        warnings.map((w) => '• ${t(w.key, w.args)}').join('\n'),
+        warnings.join('\n'),
         t('check.save'),
       );
       if (!yes || !mounted) return;
     }
-    widget.farm.saveTreatment(treatment);
+    records.forEach(widget.farm.saveTreatment);
     Navigator.pop(context);
   }
 
@@ -437,7 +504,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
       for (final p in _products) ...[p.name, p.dose],
     ]),
     builder: (context, _) {
-      final area = parseHectares(_area.text);
+      final area = _total;
       final products = [
         for (final p in _products)
           if (parseDose(p.dose.text) case final dose? when dose > 0)
@@ -473,6 +540,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
               ],
               onChanged: (v) => setState(() {
                 _cropId = v;
+                _more.clear();
                 for (final p in _products) {
                   p.forgetAutoDays();
                 }
@@ -480,6 +548,31 @@ class _TreatmentFormState extends State<TreatmentForm> {
               }),
               validator: (v) => v == null ? t('error.required') : null,
             ),
+          ),
+          if (old == null && _same.isNotEmpty) ...[
+            _padded(
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(t('multi.also')),
+                  for (final c in _same)
+                    FilterChip(
+                      label: Text(_cropLabel(c)),
+                      selected: _more.contains(c.id),
+                      onSelected: (on) => setState(
+                        () => on ? _more.add(c.id) : _more.remove(c.id),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          PresetBar(
+            farm: widget.farm,
+            form: 'treatment',
+            current: _preset,
+            apply: _applyPreset,
           ),
           _chips('treatment.recent', [
             for (final p in recentProducts(_known))
@@ -503,7 +596,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
               label: t('treatment.date'),
               value: _date,
               clearable: false,
-              error: _crop != null && afterEnd(_crop!, _date)
+              error: _picked.any((c) => afterEnd(c, _date))
                   ? t('check.after_end')
                   : null,
               onChanged: (d) => setState(() => _date = d!),
@@ -513,7 +606,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
             HintBoxes(
               farm: widget.farm,
               operation: sprayOperation,
-              crops: [?_crop],
+              crops: _picked,
               date: _date,
             ),
           ),
@@ -531,19 +624,29 @@ class _TreatmentFormState extends State<TreatmentForm> {
             cadastralId: _cadastralId(),
             today: _date == widget.farm.today,
           ),
-          _field(
-            _area,
-            'parcel.area',
-            keyboard: decimalKeyboard,
-            formatters: decimalInput,
-            check: (v) {
-              final area = parseHectares(v!);
-              if (area == null) return t('error.area');
-              return _crop != null && area > _crop!.area
-                  ? t('treatment.area_too_big')
-                  : null;
-            },
-          ),
+          if (_picked.length > 1)
+            _padded(
+              Text(
+                t('multi.area', {
+                  'count': _picked.length,
+                  'area': formatHectares(_total!),
+                }),
+              ),
+            )
+          else
+            _field(
+              _area,
+              'parcel.area',
+              keyboard: decimalKeyboard,
+              formatters: decimalInput,
+              check: (v) {
+                final area = parseHectares(v!);
+                if (area == null) return t('error.area');
+                return _crop != null && area > _crop!.area
+                    ? t('treatment.area_too_big')
+                    : null;
+              },
+            ),
           _mix(),
           _field(
             _bbch,

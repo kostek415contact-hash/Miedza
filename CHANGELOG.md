@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.49.0
+
+- Jeden oprysk lub nawożenie na kilka upraw naraz: osobny wpis dla każdej, według jej powierzchni. Przy oprysku tylko ta sama roślina.
+- Gotowe zestawy w opryskach i nawożeniu: zapis pod nazwą i wypełnienie jednym dotknięciem.
+- Faktura od znanego sprzedawcy: pozycje dostają kategorię i maszynę jak poprzednio.
+
 ## 0.48.0
 
 - Podpowiedzi z historii i z gotowej listy: naprawy i nazwy maszyn, opisy zdjęć.

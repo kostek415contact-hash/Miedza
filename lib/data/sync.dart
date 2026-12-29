@@ -31,6 +31,7 @@ const syncedKinds = {
   'document',
   'machine',
   'note',
+  'preset',
 };
 
 /// Records which may have a file beside them.
@@ -87,7 +88,7 @@ Map<String, String> _grantRow(String role, String kind) => {
 };
 
 const roleAreas = <String, List<String>>{
-  'field': ['treatment', 'fertilisation', 'work', 'other_use'],
+  'field': ['treatment', 'fertilisation', 'work', 'other_use', 'preset'],
   'animals': [
     'animal',
     'animal_event',

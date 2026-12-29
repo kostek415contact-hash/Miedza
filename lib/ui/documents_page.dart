@@ -70,6 +70,34 @@ Category guessCategory(Farm farm, String name) {
 }
 
 /// Names the farm already uses, to be picked rather than typed again.
+/// The newest line bought or sold under [name], from [party] when possible.
+Line? lastLine(Farm farm, String name, String party, {required bool sale}) {
+  final n = name.trim().toLowerCase();
+  final seller = party.trim().toLowerCase();
+  Line? other;
+  // papers come newest first
+  for (final p in farm.papers) {
+    if (p.sale != sale) continue;
+    for (final l in p.lines) {
+      if (l.name.trim().toLowerCase() != n) continue;
+      if (p.party.trim().toLowerCase() == seller) return l;
+      other ??= l;
+    }
+  }
+  return other;
+}
+
+/// The line to go by when everything from this party has been of one kind.
+Line? usualLine(Farm farm, String party, {required bool sale}) {
+  final seller = party.trim().toLowerCase();
+  if (seller.isEmpty) return null;
+  final lines = [
+    for (final p in farm.papers)
+      if (p.sale == sale && p.party.trim().toLowerCase() == seller) ...p.lines,
+  ];
+  return lines.map((l) => l.category).toSet().length == 1 ? lines.first : null;
+}
+
 List<String> knownNames(Farm farm, Category category) => {
   for (final p in farm.papers)
     for (final l in p.lines)

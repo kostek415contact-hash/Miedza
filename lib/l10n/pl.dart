@@ -1747,4 +1747,12 @@ const polish = <String, String>{
   'suggest.photo.5': 'Stojąca woda',
   'suggest.photo.6': 'Szkody łowieckie',
   'suggest.photo.7': 'Wymarznięcie',
+  'preset.save': 'Zapisz zestaw',
+  'preset.name': 'Nazwa zestawu, np. T1 pszenica',
+  'preset.empty': 'Najpierw wpisz środek lub nawóz.',
+  'preset.confirm_delete': 'Usunąć zestaw „{name}”?',
+  'multi.also': 'Także na:',
+  'multi.area':
+      '{count} uprawy, razem {area} ha. Powstanie osobny wpis dla każdej.',
+  'record.preset': 'Zestaw',
 };

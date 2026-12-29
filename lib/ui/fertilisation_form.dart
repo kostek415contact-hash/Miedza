@@ -10,6 +10,7 @@ import '../domain/models.dart';
 import '../domain/water_rules.dart';
 import '../l10n/strings.dart';
 import 'hint_boxes.dart';
+import 'preset_bar.dart';
 import 'widgets.dart';
 
 String catalogName(CatalogFertiliser f) =>
@@ -65,6 +66,45 @@ class _FertilisationFormState extends State<FertilisationForm> {
   late final _area = TextEditingController(
     text: formatHectares(e?.area ?? _crop?.area ?? 0),
   );
+
+  /// Further crops of a new entry, saved one record each.
+  final Set<String> _more = {};
+
+  List<Crop> get _picked => [
+    ?_crop,
+    for (final c in _crops)
+      if (c.id != _crop?.id && _more.contains(c.id)) c,
+  ];
+
+  /// The area fertilised: typed for one crop, whole crops for more.
+  int? get _total => _picked.length > 1
+      ? _picked.fold<int>(0, (sum, c) => sum + c.area)
+      : parseHectares(_area.text);
+
+  Map<String, Object?>? _preset() => _name.text.trim().isEmpty
+      ? null
+      : {
+          'type': _type.name,
+          'name': _name.text.trim(),
+          'dose': _dose.text.trim(),
+          'content': _nitrogen.text.trim(),
+          'nutrients': {
+            for (final x in _others.entries)
+              if (x.value.text.trim().isNotEmpty)
+                x.key.name: x.value.text.trim(),
+          },
+        };
+
+  void _applyPreset(Map<String, Object?> data) => setState(() {
+    _type = FertiliserType.values.asNameMap()[data['type']] ?? _type;
+    _name.text = data['name'] as String? ?? '';
+    _dose.text = data['dose'] as String? ?? '';
+    _nitrogen.text = data['content'] as String? ?? '';
+    final others = data['nutrients'] as Map? ?? const {};
+    for (final n in Nutrient.values) {
+      _others[n]!.text = others[n.name] as String? ?? '';
+    }
+  });
 
   @override
   void dispose() {
@@ -139,22 +179,22 @@ class _FertilisationFormState extends State<FertilisationForm> {
     ...commonDoses[_type]!,
   }.toList();
 
-  String get _numbers {
+  String _numbers(Crop crop) {
     final numbers = {for (final p in widget.farm.allParcels) p.id: p.number};
-    return _crop!.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ');
+    return crop.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ');
   }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final crop = _crop!;
-    final entry = Fertilisation(
+    final crops = _picked;
+    Fertilisation record(Crop crop, int area) => Fertilisation(
       id: e?.id ?? Store.newId(),
       cropId: crop.id,
       date: _date,
-      area: parseHectares(_area.text)!,
+      area: area,
       cropArea: crop.area,
       cropName: crop.name,
-      parcels: _numbers,
+      parcels: _numbers(crop),
       plotLabel: crop.plotLabel,
       name: _name.text.trim(),
       type: _type,
@@ -166,6 +206,10 @@ class _FertilisationFormState extends State<FertilisationForm> {
       },
       ploughedOn: _type.natural ? _ploughedOn : null,
     );
+    final records = crops.length == 1
+        ? [record(_crop!, parseHectares(_area.text)!)]
+        : [for (final c in crops) record(c, c.area)];
+    final entry = records.first;
     // the periods concern nitrogen
     final period = entry.nitrogenPerHa > 0
         ? nitrogenPeriodWarning(_date)
@@ -183,7 +227,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
       );
       if (!yes || !mounted) return;
     }
-    widget.farm.saveFertilisation(entry);
+    records.forEach(widget.farm.saveFertilisation);
     Navigator.pop(context);
   }
 
@@ -213,7 +257,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
   Widget build(BuildContext context) {
     final dose = positive(_dose.text);
     final content = positive(_nitrogen.text) ?? 0;
-    final area = parseHectares(_area.text);
+    final area = _total;
     final perHa = dose == null ? null : _type.perHa(dose, content);
     return Scaffold(
       appBar: AppBar(title: Text(t(e == null ? 'fert.add' : 'fert.edit'))),
@@ -244,11 +288,40 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 ],
                 onChanged: (id) => setState(() {
                   _crop = _crops.firstWhere((c) => c.id == id);
+                  _more.clear();
                   _area.text = formatHectares(_crop!.area);
                 }),
                 validator: (v) => v == null ? t('error.required') : null,
               ),
               gap,
+              if (e == null && _crops.length > 1) ...[
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(t('multi.also')),
+                    for (final c in _crops)
+                      if (c.id != _crop?.id && _crop != null)
+                        FilterChip(
+                          label: Text(
+                            '${c.name} · ${_numbers(c)} · '
+                            '${formatHectares(c.area)} ha',
+                          ),
+                          selected: _more.contains(c.id),
+                          onSelected: (on) => setState(
+                            () => on ? _more.add(c.id) : _more.remove(c.id),
+                          ),
+                        ),
+                  ],
+                ),
+                gap,
+              ],
+              PresetBar(
+                farm: widget.farm,
+                form: 'fertilisation',
+                current: _preset,
+                apply: _applyPreset,
+              ),
               DateField(
                 label: t('fert.date'),
                 value: _date,
@@ -259,7 +332,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
               HintBoxes(
                 farm: widget.farm,
                 operation: fertiliserOperation,
-                crops: [?_crop],
+                crops: _picked,
                 date: _date,
               ),
               DropdownButtonFormField<FertiliserType>(
@@ -304,7 +377,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 label: Text(t('fert.catalog')),
               ),
               gap,
-              for (final part in _crop?.parts ?? const <CropPart>[])
+              for (final part in [for (final c in _picked) ...c.parts])
                 for (final parcel in widget.farm.allParcels.where(
                   (p) => p.id == part.parcelId,
                 ))
@@ -379,20 +452,28 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               gap,
-              TextFormField(
-                controller: _area,
-                keyboardType: decimalKeyboard,
-                inputFormatters: decimalInput,
-                decoration: InputDecoration(labelText: t('fert.area')),
-                onChanged: (_) => setState(() {}),
-                validator: (v) {
-                  final a = parseHectares(v!);
-                  if (a == null) return t('error.area');
-                  return a > (_crop?.area ?? a)
-                      ? t('treatment.area_too_big')
-                      : null;
-                },
-              ),
+              if (_picked.length > 1)
+                Text(
+                  t('multi.area', {
+                    'count': _picked.length,
+                    'area': formatHectares(_total!),
+                  }),
+                )
+              else
+                TextFormField(
+                  controller: _area,
+                  keyboardType: decimalKeyboard,
+                  inputFormatters: decimalInput,
+                  decoration: InputDecoration(labelText: t('fert.area')),
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) {
+                    final a = parseHectares(v!);
+                    if (a == null) return t('error.area');
+                    return a > (_crop?.area ?? a)
+                        ? t('treatment.area_too_big')
+                        : null;
+                  },
+                ),
               if (_type.natural) ...[
                 gap,
                 DateField(

@@ -72,6 +72,31 @@ class _DocumentFormState extends State<DocumentForm> {
   String _digits(String s) =>
       RegExp(r'\d+').allMatches(s).map((m) => m[0]).join('-');
 
+  /// The machine and the crop of an earlier line, while they still exist.
+  Line _asBefore(Line line, Line? before) {
+    if (before == null) return line;
+    final crop = widget.farm.crops
+        .where((c) => c.id == before.cropId)
+        .firstOrNull;
+    final used = !_sale && line.category.usedByRecords;
+    return Line(
+      name: line.name,
+      category: line.category,
+      quantity: line.quantity,
+      unit: line.unit,
+      value: line.value,
+      cropId: !used && crop != null && crop.season == widget.farm.season
+          ? crop.id
+          : '',
+      machineId:
+          !_sale &&
+              line.category == Category.machine &&
+              widget.farm.machines.any((m) => m.id == before.machineId)
+          ? before.machineId
+          : '',
+    );
+  }
+
   /// Puts what was read into the empty fields; lines only into an empty list.
   void _fill(Reading r) {
     setState(() {
@@ -86,13 +111,20 @@ class _DocumentFormState extends State<DocumentForm> {
       if (_lines.isEmpty) {
         for (final l in r.lines) {
           final name = _ownName(l.name);
+          // as last time, or as everything from this seller
+          final before = lastLine(widget.farm, name, _party.text, sale: _sale);
+          final like =
+              before ?? usualLine(widget.farm, _party.text, sale: _sale);
           _lines.add(
-            Line(
-              name: name,
-              category: guessCategory(widget.farm, name),
-              quantity: l.quantity,
-              unit: l.unit,
-              value: l.value,
+            _asBefore(
+              Line(
+                name: name,
+                category: like?.category ?? guessCategory(widget.farm, name),
+                quantity: l.quantity,
+                unit: l.unit,
+                value: l.value,
+              ),
+              like,
             ),
           );
         }
@@ -101,7 +133,9 @@ class _DocumentFormState extends State<DocumentForm> {
           _lines.add(
             Line(
               name: t('paper.whole'),
-              category: Category.other,
+              category:
+                  usualLine(widget.farm, _party.text, sale: _sale)?.category ??
+                  Category.other,
               value: r.total!,
             ),
           );
@@ -269,6 +303,7 @@ class _DocumentFormState extends State<DocumentForm> {
         line: index == null ? null : _lines[index],
         sale: _sale,
         count: _kind == PaperKind.count,
+        party: _party.text,
       ),
     );
     if (result == null || !mounted) return;
@@ -519,11 +554,13 @@ class _LineDialog extends StatefulWidget {
     required this.line,
     required this.sale,
     required this.count,
+    this.party = '',
   });
 
   final Farm farm;
   final Line? line;
   final bool sale, count;
+  final String party;
 
   @override
   State<_LineDialog> createState() => _LineDialogState();
@@ -628,7 +665,19 @@ class _LineDialogState extends State<_LineDialog> {
                 _category,
               ).where((n) => n.toLowerCase().contains(typed)).take(8);
             },
-            onSelected: (v) => _name = v,
+            onSelected: (v) => setState(() {
+              _name = v;
+              final before = lastLine(
+                widget.farm,
+                v,
+                widget.party,
+                sale: widget.sale,
+              );
+              if (widget.line != null || before == null) return;
+              _category = before.category;
+              _unit = before.unit;
+              _machine = before.machineId;
+            }),
             fieldViewBuilder: (context, controller, focus, submit) => TextField(
               controller: controller,
               focusNode: focus,
@@ -664,6 +713,7 @@ class _LineDialogState extends State<_LineDialog> {
               SizedBox(
                 width: 90,
                 child: DropdownButtonFormField<String>(
+                  key: ValueKey(_unit),
                   initialValue: _unit,
                   isExpanded: true,
                   decoration: InputDecoration(labelText: t('paper.unit')),
