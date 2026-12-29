@@ -10,6 +10,7 @@ import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'zoom_map.dart';
 
 /// Draws a rectangle over the parcels and makes a crop of what it covers.
 class CutPage extends StatefulWidget {
@@ -31,6 +32,9 @@ class _CutState extends State<CutPage> {
 
   /// The corner a new rectangle started from, or where it is being held.
   Offset? _from, _held;
+
+  /// The rectangle before the finger came, for a pinch to give it back.
+  (GeoPoint?, String, String)? _before;
 
   late final List<Parcel> _parcels = [
     for (final p in widget.farm.parcels)
@@ -57,6 +61,7 @@ class _CutState extends State<CutPage> {
   }
 
   void _start(Offset at, MapView view) {
+    _before = (_centre, _width.text, _length.text);
     final rect = _rect;
     if (rect.isNotEmpty &&
         insideOutline(view.fromCanvas(at.dx, at.dy), [rect])) {
@@ -87,6 +92,16 @@ class _CutState extends State<CutPage> {
     }
   });
 
+  void _cancel() {
+    if (_before case (final centre, final width, final length)) {
+      setState(() {
+        _centre = centre;
+        _width.text = width;
+        _length.text = length;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -103,7 +118,7 @@ class _CutState extends State<CutPage> {
                 // outside the scroll view, so that dragging draws
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height * 0.42,
-                  child: LayoutBuilder(builder: _map),
+                  child: _map(),
                 ),
                 Expanded(
                   child: PageBody(
@@ -185,50 +200,36 @@ class _CutState extends State<CutPage> {
     return view.fromCanvas(50, 50);
   }
 
-  Widget _map(BuildContext context, BoxConstraints box) {
-    final width = box.maxWidth, height = box.maxHeight;
+  Widget _map() {
     // room around the parcel, so that its neighbours can be reached
     final own = parseOutline(widget.parcel.outline).expand((r) => r).toList();
     final middle = _middle();
-    final view = MapView(
-      [
+    final drawn = [
+      for (final c in widget.farm.crops)
+        if (c.season == widget.farm.season && c.shape.isNotEmpty)
+          parseOutline(c.shape),
+    ];
+    return ZoomMap(
+      fit: [
         for (final p in own)
           (
             lat: middle.lat + (p.lat - middle.lat) * 1.6,
             lon: middle.lon + (p.lon - middle.lon) * 1.6,
           ),
       ],
-      width,
-      height,
-    );
-    final drawn = [
-      for (final c in widget.farm.crops)
-        if (c.season == widget.farm.season && c.shape.isNotEmpty)
-          parseOutline(c.shape),
-    ];
-    return GestureDetector(
-      onPanDown: (d) => _start(d.localPosition, view),
-      onPanUpdate: (d) => _drag(d.localPosition, view),
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Color(0xFF56704A)),
-            // the photo of the field, when there is a connection
-            Image.network(
-              '${view.ortho(1024)}',
-              fit: BoxFit.fill,
-              errorBuilder: (_, _, _) => const SizedBox(),
-            ),
-            CustomPaint(
-              painter: _CutPainter(
-                view,
-                [for (final p in _parcels) (p.number, parseOutline(p.outline))],
-                drawn,
-                _rect,
-              ),
-            ),
-          ],
+      // one finger draws, two move and zoom the map
+      onDragStart: (at, view) {
+        _start(at, view);
+        return true;
+      },
+      onDrag: _drag,
+      onDragCancel: _cancel,
+      overlay: (view) => CustomPaint(
+        painter: _CutPainter(
+          view,
+          [for (final p in _parcels) (p.number, parseOutline(p.outline))],
+          drawn,
+          _rect,
         ),
       ),
     );
@@ -297,10 +298,6 @@ class _CutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF56704A),
-    );
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2

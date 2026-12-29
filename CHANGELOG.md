@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.33.0
+
+- Mapy można przybliżać dwoma palcami, przyciskami i kółkiem myszy, a przesuwać palcem. Po przybliżeniu zdjęcie z geoportalu jest dokładniejsze.
+- Dodając uprawę, wybierasz „Cała działka” albo „Zaznacz na mapie”.
+- Poprawione pobieranie zdjęcia z geoportalu przy podziale i wycinaniu uprawy.
+
 ## 0.32.0
 
 - Magazyn: zakupy z faktur minus zużycie z zabiegów, nawożenia i siewu, z ręcznym spisem.

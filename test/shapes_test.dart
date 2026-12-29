@@ -7,6 +7,7 @@ import 'package:miedza/domain/cut.dart';
 import 'package:miedza/domain/models.dart';
 import 'package:miedza/domain/shapes.dart';
 import 'package:miedza/ui/shape_page.dart';
+import 'package:miedza/ui/zoom_map.dart';
 
 final flat = Flat((lat: 52.8, lon: 17.2));
 
@@ -92,7 +93,7 @@ void main() {
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Podziel linią'));
     await tester.pumpAndSettle();
-    final map = tester.getRect(find.byType(Image));
+    final map = tester.getRect(find.byType(ZoomMap));
     await tester.tapAt(Offset(map.center.dx, map.top + 3));
     await tester.tapAt(Offset(map.center.dx, map.bottom - 3));
     await tester.pumpAndSettle();

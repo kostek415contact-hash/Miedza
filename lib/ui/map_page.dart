@@ -1,11 +1,6 @@
-import 'dart:convert';
-import 'dart:math';
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
-import '../data/updater.dart';
 import '../data/uldk.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
@@ -13,6 +8,7 @@ import '../domain/photo.dart';
 import '../l10n/strings.dart';
 import 'photo_pages.dart';
 import 'widgets.dart';
+import 'zoom_map.dart';
 
 /// Parcel borders and the places of photos, over the orthophoto when asked.
 class MapPage extends StatefulWidget {
@@ -29,29 +25,8 @@ class _MapPageState extends State<MapPage> {
 
   Farm get farm => widget.farm;
 
-  String _orthoUrl = '';
-  Future<Uint8List>? _picture;
-
-  /// Fetched by the app's own downloader, which copes with the GUGiK servers
-  /// marking plain answers as packed. Asked once for each address.
-  Future<Uint8List> _orthoFor(Uri uri) {
-    if ('$uri' != _orthoUrl) {
-      _orthoUrl = '$uri';
-      _picture = download(uri).then((bytes) {
-        final picture =
-            bytes.length > 2 &&
-            (bytes[0] == 255 && bytes[1] == 216 || bytes[0] == 137);
-        if (picture) return Uint8List.fromList(bytes);
-        // the service explains a refusal in words
-        final text = utf8
-            .decode(bytes, allowMalformed: true)
-            .replaceAll(RegExp(r'<[^>]*>|\s+'), ' ')
-            .trim();
-        throw FormatException(text.substring(0, min(200, text.length)));
-      });
-    }
-    return _picture!;
-  }
+  /// Why the photo could not be fetched.
+  String? _error;
 
   List<Parcel> get _missing => [
     for (final p in farm.parcels)
@@ -155,21 +130,28 @@ class _MapPageState extends State<MapPage> {
       ];
       return Scaffold(
         appBar: AppBar(title: Text(t('map.title'))),
-        body: PageBody(
+        // no scroll view: it would take the gestures of the map
+        body: Column(
           children: [
-            if (_missing.isNotEmpty) ...[
-              FilledButton(
-                onPressed: _loading ? null : _fetch,
-                child: Text(
-                  _loading
-                      ? t('uldk.loading')
-                      : t('map.fetch', {'count': _missing.length}),
+            if (_missing.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: FilledButton(
+                  onPressed: _loading ? null : _fetch,
+                  child: Text(
+                    _loading
+                        ? t('uldk.loading')
+                        : t('map.fetch', {'count': _missing.length}),
+                  ),
                 ),
               ),
-              gap,
-            ],
             if (points.isEmpty)
-              Text(t('map.empty'), textAlign: TextAlign.center)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(t('map.empty'), textAlign: TextAlign.center),
+                ),
+              )
             else ...[
               SwitchListTile(
                 title: Text(t('map.ortho')),
@@ -177,81 +159,48 @@ class _MapPageState extends State<MapPage> {
                 value: _ortho,
                 onChanged: (v) => setState(() {
                   _ortho = v;
-                  _orthoUrl = '';
+                  _error = null;
                 }),
               ),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final width = box.maxWidth;
-                  final height = min(
-                    MediaQuery.sizeOf(context).height * 0.6,
-                    width * 1.2,
-                  );
-                  final view = MapView(points, width, height);
-                  return ClipRect(
-                    child: SizedBox(
-                      width: width,
-                      height: height,
-                      child: InteractiveViewer(
-                        maxScale: 8,
-                        child: GestureDetector(
-                          onTapUp: (d) => _tap(d.localPosition, view),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (_ortho)
-                                FutureBuilder<Uint8List>(
-                                  future: _orthoFor(
-                                    view.ortho(min(1600, (width * 2).round())),
-                                  ),
-                                  builder: (context, shot) {
-                                    if (shot.hasError) {
-                                      return Align(
-                                        alignment: Alignment.topCenter,
-                                        child: Text(
-                                          '${t('map.ortho_error')}: ${shot.error}',
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      );
-                                    }
-                                    final bytes = shot.data;
-                                    return bytes == null
-                                        ? const Align(
-                                            alignment: Alignment.topCenter,
-                                            child: LinearProgressIndicator(),
-                                          )
-                                        : Image.memory(
-                                            bytes,
-                                            fit: BoxFit.fill,
-                                            gaplessPlayback: true,
-                                          );
-                                  },
-                                ),
-                              CustomPaint(
-                                painter: _Painter(
-                                  view: view,
-                                  outlines: outlines,
-                                  photos: photos,
-                                  colors: Theme.of(context).colorScheme,
-                                  ortho: _ortho,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+              if (_ortho && _error != null)
+                Text('${t('map.ortho_error')}: $_error'),
+              Expanded(
+                child: ZoomMap(
+                  fit: points,
+                  ortho: _ortho,
+                  onTap: _tap,
+                  onOrthoError: (e) {
+                    if (mounted && _error == null) {
+                      setState(() => _error = '$e');
+                    }
+                  },
+                  overlay: (view) => CustomPaint(
+                    painter: _Painter(
+                      view: view,
+                      outlines: outlines,
+                      photos: photos,
+                      colors: Theme.of(context).colorScheme,
+                      ortho: _ortho,
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ],
-            gap,
-            OutlinedButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => PhotosPage(farm: farm)),
+            Padding(
+              // room for the round button of the bottom bar
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => PhotosPage(farm: farm),
+                    ),
+                  ),
+                  child: Text(t('photo.title')),
+                ),
               ),
-              child: Text(t('photo.title')),
             ),
           ],
         ),

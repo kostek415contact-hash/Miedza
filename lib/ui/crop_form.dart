@@ -88,6 +88,74 @@ class _CropFormState extends State<CropForm> {
 
   Parcel _parcel(String id) => _parcels.firstWhere((p) => p.id == id);
 
+  /// What was marked on the map: the outline and the parts it gave.
+  (String, List<CropPart>)? _drawn;
+
+  /// The outline still matching the typed parts, empty if none.
+  String get _shape {
+    final drawn = _drawn;
+    if (drawn == null) return _retyped ? '' : c?.shape ?? '';
+    final same =
+        drawn.$2.length == _parts.length &&
+        drawn.$2.every(
+          (d) => _parts.any(
+            (p) =>
+                p.parcelId == d.parcelId &&
+                parseHectares(p.area.text) == d.area,
+          ),
+        );
+    return same ? drawn.$1 : '';
+  }
+
+  /// Puts other parts into the form.
+  void _setParts(List<_Part> parts) {
+    final old = [..._parts];
+    setState(() {
+      _parts
+        ..clear()
+        ..addAll(parts);
+    });
+    // the fields let go of them only after this frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final p in old) {
+        p.area.dispose();
+      }
+    });
+  }
+
+  void _whole() {
+    _drawn = null;
+    _setParts([
+      for (final p in _parts)
+        _Part(p.parcelId, formatHectares(_parcel(p.parcelId).area)),
+    ]);
+  }
+
+  Future<void> _onMap() async {
+    final draft = Crop(
+      id: c?.id ?? '',
+      name: _name.text.trim(),
+      season: c?.season ?? widget.farm.season,
+      parts: [
+        for (final p in _parts) CropPart(p.parcelId, _parcel(p.parcelId).area),
+      ],
+      kind: _kind,
+    );
+    final picked = await Navigator.push<(List<CropPart>, String)>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CropShapePage(farm: widget.farm, cropId: draft.id, draft: draft),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final (parts, shape) = picked;
+    _drawn = (shape, parts);
+    _setParts([
+      for (final p in parts) _Part(p.parcelId, formatHectares(p.area)),
+    ]);
+  }
+
   String _autoEppo = '';
 
   /// Fills the EPPO code from an earlier crop of the same name or from the
@@ -125,7 +193,7 @@ class _CropFormState extends State<CropForm> {
     yieldPerHa: c?.yieldPerHa ?? '',
     residue: c?.residue ?? '',
     // a typed area no longer matches the drawing
-    shape: _retyped ? '' : c?.shape ?? '',
+    shape: _shape,
     origin: c?.origin ?? const [],
   );
 
@@ -295,6 +363,29 @@ class _CropFormState extends State<CropForm> {
             Text(
               t('crop.parts'),
               style: Theme.of(context).textTheme.titleMedium,
+            ),
+            gap,
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _whole,
+                    icon: const Icon(Icons.select_all),
+                    label: Text(t('crop.whole')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed:
+                        widget.farm.parcels.any((p) => p.outline.isNotEmpty)
+                        ? _onMap
+                        : null,
+                    icon: const Icon(Icons.draw),
+                    label: Text(t('crop.on_map')),
+                  ),
+                ),
+              ],
             ),
             gap,
             for (var i = 0; i < _parts.length; i++)

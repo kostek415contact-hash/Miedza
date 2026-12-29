@@ -12,29 +12,41 @@ import '../domain/models.dart';
 import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'zoom_map.dart';
 
 enum _Mode { view, split, merge, draw }
 
 /// A crop on the map: splitting it with a line, merging it with a touching
 /// one, or drawing where it lies.
 class CropShapePage extends StatefulWidget {
-  const CropShapePage({super.key, required this.farm, required this.cropId});
+  const CropShapePage({
+    super.key,
+    required this.farm,
+    required this.cropId,
+    this.draft,
+  });
 
   final Farm farm;
   final String cropId;
+
+  /// A crop still in the form: it is only drawn, and the page returns its
+  /// parts and outline instead of saving them.
+  final Crop? draft;
 
   @override
   State<CropShapePage> createState() => _ShapeState();
 }
 
 class _ShapeState extends State<CropShapePage> {
-  var _mode = _Mode.view;
+  late var _mode = widget.draft == null ? _Mode.view : _Mode.draw;
   final _points = <GeoPoint>[];
   int? _held;
 
   Farm get farm => widget.farm;
 
-  Crop? get _crop => farm.crops.where((c) => c.id == widget.cropId).firstOrNull;
+  Crop? get _crop =>
+      widget.draft ??
+      farm.crops.where((c) => c.id == widget.cropId).firstOrNull;
 
   /// Crops which may be merged with this one.
   List<Crop> _neighbours(Crop crop, Rings shape) => [
@@ -58,30 +70,37 @@ class _ShapeState extends State<CropShapePage> {
       final crop = _crop;
       if (crop == null) return const Scaffold();
       final theme = Theme.of(context);
-      final shape = farm.geometryOf(crop);
+      final shape = widget.draft == null ? farm.geometryOf(crop) : null;
       final grounds = [
         for (final p in farm.parcels)
           if (p.outline.isNotEmpty) (p.number, parseOutline(p.outline)),
       ];
-      final around = [
+      var around = [
         ...?shape?.expand((r) => r),
         for (final part in crop.parts)
           for (final p in farm.allParcels)
             if (p.id == part.parcelId)
               ...parseOutline(p.outline).expand((r) => r),
       ];
+      // a parcel without a border: the other ones show the way
+      if (around.isEmpty && widget.draft != null) {
+        around = [for (final g in grounds) ...g.$2.expand((r) => r)];
+      }
       return Scaffold(
-        appBar: AppBar(title: Text('${crop.plotLabel} ${crop.name}'.trim())),
+        appBar: AppBar(
+          title: Text(
+            widget.draft == null
+                ? '${crop.plotLabel} ${crop.name}'.trim()
+                : t('shape.pick'),
+          ),
+        ),
         body: around.isEmpty
             ? PageBody(children: [Text(t('cut.no_outline'))])
             : Column(
                 children: [
                   SizedBox(
                     height: MediaQuery.sizeOf(context).height * 0.5,
-                    child: LayoutBuilder(
-                      builder: (context, box) =>
-                          _map(box, crop, shape, grounds, around),
-                    ),
+                    child: _map(crop, shape, grounds, around),
                   ),
                   Expanded(
                     child: PageBody(
@@ -118,15 +137,21 @@ class _ShapeState extends State<CropShapePage> {
           ? const <CropPart>[]
           : _partsOf([_points]);
       return [
-        Text(t('shape.draw.hint')),
+        Text(t(widget.draft == null ? 'shape.draw.hint' : 'shape.pick.hint')),
         for (final p in parts) Text(_part(p)),
         button(
-          'shape.draw.save',
-          parts.isEmpty ? null : () => _draw(crop, parts),
+          widget.draft == null ? 'shape.draw.save' : 'shape.use',
+          parts.isEmpty
+              ? null
+              : widget.draft == null
+              ? () => _draw(crop, parts)
+              : () => Navigator.pop(context, (parts, wktOf([_points]))),
           true,
         ),
         undo,
-        cancel,
+        widget.draft == null
+            ? cancel
+            : button('shape.cancel', () => Navigator.pop(context)),
       ];
     }
     if (shape == null) {
@@ -187,7 +212,6 @@ class _ShapeState extends State<CropShapePage> {
   ];
 
   Widget _map(
-    BoxConstraints box,
     Crop crop,
     Rings? shape,
     List<(String, Rings)> grounds,
@@ -196,27 +220,18 @@ class _ShapeState extends State<CropShapePage> {
     final lats = around.map((p) => p.lat), lons = around.map((p) => p.lon);
     final lat = (lats.reduce(min) + lats.reduce(max)) / 2;
     final lon = (lons.reduce(min) + lons.reduce(max)) / 2;
-    // room around the field, for a line to start and end outside it
-    final view = MapView(
-      [
-        for (final p in around)
-          (lat: lat + (p.lat - lat) * 1.35, lon: lon + (p.lon - lon) * 1.35),
-      ],
-      box.maxWidth,
-      box.maxHeight,
-    );
-    Offset at(GeoPoint p) {
-      final (x, y) = view.toCanvas(p);
-      return Offset(x, y);
-    }
-
     final drawing = _mode == _Mode.split || _mode == _Mode.draw;
     final near = _mode == _Mode.merge && shape != null
         ? _neighbours(crop, shape)
         : const <Crop>[];
-    return GestureDetector(
-      onTapUp: (d) {
-        final p = view.fromCanvas(d.localPosition.dx, d.localPosition.dy);
+    return ZoomMap(
+      // room around the field, for a line to start and end outside it
+      fit: [
+        for (final p in around)
+          (lat: lat + (p.lat - lat) * 1.35, lon: lon + (p.lon - lon) * 1.35),
+      ],
+      onTap: (at, view) {
+        final p = view.fromCanvas(at.dx, at.dy);
         if (drawing) {
           setState(() => _points.add(p));
         } else if (_mode == _Mode.merge) {
@@ -226,60 +241,40 @@ class _ShapeState extends State<CropShapePage> {
           if (hit != null) _merge(crop, hit);
         }
       },
-      // a point already set can be moved
-      onPanStart: !drawing
-          ? null
-          : (d) {
-              _held = null;
-              for (final (i, p) in _points.indexed) {
-                if ((at(p) - d.localPosition).distance < 36) _held = i;
-              }
-            },
-      onPanUpdate: !drawing
-          ? null
-          : (d) {
-              if (_held case final i?) {
-                setState(
-                  () => _points[i] = view.fromCanvas(
-                    d.localPosition.dx,
-                    d.localPosition.dy,
+      // a point already set can be moved; elsewhere the finger moves the map
+      onDragStart: (at, view) {
+        _held = null;
+        if (!drawing) return false;
+        for (final (i, p) in _points.indexed) {
+          final (x, y) = view.toCanvas(p);
+          if ((Offset(x, y) - at).distance < 36) _held = i;
+        }
+        return _held != null;
+      },
+      onDrag: (at, view) {
+        if (_held case final i?) {
+          setState(() => _points[i] = view.fromCanvas(at.dx, at.dy));
+        }
+      },
+      overlay: (view) => CustomPaint(
+        painter: _ShapePainter(
+          view,
+          grounds,
+          [
+            for (final c in farm.crops)
+              if (c.season == crop.season && !c.ended && c.id != crop.id)
+                if (farm.geometryOf(c) case final rings?)
+                  (
+                    rings,
+                    near.any((n) => n.id == c.id)
+                        ? const Color(0xAAFFB300)
+                        : const Color(0x55E2B84F),
+                    c.name,
                   ),
-                );
-              }
-            },
-      child: ClipRect(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Color(0xFF56704A)),
-            Image.network(
-              '${view.ortho(1024)}',
-              fit: BoxFit.fill,
-              errorBuilder: (_, _, _) => const SizedBox(),
-            ),
-            CustomPaint(
-              painter: _ShapePainter(
-                view,
-                grounds,
-                [
-                  for (final c in farm.crops)
-                    if (c.season == crop.season && !c.ended && c.id != crop.id)
-                      if (farm.geometryOf(c) case final rings?)
-                        (
-                          rings,
-                          near.any((n) => n.id == c.id)
-                              ? const Color(0xAAFFB300)
-                              : const Color(0x55E2B84F),
-                          c.name,
-                        ),
-                  if (shape != null)
-                    (shape, const Color(0x771447FF), crop.name),
-                ],
-                [..._points],
-                _mode == _Mode.draw,
-              ),
-            ),
+            if (shape != null) (shape, const Color(0x771447FF), crop.name),
           ],
+          [..._points],
+          _mode == _Mode.draw,
         ),
       ),
     );

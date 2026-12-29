@@ -65,6 +65,30 @@ class MapView {
     this.east = midLon + scale * width / 2 / k;
   }
 
+  MapView._(
+    this.width,
+    this.height,
+    this.south,
+    this.north,
+    this.west,
+    this.east,
+  );
+
+  /// The same canvas showing a part [times] smaller around [centre].
+  MapView zoomed(double times, GeoPoint centre) {
+    final h = (north - south) / times / 2, w = (east - west) / times / 2;
+    return MapView._(
+      width,
+      height,
+      centre.lat - h,
+      centre.lat + h,
+      centre.lon - w,
+      centre.lon + w,
+    );
+  }
+
+  GeoPoint get centre => (lat: (south + north) / 2, lon: (west + east) / 2);
+
   final double width, height;
   late final double south, north, west, east;
 
