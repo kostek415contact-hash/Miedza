@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.38.1
+
+- Naprawiona synchronizacja, gdy w starszej wersji był usunięty jakiś wpis („Bad state: No element”).
+- Błąd aplikacji nie jest już pokazywany jako brak połączenia.
+
 ## 0.38.0
 
 - Więcej → Zabezpieczenia: blokada PIN-em, na Androidzie także odciskiem palca.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -156,8 +157,12 @@ class SyncStatus extends ChangeNotifier {
         429 => (key: 'sync.error.too_many', args: const {}),
         _ => (key: 'sync.error.server', args: {'status': e.status}),
       };
-    } catch (e) {
+    } on IOException catch (e) {
       message = (key: 'sync.error.connection', args: {'error': e});
+    } on TimeoutException catch (e) {
+      message = (key: 'sync.error.connection', args: {'error': e});
+    } catch (e) {
+      message = (key: 'sync.error.app', args: {'error': e});
     } finally {
       busy = false;
       notifyListeners();

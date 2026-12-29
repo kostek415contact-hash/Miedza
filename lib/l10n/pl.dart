@@ -313,6 +313,7 @@ const polish = <String, String>{
   'lock.forgot': 'Nie pamiętam PIN-u',
   'lock.password': 'Hasło do serwera',
   'lock.forgot_none': 'Bez konta na serwerze PIN-u nie da się odzyskać.',
+  'sync.error.app': 'Błąd aplikacji przy synchronizacji: {error}',
   'changes.title': 'Historia zmian',
   'changes.open': 'Historia zmian',
   'changes.open_check': 'Do sprawdzenia: {count}',

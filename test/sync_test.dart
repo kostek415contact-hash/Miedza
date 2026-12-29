@@ -389,12 +389,22 @@ void main() {
       'deleted': false,
       'updated': '2026-12-01 10:00:00.000Z',
     });
+    fake.records.add({
+      'id': 'old2',
+      'kind': 'parcel',
+      'rid': 'gone',
+      'data': {'number': '8', 'area': 3},
+      'deleted': true,
+      'updated': '2026-12-01 10:00:00.000Z',
+    });
     await onPhone.run();
     await onComputer.run();
     expect(parcel(phone, 'o')!['number'], '7');
     expect(parcel(computer, 'o')!['number'], '7');
     expect(fake.changes.where((c) => c['rid'] == 'o'), hasLength(1));
     expect(phone.store.conflicts(), isEmpty);
+    expect(parcel(phone, 'gone'), isNull);
+    expect(phone.store.record('parcel', 'gone')!.deleted, isTrue);
   });
 
   test('what an older version had stored is not lost', () async {
@@ -402,6 +412,8 @@ void main() {
     final path = '${dir.path}/old.db';
     final old = Store.open(path);
     old.put('parcel', 'p', {'number': '1', 'area': 1});
+    old.put('parcel', 'gone', {'number': '2', 'area': 1});
+    old.delete('parcel', 'gone');
     old.close();
     final db = sqlite3.open(path)
       ..execute('DELETE FROM changes')
@@ -409,7 +421,15 @@ void main() {
     db.close();
     final again = Store.open(path);
     expect(again.all('parcel')['p']!['number'], '1');
-    expect(again.unsent().single.rid, 'p');
+    expect(again.unsent().map((c) => c.rid), unorderedEquals(['p', 'gone']));
+    // another device's change makes the removed record be joined again
+    final written = again.unsent();
+    final gone = written.firstWhere((c) => c.rid == 'gone');
+    again.receive([gone], onServer: true);
+    final copy = Store.memory();
+    copy.receive(written, onServer: false);
+    expect(copy.record('parcel', 'gone')!.deleted, isTrue);
+    copy.close();
     again.close();
   });
 

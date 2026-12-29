@@ -187,7 +187,13 @@ Merged merge(String kind, String rid, Iterable<ChangeSet> changes) {
   for (final MapEntry(key: path, value: all) in byPath.entries) {
     final real = all.where((x) => !Hlc.isSeed(x.$1.hlc)).toList();
     final list = real.isEmpty ? all : real;
-    final replaced = {for (final x in list) ...x.$2.base};
+    // a removal brought over from an older version names its own stamp as seen;
+    // no change replaces itself
+    final replaced = {
+      for (final (change, op) in list)
+        for (final b in op.base)
+          if (b != change.hlc) b,
+    };
     final open = list.where((x) => !replaced.contains(x.$1.hlc)).toList();
     heads[path] = [for (final x in open) x.$1.hlc];
     winners[path] = open.last;
