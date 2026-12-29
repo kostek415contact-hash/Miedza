@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.23.0
+
+- Więcej → Płodozmian: historia upraw z trzech lat na każdej działce i propozycje na wybrany sezon z uwzględnieniem gleby.
+- Sprawdzenie normy GAEC 7 (zmianowanie albo dywersyfikacja).
+- Wybór roślin do propozycji i dodawanie uprawy jednym przyciskiem.
+
 ## 0.22.2
 
 - Leczenie: lista typowych dolegliwości krów i świń w polu „Co dolega”.

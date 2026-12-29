@@ -31,6 +31,9 @@ class Farm extends ChangeNotifier {
     theme = saved?['theme'] as String? ?? 'forest';
     autoUpdate = saved?['autoUpdate'] as bool? ?? true;
     water = saved?['water'] as String? ?? '200';
+    rotationCrops = {
+      for (final k in saved?['rotationCrops'] as List? ?? const []) '$k',
+    };
     tank = saved?['tank'] as String? ?? '';
     notify = NotifySettings.fromJson(
       (saved?['notify'] as Map?)?.cast<String, Object?>(),
@@ -42,6 +45,15 @@ class Farm extends ChangeNotifier {
   late int season;
   late String theme;
   late bool autoUpdate;
+
+  /// Crops to propose in the rotation; empty means those grown so far.
+  late Set<String> rotationCrops;
+
+  void setRotationCrops(Set<String> value) {
+    rotationCrops = value;
+    _saveSettings();
+  }
+
   late NotifySettings notify;
 
   /// Spray liquid in litres per hectare and the sprayer's tank, as typed.
@@ -479,6 +491,7 @@ class Farm extends ChangeNotifier {
     'theme': theme,
     'autoUpdate': autoUpdate,
     'water': water,
+    'rotationCrops': rotationCrops.toList(),
     'tank': tank,
     'notify': notify.toJson(),
   };

@@ -1,3 +1,5 @@
+import 'rotation_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -61,6 +63,12 @@ class MorePage extends StatelessWidget {
                 Icons.fact_check_outlined,
                 'nav.records',
                 () => RecordsPage(farm: farm),
+              ),
+              tile(
+                'seed',
+                null,
+                'rotation.title',
+                () => RotationPage(farm: farm),
               ),
               tile('spread', null, 'plan.title', () => PlanPage(farm: farm)),
               tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
