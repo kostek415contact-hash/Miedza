@@ -79,7 +79,61 @@ const _demanding = {
 };
 const _modest = {'crops.winter_rye', 'crops.lupin', 'crops.spring_oats'};
 
+/// Harvested too late for the next winter crop to be sown in time.
+const _tooLateFor = <String, Set<String>>{
+  'crops.winter_rape': {
+    'crops.maize',
+    'crops.sugar_beet',
+    'crops.fodder_beet',
+    'crops.potato',
+    'crops.soybean',
+    'crops.cabbage',
+    'crops.carrot',
+    'crops.onion',
+  },
+  'crops.winter_barley': {
+    'crops.maize',
+    'crops.sugar_beet',
+    'crops.fodder_beet',
+    'crops.soybean',
+    'crops.cabbage',
+    'crops.carrot',
+  },
+};
+
+bool sownTooLate(String key, String? before) =>
+    _tooLateFor[key]?.contains(before) ?? false;
+
+/// The share of every crop in the three seasons before [season].
+Map<String, double> habitualShares(
+  int season,
+  Iterable<({Ares area, Map<int, String> history})> parcels,
+) {
+  final areas = <String, int>{};
+  var total = 0;
+  for (final p in parcels) {
+    for (var year = season - 3; year < season; year++) {
+      final key = p.history[year];
+      if (key == null || groupOf(key) == CropGroup.fruit) continue;
+      areas[key] = (areas[key] ?? 0) + p.area;
+      total += p.area;
+    }
+  }
+  return {for (final e in areas.entries) e.key: e.value / total};
+}
+
+/// Orchards stay, and so does grass kept for two seasons or more.
+bool stays(int year, Map<int, String> history) {
+  final last = history[year - 1];
+  if (last == null) return false;
+  return groupOf(last) == CropGroup.fruit ||
+      groupOf(last) == CropGroup.grass &&
+          history[year - 2] != null &&
+          groupOf(history[year - 2]!) == CropGroup.grass;
+}
+
 enum Advice {
+  tooLate,
   sameCrop,
   tooSoon,
   cerealsAgain,
@@ -114,6 +168,7 @@ List<Proposal> proposals({
       score += points;
     }
 
+    if (sownTooLate(key, last)) add(Advice.tooLate, -200);
     if (!improvesSoil(group) &&
         [1, 2, 3].every((n) => history[season - n] == key)) {
       add(Advice.fourthYear, -100);
@@ -153,8 +208,8 @@ typedef PlanParcel = ({
 
 /// Crops for [years] seasons from [season]: season, parcel id, crop key.
 /// Seasons already filled are kept and left out. With a [sequence] every
-/// parcel follows it; otherwise the best proposal is taken, preferring crops
-/// which do not yet cover much of the season.
+/// parcel follows it; otherwise the best proposal is taken, keeping every crop
+/// close to the share the farm has grown it on until now.
 Map<int, Map<String, String>> planRotation({
   required int season,
   required int years,
@@ -168,6 +223,10 @@ Map<int, Map<String, String>> planRotation({
     for (final p in ordered) p.id: {...p.history},
   };
   final total = ordered.fold<int>(0, (sum, p) => sum + p.area);
+  final shares = habitualShares(season, [
+    for (final p in parcels) (area: p.area, history: p.history),
+  ]);
+  final choice = wanted.toList();
   final plan = <int, Map<String, String>>{};
   for (var year = season; year < season + years; year++) {
     final covered = <String, int>{};
@@ -179,9 +238,8 @@ Map<int, Map<String, String>> planRotation({
     for (final (index, p) in ordered.indexed) {
       final past = history[p.id]!;
       if (past[year] != null) continue;
-      // an orchard or a plantation stays
+      if (stays(year, past)) continue;
       final last = past[year - 1];
-      if (last != null && groupOf(last) == CropGroup.fruit) continue;
       String? key;
       if (sequence.isNotEmpty) {
         final at = last == null ? -1 : sequence.indexOf(last);
@@ -189,15 +247,24 @@ Map<int, Map<String, String>> planRotation({
             sequence[(at < 0 ? index + year - season : at + 1) %
                 sequence.length];
       } else {
-        double worth(Proposal x) =>
-            x.score - (total == 0 ? 0 : 40 * (covered[x.key] ?? 0) / total);
-        final list = proposals(
-          season: year,
-          history: past,
-          wanted: wanted,
-          soil: p.soil,
-          breaks: breaks,
-        )..sort((a, b) => worth(b).compareTo(worth(a)));
+        // how much of the season this crop still lacks
+        double worth(Proposal x) {
+          if (total == 0) return x.score.toDouble();
+          final target = shares[x.key] ?? 1 / choice.length;
+          return x.score +
+              60 * (target - ((covered[x.key] ?? 0) + p.area / 2) / total);
+        }
+
+        final list =
+            proposals(
+                season: year,
+                history: past,
+                wanted: choice,
+                soil: p.soil,
+                breaks: breaks,
+              )
+              ..removeWhere((x) => x.advice.contains(Advice.tooLate))
+              ..sort((a, b) => worth(b).compareTo(worth(a)));
         key = list.firstOrNull?.key;
       }
       if (key == null) continue;

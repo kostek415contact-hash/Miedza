@@ -945,4 +945,11 @@ const polish = <String, String>{
   'rotation.plan.not_met': 'GAEC 7: niespełniona',
   'rotation.save': 'Dodaj plan do upraw',
   'rotation.save.question': 'Dodać zaplanowane uprawy ({count})? Działki, które mają już uprawę w danym sezonie, zostaną bez zmian.',
+  'rotation.advice.tooLate': 'za późno na siew',
+  'rotation.from_data': 'Dobrane z Twoich danych',
+  'rotation.from_data.none': 'Brak upraw z poprzednich lat. Dodaj je lub zaimportuj wniosek, żeby plan ułożył się sam.',
+  'rotation.from_data.shares': 'Proporcje z ostatnich 3 sezonów: {list}.',
+  'rotation.from_data.soil': 'Gleba z badań: {count} z {all} działek.',
+  'rotation.from_data.kept':
+      'Zostają bez zmian (sad lub trwała trawa): {numbers}.',
 };

@@ -78,6 +78,30 @@ void main() {
     expect(own[2028], {'a': 'crops.peas', 'b': 'crops.peas'});
   });
 
+  test('the plan follows the habits of the farm', () {
+    PlanParcel parcel(String id, String crop) => (
+      id: id,
+      area: 1000,
+      history: {2026: crop, 2025: 'crops.grass', 2024: 'crops.grass'},
+      soil: null,
+    );
+    expect(
+      habitualShares(2027, [
+        (area: 1000, history: {2026: 'crops.maize', 2025: 'crops.peas'}),
+      ]),
+      {'crops.maize': 0.5, 'crops.peas': 0.5},
+    );
+    expect(sownTooLate('crops.winter_rape', 'crops.maize'), true);
+    final plan = planRotation(
+      season: 2027,
+      years: 1,
+      parcels: [parcel('a', 'crops.maize'), parcel('b', 'crops.grass')],
+      wanted: ['crops.winter_rape', 'crops.winter_wheat'],
+    );
+    // grass of many years stays, rape cannot follow maize
+    expect(plan[2027], {'a': 'crops.winter_wheat'});
+  });
+
   testWidgets('the automatic plan is added to the crops', (tester) async {
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1;

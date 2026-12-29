@@ -262,18 +262,26 @@ class RotationPlanPage extends StatelessWidget {
     final parcels = farm.parcels;
     final sequence = farm.rotationSequence;
     final breaks = _breaksOn(farm);
+    final data = [
+      for (final p in parcels)
+        (
+          id: p.id,
+          area: p.area,
+          history: _historyOf(farm, p.id),
+          soil: _soilOf(farm, p.id),
+        ),
+    ];
+    final shares = habitualShares(season, [
+      for (final p in data) (area: p.area, history: p.history),
+    ]);
+    final kept = [
+      for (final (i, p) in data.indexed)
+        if (stays(season, p.history)) parcels[i].number,
+    ];
     final plan = planRotation(
       season: season,
       years: farm.rotationYears,
-      parcels: [
-        for (final p in parcels)
-          (
-            id: p.id,
-            area: p.area,
-            history: _historyOf(farm, p.id),
-            soil: _soilOf(farm, p.id),
-          ),
-      ],
+      parcels: data,
       wanted: _wantedOn(farm),
       breaks: breaks,
       sequence: sequence,
@@ -291,7 +299,45 @@ class RotationPlanPage extends StatelessWidget {
             ),
     ];
     final all = [...farm.crops, ...planned];
+    final largest = shares.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(t('rotation.from_data'), style: theme.textTheme.titleMedium),
+              if (shares.isEmpty)
+                Text(t('rotation.from_data.none'))
+              else
+                Text(
+                  t('rotation.from_data.shares', {
+                    'list': largest
+                        .map(
+                          (e) =>
+                              '${cropCatalog.containsKey(e.key) ? t(e.key) : e.key} '
+                              '${(e.value * 100).round()}%',
+                        )
+                        .join(', '),
+                  }),
+                ),
+              Text(
+                t('rotation.from_data.soil', {
+                  'count': data.where((p) => p.soil != null).length,
+                  'all': data.length,
+                }),
+              ),
+              if (kept.isNotEmpty)
+                Text(
+                  t('rotation.from_data.kept', {'numbers': kept.join(', ')}),
+                ),
+            ],
+          ),
+        ),
+      ),
+      gap,
       Text(t('rotation.years')),
       SegmentedButton<int>(
         segments: [

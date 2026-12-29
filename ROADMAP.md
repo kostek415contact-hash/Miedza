@@ -22,7 +22,7 @@ W tej kolejności:
 - [x] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń (0.15, zasady z 2026). Do zrobienia: powiadomienia w telefonie, aktualizacja zasad na 2027.
 - [x] Zwierzęta: rejestr bydła i świń, terminy zgłoszeń IRZplus (bez wysyłania).
 - [x] Zwierzęta: plan budynków, karta sztuki, leczenie z karencją z rejestru leków, sprzedaż i padnięcie.
-- [x] Płodozmian: historia działek, propozycje następnej uprawy i sprawdzenie GAEC 7 (0.23.0), plan automatyczny z ustawieniami (0.24.0). Do zrobienia: terminy poplonów i wyłączenia dla gospodarstw z przewagą traw.
+- [x] Płodozmian: historia działek, propozycje następnej uprawy i sprawdzenie GAEC 7 (0.23.0), plan automatyczny z ustawieniami (0.24.0), dobór z danych gospodarstwa i terminy siewu (0.25.0). Do zrobienia: terminy poplonów i wyłączenia dla gospodarstw z przewagą traw.
 - [ ] Zwierzęta: własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie), stanowisko i kojec o różnej wielkości.
 - [ ] Eksport księgi zwierząt, owce i kozy.
 - [ ] Faktury i paragony: zdjęcie lub plik przy zakupie (środki, nawozy, pasze, leki), data, kwota, sprzedawca, wyszukiwanie; razem z magazynem i kosztami.

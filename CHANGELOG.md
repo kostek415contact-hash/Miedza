@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.25.0
+
+- Płodozmian układa się z danych gospodarstwa: zachowuje dotychczasowe proporcje upraw, uwzględnia glebę i zostawia sady oraz trwałe trawy.
+- Nie proponuje rzepaku ozimego ani jęczmienia ozimego po roślinach zbieranych za późno.
+
 ## 0.24.0
 
 - Płodozmian automatyczny: plan na 1–5 sezonów dla wszystkich działek, z własną kolejnością roślin albo dobieraniem przez aplikację.
