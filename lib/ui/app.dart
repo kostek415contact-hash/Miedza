@@ -131,6 +131,7 @@ class _ShellState extends State<_Shell> {
         ],
       );
       final colors = Theme.of(context).colorScheme;
+      final canAdd = canAddAnything(farm);
       final add = FloatingActionButton(
         tooltip: t('add.action'),
         backgroundColor: colors.tertiary,
@@ -148,7 +149,7 @@ class _ShellState extends State<_Shell> {
                 onDestinationSelected: select,
                 labelType: NavigationRailLabelType.all,
                 indicatorColor: colors.secondaryContainer,
-                leading: add,
+                leading: canAdd ? add : null,
                 destinations: [
                   for (final (icon, label) in _places)
                     NavigationRailDestination(
@@ -164,7 +165,7 @@ class _ShellState extends State<_Shell> {
       }
       return Scaffold(
         body: body,
-        floatingActionButton: add,
+        floatingActionButton: canAdd ? add : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: BottomAppBar(
           height: 72,

@@ -545,13 +545,15 @@ class _OtherUseFormState extends State<OtherUseForm> {
               ),
             ],
             _field(_reason, 'treatment.reason'),
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+            if (widget.farm.can('other_use'))
+              FilledButton(onPressed: _save, child: Text(t('action.save'))),
             if (old != null) ...[
               gap,
-              OutlinedButton(
-                onPressed: _delete,
-                child: Text(t('action.delete')),
-              ),
+              if (widget.farm.mayRemove('other_use'))
+                OutlinedButton(
+                  onPressed: _delete,
+                  child: Text(t('action.delete')),
+                ),
             ],
           ],
         ),

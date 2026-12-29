@@ -82,18 +82,20 @@ class PhotosPage extends StatelessWidget {
         body: PageBody(
           children: [
             if (hasCamera) ...[
-              FilledButton.icon(
-                onPressed: () => _add(context, takePhoto),
-                icon: const Icon(Icons.photo_camera),
-                label: Text(t('photo.take')),
-              ),
+              if (farm.can('photo'))
+                FilledButton.icon(
+                  onPressed: () => _add(context, takePhoto),
+                  icon: const Icon(Icons.photo_camera),
+                  label: Text(t('photo.take')),
+                ),
               gap,
             ],
-            OutlinedButton.icon(
-              onPressed: () => _add(context, pickPhoto),
-              icon: const Icon(Icons.folder_open),
-              label: Text(t('photo.pick')),
-            ),
+            if (farm.can('photo'))
+              OutlinedButton.icon(
+                onPressed: () => _add(context, pickPhoto),
+                icon: const Icon(Icons.folder_open),
+                label: Text(t('photo.pick')),
+              ),
             gap,
             Text(t('photo.not_arimr')),
             gap,
@@ -197,24 +199,26 @@ class _PhotoFormState extends State<PhotoForm> {
           decoration: InputDecoration(labelText: t('photo.note')),
         ),
         gap,
-        FilledButton(
-          onPressed: () {
-            widget.farm.savePhoto(
-              FieldPhoto(
-                id: x.id,
-                date: x.date,
-                parcelId: _parcel,
-                lat: x.lat,
-                lon: x.lon,
-                note: _note.text.trim(),
-              ),
-            );
-            Navigator.pop(context);
-          },
-          child: Text(t('action.save')),
-        ),
+        if (widget.farm.can('photo'))
+          FilledButton(
+            onPressed: () {
+              widget.farm.savePhoto(
+                FieldPhoto(
+                  id: x.id,
+                  date: x.date,
+                  parcelId: _parcel,
+                  lat: x.lat,
+                  lon: x.lon,
+                  note: _note.text.trim(),
+                ),
+              );
+              Navigator.pop(context);
+            },
+            child: Text(t('action.save')),
+          ),
         gap,
-        OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+        if (widget.farm.mayRemove('photo'))
+          OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
       ],
     ),
   );

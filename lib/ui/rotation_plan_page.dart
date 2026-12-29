@@ -268,11 +268,12 @@ class RotationPlanPage extends StatelessWidget {
             _open(context, farm, () => RotationSettingsPage(farm: farm)),
       ),
       gap,
-      FilledButton.icon(
-        icon: const Icon(Icons.check),
-        label: Text(t('rotation.save')),
-        onPressed: planned.isEmpty ? null : () => _save(context, planned),
-      ),
+      if (farm.can('crop'))
+        FilledButton.icon(
+          icon: const Icon(Icons.check),
+          label: Text(t('rotation.save')),
+          onPressed: planned.isEmpty ? null : () => _save(context, planned),
+        ),
     ];
   }
 
@@ -307,12 +308,14 @@ class RotationPlanPage extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(
-          t('rotation.compare', {
-            'money': fields > 0 && counted == fields
-                ? '${money.round()} zł'
-                : t('rotation.compare.no_prices'),
-            'humus': humus.toStringAsFixed(1),
-          }),
+          farm.seesMoney
+              ? t('rotation.compare', {
+                  'money': fields > 0 && counted == fields
+                      ? '${money.round()} zł'
+                      : t('rotation.compare.no_prices'),
+                  'humus': humus.toStringAsFixed(1),
+                })
+              : t('rotation.humus', {'value': humus.toStringAsFixed(1)}),
         ),
         trailing: chosen ? Icon(Icons.check, color: scheme.primary) : null,
         onTap: () => farm.setRotationRule('farm', {
@@ -763,14 +766,17 @@ class RotationSettingsPage extends StatelessWidget {
     Widget field(String name) => Expanded(
       child: _number('crop:$key', name, 'rotation.eco.$name', r[name] as num?),
     );
-    final profit = _profitOf(farm, key);
+    final profit = farm.seesMoney ? _profitOf(farm, key) : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         gap,
         Text(profit == null ? t(key) : '${t(key)}: ${profit.round()} zł/ha'),
         Row(
-          children: [field('yield'), const SizedBox(width: 8), field('price')],
+          children: [
+            field('yield'),
+            if (farm.seesMoney) ...[const SizedBox(width: 8), field('price')],
+          ],
         ),
         Row(
           children: [field('cost'), const SizedBox(width: 8), field('subsidy')],

@@ -365,11 +365,12 @@ class _RotationState extends State<RotationPage> {
         const SizedBox(height: 8),
         for (final (p, options) in free)
           if (options.isNotEmpty) _parcel(context, p, history[p.id]!, options),
-        FilledButton.icon(
-          icon: const Icon(Icons.check),
-          label: Text(t('rotation.add_chosen')),
-          onPressed: () => _add(context, chosen),
-        ),
+        if (widget.farm.can('crop'))
+          FilledButton.icon(
+            icon: const Icon(Icons.check),
+            label: Text(t('rotation.add_chosen')),
+            onPressed: () => _add(context, chosen),
+          ),
         gap,
         Text(t('rotation.advice_note'), style: theme.textTheme.bodySmall),
       ],

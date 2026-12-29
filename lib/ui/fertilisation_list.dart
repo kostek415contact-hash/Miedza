@@ -40,7 +40,8 @@ List<Widget> fertilisationList(BuildContext context, Farm farm) {
       ),
     ),
     gap,
-    FilledButton(onPressed: () => open(null), child: Text(t('fert.add'))),
+    if (farm.can('fertilisation'))
+      FilledButton(onPressed: () => open(null), child: Text(t('fert.add'))),
     gap,
     for (final (label, page) in [
       ('plan.title', PlanPage(farm: farm)),

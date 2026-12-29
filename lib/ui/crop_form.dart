@@ -435,7 +435,8 @@ class _CropFormState extends State<CropForm> {
               onChanged: (d) => setState(() => _sownOn = d),
             ),
             gap,
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+            if (widget.farm.can('crop'))
+              FilledButton(onPressed: _save, child: Text(t('action.save'))),
             if (crop != null) ...[
               gap,
               OutlinedButton(
@@ -449,7 +450,7 @@ class _CropFormState extends State<CropForm> {
                 child: Text(t('work.title')),
               ),
             ],
-            if (crop != null) ...[
+            if (crop != null && widget.farm.can('crop')) ...[
               gap,
               OutlinedButton.icon(
                 icon: const Icon(Icons.map_outlined),
@@ -465,28 +466,33 @@ class _CropFormState extends State<CropForm> {
             ],
             if (crop != null && !crop.ended) ...[
               gap,
-              OutlinedButton(
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        TreatmentForm(farm: widget.farm, cropId: crop.id),
+              if (widget.farm.can('treatment'))
+                OutlinedButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          TreatmentForm(farm: widget.farm, cropId: crop.id),
+                    ),
                   ),
+                  child: Text(t('treatment.add')),
                 ),
-                child: Text(t('treatment.add')),
-              ),
               gap,
-              OutlinedButton(
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => EndCropPage(farm: widget.farm, crop: crop),
+              if (widget.farm.can('crop') && widget.farm.can('work'))
+                OutlinedButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          EndCropPage(farm: widget.farm, crop: crop),
+                    ),
                   ),
+                  child: Text(t('crop.finish')),
                 ),
-                child: Text(t('crop.finish')),
-              ),
               gap,
-              if (widget.farm.canDeleteCrop(crop))
+              if (!widget.farm.mayRemove('crop'))
+                gap
+              else if (widget.farm.canDeleteCrop(crop))
                 OutlinedButton(
                   onPressed: _delete,
                   child: Text(t('action.delete')),
@@ -494,7 +500,7 @@ class _CropFormState extends State<CropForm> {
               else
                 Text(t('crop.has_treatments')),
             ],
-            if (crop != null && crop.ended) ...[
+            if (crop != null && crop.ended && widget.farm.can('crop')) ...[
               gap,
               OutlinedButton(
                 onPressed: () {

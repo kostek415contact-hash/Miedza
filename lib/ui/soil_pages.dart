@@ -47,10 +47,11 @@ class SoilPage extends StatelessWidget {
         appBar: AppBar(title: Text(t('soil.title'))),
         body: PageBody(
           children: [
-            FilledButton(
-              onPressed: () => _open(context, SoilForm(farm: farm)),
-              child: Text(t('soil.add')),
-            ),
+            if (farm.can('soil_test'))
+              FilledButton(
+                onPressed: () => _open(context, SoilForm(farm: farm)),
+                child: Text(t('soil.add')),
+              ),
             gap,
             if (tests.isEmpty)
               Text(t('soil.empty'), textAlign: TextAlign.center),
@@ -193,10 +194,15 @@ class _SoilFormState extends State<SoilForm> {
           _number(_p, 'soil.p2o5'),
           _number(_k, 'soil.k2o'),
           _number(_mg, 'soil.mg'),
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('soil_test'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (old != null) ...[
             gap,
-            OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('soil_test'))
+              OutlinedButton(
+                onPressed: _delete,
+                child: Text(t('action.delete')),
+              ),
           ],
         ],
       ),

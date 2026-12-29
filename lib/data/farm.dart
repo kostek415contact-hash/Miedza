@@ -51,6 +51,34 @@ class Farm extends ChangeNotifier {
     );
   }
 
+  /// What the account of this device may add or change. The server has the
+  /// last word; this only keeps the app from offering what it would refuse.
+  bool can(String kind) {
+    final role = store.local('role');
+    if (role.isEmpty || role == 'owner') return true;
+    return store.local('grants').split(',').contains(kind);
+  }
+
+  bool get isOwner => can('_owner');
+
+  bool mayRemove(String kind) =>
+      can(kind) && (can('_delete') || can('d:$kind'));
+
+  /// Whether the account gets such records at all.
+  bool sees(String kind) {
+    if (isOwner) return true;
+    final grants = store.local('grants').split(',');
+    if (kind == 'document') {
+      return grants.contains('_money') || grants.contains('document');
+    }
+    if (store.local('role') == 'viewer') return true;
+    // a server from before the levels names nothing: everything is shown
+    return grants.contains('v:$kind') || !grants.any((g) => g.startsWith('v:'));
+  }
+
+  /// Invoices, the warehouse, costs and prices.
+  bool get seesMoney => sees('document');
+
   final Store store;
   final DateTime Function() _clock;
   late int season;
@@ -245,6 +273,11 @@ class Farm extends ChangeNotifier {
   }
 
   /// Every file which belongs to a record: photos, scans and recordings.
+  /// Scans of invoices and receipts kept on this device.
+  List<File> get paperFiles => [
+    for (final x in papers) ?attachment(x.id, x.file),
+  ];
+
   Map<String, File> get files => {
     for (final x in photos) x.id: ?photoFile(x),
     for (final x in papers) x.id: ?attachment(x.id, x.file),

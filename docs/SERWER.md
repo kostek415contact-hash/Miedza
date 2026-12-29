@@ -38,9 +38,12 @@ Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
 
 ## Konta i role
 Właściciel dodaje konta w **Więcej → Zabezpieczenia → Konta** i ustawia role w
-**Role**. Uprawnień pilnuje serwer. Zmiana, której konto nie może wprowadzić,
-jest cofana na urządzeniu przy synchronizacji. Czytać wszystko może każde
-niezablokowane konto, także ceny i faktury.
+**Role**. Dla każdego działu rola ma: Brak, Podgląd, Edycja albo Edycja
+i usuwanie. Faktury, magazyn i koszty są domyślnie ukryte (Brak). Serwer nie
+wysyła kontu tego, czego nie może ono widzieć, i cofa niedozwolone zmiany.
+
+Ograniczenie: pliki zdjęć i nagrań z działów ustawionych na „Brak” aplikacja
+ukrywa, ale serwer chroni w ten sposób tylko skany faktur.
 
 ## Aktualizacje serwera
 Skrypt instalacyjny włącza je sam: co 10 minut serwer sprawdza ostatnie wydanie i

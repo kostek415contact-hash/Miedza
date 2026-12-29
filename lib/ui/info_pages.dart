@@ -110,10 +110,11 @@ class SettingsPage extends StatelessWidget {
           child: Text(t('backup.make')),
         ),
         gap,
-        OutlinedButton(
-          onPressed: () => restoreBackup(context, farm),
-          child: Text(t('backup.restore')),
-        ),
+        if (farm.isOwner)
+          OutlinedButton(
+            onPressed: () => restoreBackup(context, farm),
+            child: Text(t('backup.restore')),
+          ),
         gap,
         SwitchListTile(
           title: Text(t('update.at_start')),

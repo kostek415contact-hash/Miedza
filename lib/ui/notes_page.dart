@@ -23,11 +23,12 @@ class NotesPage extends StatelessWidget {
         appBar: AppBar(title: Text(t('note.title'))),
         body: PageBody(
           children: [
-            FilledButton.icon(
-              onPressed: () => openNote(context, farm),
-              icon: const Icon(Icons.mic),
-              label: Text(t('note.add')),
-            ),
+            if (farm.can('note'))
+              FilledButton.icon(
+                onPressed: () => openNote(context, farm),
+                icon: const Icon(Icons.mic),
+                label: Text(t('note.add')),
+              ),
             gap,
             if (notes.isEmpty)
               Text(t('note.empty'), textAlign: TextAlign.center),
@@ -212,10 +213,12 @@ class _NoteFormState extends State<NoteForm> {
             onChanged: (v) => _crop = v!,
           ),
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('note'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (widget.note != null) ...[
             gap,
-            TextButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('note'))
+              TextButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],
         ],
       ),

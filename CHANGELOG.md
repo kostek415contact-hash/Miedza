@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.40.0
+
+- Role: dla każdego działu Brak, Podgląd, Edycja albo Edycja i usuwanie.
+- Faktury, magazyn i koszty widzi tylko właściciel i rola, której to nadano.
+- Przyciski, których konto nie może użyć, są ukryte.
+- Po odebraniu dostępu dane znikają z urządzenia przy synchronizacji.
+
 ## 0.39.0
 
 - Konta pracowników: właściciel dodaje je w Więcej → Zabezpieczenia.

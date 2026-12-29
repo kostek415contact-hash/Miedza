@@ -322,6 +322,19 @@ class Store {
   void markSent(String cid) =>
       _db.execute('UPDATE changes SET sent = 1 WHERE cid = ?', [cid]);
 
+  /// Removes from this device what its account may no longer see. Changes not
+  /// sent yet stay.
+  void purge(List<String> kinds) => _transaction(() {
+    for (final kind in kinds) {
+      _db.execute('DELETE FROM changes WHERE kind = ? AND sent = 1', [kind]);
+      _db.execute(
+        'DELETE FROM records WHERE kind = ? AND rid NOT IN '
+        '(SELECT rid FROM changes WHERE kind = ?)',
+        [kind, kind],
+      );
+    }
+  });
+
   /// Takes back a change of this device which the account may not make.
   void refuse(ChangeSet c) => _transaction(() {
     _db.execute(

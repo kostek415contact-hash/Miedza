@@ -6,7 +6,7 @@ import '../l10n/strings.dart';
 import 'role_names.dart';
 import 'widgets.dart';
 
-/// The owner's roles: what each may add and whether it may remove.
+/// The owner's roles: how far each gets into every area.
 class RolesPage extends StatefulWidget {
   const RolesPage({super.key, required this.sync});
 
@@ -18,7 +18,7 @@ class RolesPage extends StatefulWidget {
 
 class _RolesPageState extends State<RolesPage> {
   final _name = TextEditingController();
-  final _areas = <String>{};
+  final _levels = <String, Level>{};
   Map<String, Set<String>> _roles = {};
   String? _editing, _message;
   bool _busy = false;
@@ -26,6 +26,9 @@ class _RolesPageState extends State<RolesPage> {
   @override
   void initState() {
     super.initState();
+    for (final area in roleAreas.keys) {
+      _levels[area] = _initial(area);
+    }
     _run(_load);
   }
 
@@ -63,21 +66,23 @@ class _RolesPageState extends State<RolesPage> {
     }
   }
 
+  /// A new role sees what every account saw before, without invoices.
+  static Level _initial(String area) =>
+      area == 'papers' ? Level.none : Level.view;
+
   void _edit(String? role) => setState(() {
     _editing = role;
     _name.text = role == null ? '' : roleName(role);
-    _areas
-      ..clear()
-      ..addAll([
-        if (role != null)
-          for (final e in roleAreas.entries)
-            if (e.value.any(_roles[role]!.contains)) e.key,
-      ]);
+    for (final area in roleAreas.keys) {
+      _levels[area] = role == null
+          ? _initial(area)
+          : levelOf(area, _roles[role]!);
+    }
     _message = null;
   });
 
   Future<void> _save() => _run(() async {
-    if (_areas.every((a) => a == 'delete')) {
+    if (_levels.values.every((l) => l == Level.none)) {
       throw const FormatException('roles.no_area');
     }
     // a new name equal to an existing one would silently change that role
@@ -89,7 +94,7 @@ class _RolesPageState extends State<RolesPage> {
       throw const FormatException('roles.exists');
     }
     await widget.sync.saveRole(name, {
-      for (final area in _areas) ...roleAreas[area]!,
+      for (final e in _levels.entries) ...levelKinds(e.key, e.value),
     });
     await _load();
     _edit(null);
@@ -120,9 +125,10 @@ class _RolesPageState extends State<RolesPage> {
               title: Text(roleName(role)),
               subtitle: Text(
                 [
-                  for (final e in roleAreas.entries)
-                    if (e.value.any(_roles[role]!.contains))
-                      t('roles.area.${e.key}'),
+                  for (final area in roleAreas.keys)
+                    if (levelOf(area, _roles[role]!) case final level
+                        when level != Level.none)
+                      '${t('roles.area.$area')}: ${t('roles.level.${level.name}')}',
                 ].join(', '),
               ),
               trailing: const Icon(Icons.edit_outlined),
@@ -142,13 +148,32 @@ class _RolesPageState extends State<RolesPage> {
               decoration: InputDecoration(labelText: t('roles.name')),
             ),
           for (final area in roleAreas.keys)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t('roles.area.$area')),
-              value: _areas.contains(area),
-              onChanged: (v) =>
-                  setState(() => v! ? _areas.add(area) : _areas.remove(area)),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t('roles.area.$area')),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final level in Level.values)
+                          ChoiceChip(
+                            label: Text(t('roles.level.${level.name}')),
+                            selected: _levels[area] == level,
+                            onSelected: (_) =>
+                                setState(() => _levels[area] = level),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
+          gap,
           FilledButton(
             onPressed: _busy ? null : _save,
             child: Text(t('action.save')),

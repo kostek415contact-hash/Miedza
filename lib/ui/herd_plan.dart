@@ -104,6 +104,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
 
   /// Moves [a] after it is confirmed; a single place that is taken swaps.
   Future<void> _move(Animal a, Building b, String place) async {
+    if (!farm.can('animal')) return setState(() => _moving = null);
     if (a.building == b.id && a.place == place) {
       setState(() => _moving = null);
       return;
@@ -138,7 +139,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       t('herd.move.confirm'),
     );
     if (!mounted) return;
-    if (yes) {
+    if (yes && farm.can('animal')) {
       if (other != null) farm.saveAnimal(other.at(a.building, a.place));
       farm.saveAnimal(a.at(b.id, place));
     }
@@ -233,10 +234,12 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton(
-                onPressed: () => _edit(null, species),
-                child: Text(t(key)),
-              ),
+              child: !(widget.farm.can('building'))
+                  ? const SizedBox()
+                  : OutlinedButton(
+                      onPressed: () => _edit(null, species),
+                      child: Text(t(key)),
+                    ),
             ),
           ),
       ],
@@ -449,10 +452,12 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       Row(
         children: [
           Expanded(
-            child: OutlinedButton(
-              onPressed: () => _edit(b, b.species),
-              child: Text(t('herd.building.edit')),
-            ),
+            child: !(widget.farm.can('building'))
+                ? const SizedBox()
+                : OutlinedButton(
+                    onPressed: () => _edit(b, b.species),
+                    child: Text(t('herd.building.edit')),
+                  ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -524,19 +529,21 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                         : t('animal.by', {'date': formatDate(e.reportBy!)}),
                   ].join('\n'),
                 ),
-                trailing: IconButton(
-                  tooltip: t('herd.undo'),
-                  icon: const Icon(Icons.undo),
-                  onPressed: () async {
-                    final yes = await confirm(
-                      context,
-                      t('herd.undo'),
-                      t('herd.undo.question'),
-                      t('herd.undo'),
-                    );
-                    if (yes) farm.returnAnimal(a);
-                  },
-                ),
+                trailing: !(widget.farm.mayRemove('animal'))
+                    ? null
+                    : IconButton(
+                        tooltip: t('herd.undo'),
+                        icon: const Icon(Icons.undo),
+                        onPressed: () async {
+                          final yes = await confirm(
+                            context,
+                            t('herd.undo'),
+                            t('herd.undo.question'),
+                            t('herd.undo'),
+                          );
+                          if (yes) farm.returnAnimal(a);
+                        },
+                      ),
               ),
             ),
       ],
@@ -747,42 +754,44 @@ class _BuildingFormState extends State<BuildingForm> {
         _count('herd.building.pens', _pens, 0, 40, (v) => _pens = v),
         _count('herd.building.pen_size', _penSize, 1, 200, (v) => _penSize = v),
         gap,
-        FilledButton(
-          onPressed: () {
-            final name = _name.text.trim();
-            final b = Building(
-              id: old?.id ?? Store.newId(),
-              name: name.isEmpty
-                  ? t(_cattle ? 'herd.barn' : 'herd.piggery')
-                  : name,
-              species: widget.species,
-              rows: _rows,
-              perRow: _perRow,
-              crates: _crates,
-              pens: _pens,
-              penSize: _penSize,
-            );
-            widget.farm.saveBuilding(b);
-            Navigator.pop(context, b.id);
-          },
-          child: Text(t('action.save')),
-        ),
+        if (widget.farm.can('building'))
+          FilledButton(
+            onPressed: () {
+              final name = _name.text.trim();
+              final b = Building(
+                id: old?.id ?? Store.newId(),
+                name: name.isEmpty
+                    ? t(_cattle ? 'herd.barn' : 'herd.piggery')
+                    : name,
+                species: widget.species,
+                rows: _rows,
+                perRow: _perRow,
+                crates: _crates,
+                pens: _pens,
+                penSize: _penSize,
+              );
+              widget.farm.saveBuilding(b);
+              Navigator.pop(context, b.id);
+            },
+            child: Text(t('action.save')),
+          ),
         if (old != null) ...[
           gap,
-          OutlinedButton(
-            onPressed: () async {
-              final yes = await confirm(
-                context,
-                t('action.delete'),
-                t('herd.building.delete'),
-                t('action.delete'),
-              );
-              if (!yes || !context.mounted) return;
-              widget.farm.deleteBuilding(old!.id);
-              Navigator.pop(context);
-            },
-            child: Text(t('action.delete')),
-          ),
+          if (widget.farm.mayRemove('building'))
+            OutlinedButton(
+              onPressed: () async {
+                final yes = await confirm(
+                  context,
+                  t('action.delete'),
+                  t('herd.building.delete'),
+                  t('action.delete'),
+                );
+                if (!yes || !context.mounted) return;
+                widget.farm.deleteBuilding(old!.id);
+                Navigator.pop(context);
+              },
+              child: Text(t('action.delete')),
+            ),
         ],
       ],
     ),

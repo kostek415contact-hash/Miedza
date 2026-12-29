@@ -165,12 +165,13 @@ class _EndCropPageState extends State<EndCropPage> {
           crops: [widget.crop],
           date: _date,
         ),
-        FilledButton(
-          onPressed: _tooEarly ? null : _finish,
-          child: Text(
-            t(_how == EndKind.harvest && !_end ? 'end.save' : 'crop.finish'),
+        if (widget.farm.can('crop') && widget.farm.can('work'))
+          FilledButton(
+            onPressed: _tooEarly ? null : _finish,
+            child: Text(
+              t(_how == EndKind.harvest && !_end ? 'end.save' : 'crop.finish'),
+            ),
           ),
-        ),
       ],
     ),
   );

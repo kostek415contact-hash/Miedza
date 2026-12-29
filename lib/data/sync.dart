@@ -46,6 +46,42 @@ const _grants = '/api/collections/grants/records';
 const fixedRoles = ['owner', 'viewer', 'blocked'];
 
 /// What a role may be allowed to add, by the area of the app.
+/// How far a role gets into an area.
+enum Level { none, view, edit, delete }
+
+/// The grants which give [level] in [area]. Invoices are seen through
+/// "_money", kept from before the levels.
+Set<String> levelKinds(String area, Level level) => {
+  for (final kind in roleAreas[area]!) ...[
+    if (level.index >= Level.view.index)
+      kind == 'document' ? '_money' : 'v:$kind',
+    if (level.index >= Level.edit.index) kind,
+    if (level == Level.delete) 'd:$kind',
+  ],
+};
+
+Level levelOf(String area, Set<String> kinds) {
+  final own = roleAreas[area]!;
+  final edits = own.any(kinds.contains);
+  if (own.any((k) => kinds.contains('d:$k')) ||
+      edits && kinds.contains('_delete')) {
+    return Level.delete;
+  }
+  if (edits) return Level.edit;
+  return own.any((k) => kinds.contains(k == 'document' ? '_money' : 'v:$k'))
+      ? Level.view
+      : Level.none;
+}
+
+/// What the server is told about a grant.
+Map<String, String> _grantRow(String role, String kind) => {
+  'role': role,
+  'kind': kind,
+  if (kind.startsWith('v:')) 'sees': kind.substring(2),
+  if (kind == '_money') 'sees': 'document',
+  if (kind.startsWith('d:')) 'removes': kind.substring(2),
+};
+
 const roleAreas = <String, List<String>>{
   'field': ['treatment', 'fertilisation', 'work', 'other_use'],
   'animals': ['animal', 'animal_event', 'vet_treatment'],
@@ -56,7 +92,6 @@ const roleAreas = <String, List<String>>{
   'papers': ['document'],
   'machines': ['machine'],
   'farm': ['declaration', 'certificate'],
-  'delete': ['_delete'],
 };
 
 bool validRoleName(String name) =>
@@ -286,6 +321,7 @@ class Sync {
         _store.setLocal('kinds', kinds);
       }
       try {
+        await _rights();
         await _import(result);
         await _pull(result);
         // only the owner may bring a removed parcel or crop back
@@ -475,7 +511,7 @@ class Sync {
             server,
             _photos,
             token,
-            {'rid': id},
+            {'rid': id, if (_private(id)) 'private': 'true'},
             file.uri.pathSegments.last,
             file.readAsBytesSync(),
           );
@@ -516,6 +552,9 @@ class Sync {
     }
     if (changed) farm.reload();
   }
+
+  /// The scan of an invoice is hidden together with the invoice.
+  bool _private(String id) => _store.record('document', id) != null;
 
   bool _removed(String id) =>
       _withFiles.any((kind) => _store.record(kind, id)?.deleted == true);
@@ -602,6 +641,40 @@ class Sync {
     return true;
   }
 
+  /// Learns what the role may do now. When that changed, everything is read
+  /// again and what may no longer be seen leaves the device.
+  Future<void> _rights() async {
+    var now = '';
+    if (!isOwner) {
+      try {
+        final kinds = [
+          for (final x in await _grantRows(role)) x['kind'] as String,
+        ]..sort();
+        now = kinds.join(',');
+      } on ServerException catch (e) {
+        if (e.status != 404) rethrow;
+      }
+    }
+    final seen = '$role $now';
+    if (_store.local('rights') == seen) return;
+    final before = _store.local('rights').isNotEmpty;
+    _store.setLocal('grants', now);
+    _store.setLocal('rights', seen);
+    final hidden = [
+      for (final kinds in roleAreas.values)
+        for (final kind in kinds)
+          if (!farm.sees(kind)) kind,
+    ];
+    if (hidden.contains('document')) {
+      for (final file in farm.paperFiles) {
+        if (file.existsSync()) file.deleteSync();
+      }
+    }
+    _store.purge(hidden);
+    if (before) _store.setLocal('cursor', '');
+    farm.reload();
+  }
+
   /// Accounts of the farm; only the owner gets more than the own one.
   Future<List<Account>> accounts() async {
     await unlock();
@@ -654,11 +727,7 @@ class Sync {
         if (!kinds.contains(x['kind']))
           {'method': 'DELETE', 'url': '$_grants/${x['id']}'},
       for (final kind in kinds.difference(had))
-        {
-          'method': 'POST',
-          'url': _grants,
-          'body': {'role': role, 'kind': kind},
-        },
+        {'method': 'POST', 'url': _grants, 'body': _grantRow(role, kind)},
     ];
     if (requests.isEmpty) return;
     await _call('POST', '/api/batch', body: {'requests': requests});

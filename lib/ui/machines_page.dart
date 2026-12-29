@@ -28,11 +28,12 @@ class MachinesPage extends StatelessWidget {
         appBar: AppBar(title: Text(t('machine.title'))),
         body: PageBody(
           children: [
-            FilledButton.icon(
-              onPressed: () => _open(context),
-              icon: const Icon(Icons.add),
-              label: Text(t('machine.add')),
-            ),
+            if (farm.can('machine'))
+              FilledButton.icon(
+                onPressed: () => _open(context),
+                icon: const Icon(Icons.add),
+                label: Text(t('machine.add')),
+              ),
             gap,
             if (machines.isEmpty)
               Text(t('machine.empty'), textAlign: TextAlign.center),
@@ -219,10 +220,12 @@ class _MachineFormState extends State<MachineForm> {
               ),
           ],
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('machine'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (widget.machine != null) ...[
             gap,
-            TextButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('machine'))
+              TextButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],
         ],
       ),

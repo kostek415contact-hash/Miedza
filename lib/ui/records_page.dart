@@ -61,15 +61,17 @@ class _RecordsPageState extends State<RecordsPage> {
           else if (_tab == 1)
             ...fertilisationList(context, farm)
           else ...[
-            FilledButton(
-              onPressed: () => _open(context, TreatmentForm(farm: farm)),
-              child: Text(t('treatment.add')),
-            ),
+            if (farm.can('treatment'))
+              FilledButton(
+                onPressed: () => _open(context, TreatmentForm(farm: farm)),
+                child: Text(t('treatment.add')),
+              ),
             gap,
-            OutlinedButton(
-              onPressed: () => _open(context, OtherUseForm(farm: farm)),
-              child: Text(t('use.add')),
-            ),
+            if (farm.can('other_use'))
+              OutlinedButton(
+                onPressed: () => _open(context, OtherUseForm(farm: farm)),
+                child: Text(t('use.add')),
+              ),
             gap,
             if (treatments.isEmpty && farm.otherUses.isEmpty)
               Text(t('records.empty'), textAlign: TextAlign.center)

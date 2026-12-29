@@ -265,44 +265,52 @@ class _ParcelFormState extends State<ParcelForm> {
             onChanged: (v) => setState(() => _slope = v),
           ),
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('parcel'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (p != null) ...[
             gap,
-            OutlinedButton.icon(
-              icon: const Icon(Icons.call_split),
-              label: Text(t('split.open')),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      SplitParcelPage(farm: widget.farm, parcel: p!),
-                ),
-              ),
-            ),
-            gap,
-            OutlinedButton.icon(
-              icon: const Icon(Icons.crop),
-              label: Text(t('cut.open')),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CutPage(farm: widget.farm, parcel: p!),
-                ),
-              ),
-            ),
-            if (widget.farm.parcels.length > 1) ...[
-              gap,
+            if (widget.farm.can('parcel') && widget.farm.can('crop'))
               OutlinedButton.icon(
-                icon: const Icon(Icons.call_merge),
-                label: Text(t('merge.open')),
+                icon: const Icon(Icons.call_split),
+                label: Text(t('split.open')),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) =>
-                        MergeParcelsPage(farm: widget.farm, parcel: p!),
+                        SplitParcelPage(farm: widget.farm, parcel: p!),
                   ),
                 ),
               ),
+            gap,
+            if (widget.farm.can('parcel') && widget.farm.can('crop'))
+              OutlinedButton.icon(
+                icon: const Icon(Icons.crop),
+                label: Text(t('cut.open')),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CutPage(farm: widget.farm, parcel: p!),
+                  ),
+                ),
+              ),
+            if (widget.farm.parcels.length > 1) ...[
+              gap,
+              if (widget.farm.can('parcel') && widget.farm.can('crop'))
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.call_merge),
+                  label: Text(t('merge.open')),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          MergeParcelsPage(farm: widget.farm, parcel: p!),
+                    ),
+                  ),
+                ),
             ],
             gap,
-            OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('parcel'))
+              OutlinedButton(
+                onPressed: _delete,
+                child: Text(t('action.delete')),
+              ),
           ],
         ],
       ),

@@ -225,7 +225,8 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
             ),
           ),
         gap,
-        FilledButton(onPressed: _save, child: Text(t('import.save'))),
+        if (widget.farm.can('parcel') && widget.farm.can('crop'))
+          FilledButton(onPressed: _save, child: Text(t('import.save'))),
       ],
     ),
   );

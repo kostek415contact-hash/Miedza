@@ -569,7 +569,8 @@ class _TreatmentFormState extends State<TreatmentForm> {
               validator: _required,
             ),
           ),
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('treatment'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (old != null) ...[
             gap,
             OutlinedButton(
@@ -582,7 +583,11 @@ class _TreatmentFormState extends State<TreatmentForm> {
               child: Text(t('treatment.repeat')),
             ),
             gap,
-            OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('treatment'))
+              OutlinedButton(
+                onPressed: _delete,
+                child: Text(t('action.delete')),
+              ),
           ],
         ],
       ),

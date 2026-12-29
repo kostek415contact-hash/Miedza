@@ -153,23 +153,28 @@ class WorkPage extends StatelessWidget {
                 ),
               ),
             gap,
-            FilledButton(
-              onPressed: () =>
-                  _open(context, WorkForm(farm: farm, cropId: cropId)),
-              child: Text(t('work.add')),
-            ),
+            if (farm.can('work'))
+              FilledButton(
+                onPressed: () =>
+                    _open(context, WorkForm(farm: farm, cropId: cropId)),
+                child: Text(t('work.add')),
+              ),
             gap,
-            OutlinedButton(
-              onPressed: () =>
-                  _open(context, TreatmentForm(farm: farm, cropId: cropId)),
-              child: Text(t('treatment.add')),
-            ),
+            if (farm.can('treatment'))
+              OutlinedButton(
+                onPressed: () =>
+                    _open(context, TreatmentForm(farm: farm, cropId: cropId)),
+                child: Text(t('treatment.add')),
+              ),
             gap,
-            OutlinedButton(
-              onPressed: () =>
-                  _open(context, FertilisationForm(farm: farm, cropId: cropId)),
-              child: Text(t('fert.add')),
-            ),
+            if (farm.can('fertilisation'))
+              OutlinedButton(
+                onPressed: () => _open(
+                  context,
+                  FertilisationForm(farm: farm, cropId: cropId),
+                ),
+                child: Text(t('fert.add')),
+              ),
           ],
         ),
       );
@@ -474,10 +479,12 @@ class _WorkFormState extends State<WorkForm> {
           crops: _crops,
           date: _date,
         ),
-        FilledButton(onPressed: _save, child: Text(t('action.save'))),
+        if (widget.farm.can('work'))
+          FilledButton(onPressed: _save, child: Text(t('action.save'))),
         if (w != null) ...[
           gap,
-          OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
+          if (widget.farm.mayRemove('work'))
+            OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
         ],
       ],
     ),

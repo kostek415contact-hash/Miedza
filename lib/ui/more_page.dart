@@ -78,32 +78,38 @@ class MorePage extends StatelessWidget {
               ),
               tile('spread', null, 'plan.title', () => PlanPage(farm: farm)),
               tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
-              tile(
-                '',
-                Icons.inventory_2_outlined,
-                'stock.title',
-                () => WarehousePage(farm: farm),
-              ),
-              tile(
-                '',
-                Icons.receipt_long,
-                'paper.title',
-                () => DocumentsPage(farm: farm),
-              ),
-              tile(
-                '',
-                Icons.savings_outlined,
-                'profit.title',
-                () => ProfitPage(farm: farm),
-              ),
-              tile(
-                '',
-                Icons.agriculture,
-                'machine.title',
-                () => MachinesPage(farm: farm),
-              ),
-              tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
-              tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
+              if (farm.seesMoney)
+                tile(
+                  '',
+                  Icons.inventory_2_outlined,
+                  'stock.title',
+                  () => WarehousePage(farm: farm),
+                ),
+              if (farm.seesMoney)
+                tile(
+                  '',
+                  Icons.receipt_long,
+                  'paper.title',
+                  () => DocumentsPage(farm: farm),
+                ),
+              if (farm.seesMoney)
+                tile(
+                  '',
+                  Icons.savings_outlined,
+                  'profit.title',
+                  () => ProfitPage(farm: farm),
+                ),
+              if (farm.sees('machine'))
+                tile(
+                  '',
+                  Icons.agriculture,
+                  'machine.title',
+                  () => MachinesPage(farm: farm),
+                ),
+              if (farm.sees('note'))
+                tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
+              if (farm.sees('photo'))
+                tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
               tile(
                 'harvest',
                 null,

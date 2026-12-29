@@ -144,11 +144,12 @@ class _DocumentsPageState extends State<DocumentsPage> {
         appBar: AppBar(title: Text(t('paper.title'))),
         body: PageBody(
           children: [
-            FilledButton.icon(
-              onPressed: () => openPaper(context, farm),
-              icon: const Icon(Icons.add),
-              label: Text(t('paper.add')),
-            ),
+            if (farm.can('document'))
+              FilledButton.icon(
+                onPressed: () => openPaper(context, farm),
+                icon: const Icon(Icons.add),
+                label: Text(t('paper.add')),
+              ),
             gap,
             if (all.any((p) => p.kind != PaperKind.count)) ...[
               OutlinedButton.icon(
@@ -680,10 +681,12 @@ class _DocumentFormState extends State<DocumentForm> {
             ),
           ],
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('document'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (widget.paper != null) ...[
             gap,
-            TextButton(onPressed: _delete, child: Text(t('action.delete'))),
+            if (widget.farm.mayRemove('document'))
+              TextButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],
         ],
       ),

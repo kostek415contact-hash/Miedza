@@ -204,19 +204,20 @@ class _DeclarationFormState extends State<DeclarationForm> {
                 setState(() => v! ? _chosen.add(s) : _chosen.remove(s)),
           ),
         gap,
-        FilledButton(
-          onPressed: () {
-            widget.farm.saveDeclaration(
-              Declaration(
-                season: widget.declaration.season,
-                parcelId: widget.declaration.parcelId,
-                schemes: _chosen,
-              ),
-            );
-            Navigator.pop(context);
-          },
-          child: Text(t('action.save')),
-        ),
+        if (widget.farm.can('declaration'))
+          FilledButton(
+            onPressed: () {
+              widget.farm.saveDeclaration(
+                Declaration(
+                  season: widget.declaration.season,
+                  parcelId: widget.declaration.parcelId,
+                  schemes: _chosen,
+                ),
+              );
+              Navigator.pop(context);
+            },
+            child: Text(t('action.save')),
+          ),
       ],
     ),
   );
@@ -234,10 +235,11 @@ class CertificatesPage extends StatelessWidget {
       appBar: AppBar(title: Text(t('cert.title'))),
       body: PageBody(
         children: [
-          FilledButton(
-            onPressed: () => _open(context, CertificateForm(farm: farm)),
-            child: Text(t('cert.add')),
-          ),
+          if (farm.can('certificate'))
+            FilledButton(
+              onPressed: () => _open(context, CertificateForm(farm: farm)),
+              child: Text(t('cert.add')),
+            ),
           gap,
           for (final c in farm.certificates)
             Card(
@@ -310,36 +312,38 @@ class _CertificateFormState extends State<CertificateForm> {
           decoration: InputDecoration(labelText: t('cert.name')),
         ),
         gap,
-        FilledButton(
-          onPressed: () {
-            widget.farm.saveCertificate(
-              Certificate(
-                id: old?.id ?? Store.newId(),
-                kind: _kind,
-                date: _date,
-                name: _name.text.trim(),
-              ),
-            );
-            Navigator.pop(context);
-          },
-          child: Text(t('action.save')),
-        ),
-        if (old != null) ...[
-          gap,
-          OutlinedButton(
-            onPressed: () async {
-              final yes = await confirm(
-                context,
-                t('action.delete'),
-                t('cert.confirm_delete'),
-                t('action.delete'),
+        if (widget.farm.can('certificate'))
+          FilledButton(
+            onPressed: () {
+              widget.farm.saveCertificate(
+                Certificate(
+                  id: old?.id ?? Store.newId(),
+                  kind: _kind,
+                  date: _date,
+                  name: _name.text.trim(),
+                ),
               );
-              if (!yes || !context.mounted) return;
-              widget.farm.deleteCertificate(old!.id);
               Navigator.pop(context);
             },
-            child: Text(t('action.delete')),
+            child: Text(t('action.save')),
           ),
+        if (old != null) ...[
+          gap,
+          if (widget.farm.mayRemove('certificate'))
+            OutlinedButton(
+              onPressed: () async {
+                final yes = await confirm(
+                  context,
+                  t('action.delete'),
+                  t('cert.confirm_delete'),
+                  t('action.delete'),
+                );
+                if (!yes || !context.mounted) return;
+                widget.farm.deleteCertificate(old!.id);
+                Navigator.pop(context);
+              },
+              child: Text(t('action.delete')),
+            ),
         ],
       ],
     ),

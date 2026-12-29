@@ -129,7 +129,8 @@ class AnimalCardPage extends StatelessWidget {
                 onPressed: () => Navigator.pop(context, 'show'),
                 child: Text(t('herd.show')),
               ),
-            if (farm.buildings.any((b) => b.species == a.kind.species))
+            if (farm.can('animal') &&
+                farm.buildings.any((b) => b.species == a.kind.species))
               OutlinedButton(
                 onPressed: () => Navigator.pop(context, 'move'),
                 child: Text(t('herd.move')),
@@ -150,35 +151,36 @@ class AnimalCardPage extends StatelessWidget {
           for (final e in plan) row('herd.next.${e.what}', formatDate(e.date)),
           Text(t('herd.estimate')),
           gap,
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (label, field) in [
-                ('herd.field.heat', 'heat'),
-                ('herd.field.bred', 'bred'),
-                (pig ? 'herd.farrowed' : 'herd.calved', 'calved'),
-              ])
-                OutlinedButton(
-                  onPressed: () async {
-                    final day = await _pickDay(context, farm.today);
-                    if (day == null) return;
-                    final iso = day.toIso8601String().substring(0, 10);
-                    farm.saveAnimal(
-                      a.change({
-                        'heat': null,
-                        'bred': null,
-                        'calved': null,
-                        field: iso,
-                        if (field == 'calved')
-                          'kind': (pig ? HerdKind.sow : HerdKind.cow).name,
-                      }),
-                    );
-                  },
-                  child: Text(t(label)),
-                ),
-            ],
-          ),
+          if (farm.can('animal'))
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (label, field) in [
+                  ('herd.field.heat', 'heat'),
+                  ('herd.field.bred', 'bred'),
+                  (pig ? 'herd.farrowed' : 'herd.calved', 'calved'),
+                ])
+                  OutlinedButton(
+                    onPressed: () async {
+                      final day = await _pickDay(context, farm.today);
+                      if (day == null) return;
+                      final iso = day.toIso8601String().substring(0, 10);
+                      farm.saveAnimal(
+                        a.change({
+                          'heat': null,
+                          'bred': null,
+                          'calved': null,
+                          field: iso,
+                          if (field == 'calved')
+                            'kind': (pig ? HerdKind.sow : HerdKind.cow).name,
+                        }),
+                      );
+                    },
+                    child: Text(t(label)),
+                  ),
+              ],
+            ),
         ]),
       if (!a.kind.group)
         box([
@@ -191,8 +193,9 @@ class AnimalCardPage extends StatelessWidget {
                 ChoiceChip(
                   label: Text(t('herd.tag.${s.name}')),
                   selected: a.tagState == s,
-                  onSelected: (_) =>
-                      farm.saveAnimal(a.change({'tag_state': s.name})),
+                  onSelected: !farm.can('animal')
+                      ? null
+                      : (_) => farm.saveAnimal(a.change({'tag_state': s.name})),
                 ),
             ],
           ),
@@ -217,48 +220,53 @@ class AnimalCardPage extends StatelessWidget {
                   t('herd.meat_until', {'date': formatDate(d)}),
               ].where((s) => s.isNotEmpty).join('\n'),
             ),
-            trailing: IconButton(
-              tooltip: t('action.delete'),
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () async {
-                final yes = await confirm(
-                  context,
-                  t('action.delete'),
-                  t('herd.health.delete'),
-                  t('action.delete'),
-                );
-                if (yes) farm.deleteTreating(x.id);
-              },
-            ),
+            trailing: !(farm.mayRemove('vet_treatment'))
+                ? null
+                : IconButton(
+                    tooltip: t('action.delete'),
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      final yes = await confirm(
+                        context,
+                        t('action.delete'),
+                        t('herd.health.delete'),
+                        t('action.delete'),
+                      );
+                      if (yes) farm.deleteTreating(x.id);
+                    },
+                  ),
           ),
-        FilledButton(
-          onPressed: () => _open(context, TreatingForm(farm: farm, animal: a)),
-          child: Text(t('herd.health.add')),
-        ),
+        if (farm.can('vet_treatment'))
+          FilledButton(
+            onPressed: () =>
+                _open(context, TreatingForm(farm: farm, animal: a)),
+            child: Text(t('herd.health.add')),
+          ),
       ]),
-      box([
-        head('herd.leave'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final kind in [AnimalKind.sale, AnimalKind.death])
-              OutlinedButton(
-                onPressed: () async {
-                  final done = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute<bool>(
-                      builder: (_) =>
-                          LeaveForm(farm: farm, animal: a, kind: kind),
-                    ),
-                  );
-                  if (done == true && context.mounted) Navigator.pop(context);
-                },
-                child: Text(t('animal.kind.${kind.name}')),
-              ),
-          ],
-        ),
-      ], color: colors.surfaceContainerHigh),
+      if (farm.can('animal') && farm.can('animal_event'))
+        box([
+          head('herd.leave'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final kind in [AnimalKind.sale, AnimalKind.death])
+                OutlinedButton(
+                  onPressed: () async {
+                    final done = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute<bool>(
+                        builder: (_) =>
+                            LeaveForm(farm: farm, animal: a, kind: kind),
+                      ),
+                    );
+                    if (done == true && context.mounted) Navigator.pop(context);
+                  },
+                  child: Text(t('animal.kind.${kind.name}')),
+                ),
+            ],
+          ),
+        ], color: colors.surfaceContainerHigh),
     ];
   }
 }
@@ -390,23 +398,25 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
         gap,
         Text(t('herd.register_note')),
         gap,
-        FilledButton(onPressed: _save, child: Text(t('action.save'))),
+        if (widget.farm.can('animal'))
+          FilledButton(onPressed: _save, child: Text(t('action.save'))),
         if (old != null) ...[
           gap,
-          OutlinedButton(
-            onPressed: () async {
-              final yes = await confirm(
-                context,
-                t('herd.card.delete'),
-                t('herd.card.delete.question'),
-                t('action.delete'),
-              );
-              if (!yes || !context.mounted) return;
-              widget.farm.deleteAnimal(old!.id);
-              Navigator.pop(context);
-            },
-            child: Text(t('herd.card.delete')),
-          ),
+          if (widget.farm.mayRemove('animal'))
+            OutlinedButton(
+              onPressed: () async {
+                final yes = await confirm(
+                  context,
+                  t('herd.card.delete'),
+                  t('herd.card.delete.question'),
+                  t('action.delete'),
+                );
+                if (!yes || !context.mounted) return;
+                widget.farm.deleteAnimal(old!.id);
+                Navigator.pop(context);
+              },
+              child: Text(t('herd.card.delete')),
+            ),
         ],
       ],
     ),
@@ -668,7 +678,8 @@ class _TreatingFormState extends State<TreatingForm> {
           if (preview.meatUntil case final d?)
             Text(t('herd.meat_until', {'date': formatDate(d)})),
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('vet_treatment'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
         ],
       ),
     );
@@ -770,7 +781,8 @@ class _LeaveFormState extends State<LeaveForm> {
             ),
           ),
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (widget.farm.can('animal_event') && widget.farm.can('animal'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
         ],
       ),
     );

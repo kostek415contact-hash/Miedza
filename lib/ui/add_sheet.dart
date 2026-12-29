@@ -28,12 +28,37 @@ const workIcons = {
 };
 
 /// "What did you do?": every kind of entry one tap away.
+/// The kind of record an entry of the sheet writes.
+String _kind(Object value) => switch (value) {
+  'spray' => 'treatment',
+  'fertilisation' => 'fertilisation',
+  'animal' => 'animal_event',
+  'photo' => 'photo',
+  'paper' => 'document',
+  'note' => 'note',
+  _ => 'work',
+};
+
+/// A harvest also closes the crop.
+bool _allowed(Farm farm, Object value) =>
+    farm.can(_kind(value)) && (value != WorkKind.harvest || farm.can('crop'));
+
+bool canAddAnything(Farm farm) => [
+  'spray',
+  'fertilisation',
+  'animal',
+  'photo',
+  'paper',
+  'note',
+  WorkKind.other,
+].any((v) => _allowed(farm, v));
+
 Future<void> showAddSheet(BuildContext context, Farm farm) async {
   final choice = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => const _AddSheet(),
+    builder: (context) => _AddSheet(farm),
   );
   if (choice == null || !context.mounted) return;
   void open(Widget page) =>
@@ -97,7 +122,9 @@ Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
 }
 
 class _AddSheet extends StatelessWidget {
-  const _AddSheet();
+  const _AddSheet(this.farm);
+
+  final Farm farm;
 
   @override
   Widget build(BuildContext context) {
@@ -123,11 +150,12 @@ class _AddSheet extends StatelessWidget {
             TileGrid(
               children: [
                 for (final (value, icon, label) in items)
-                  MenuTile(
-                    icon: icon,
-                    label: label,
-                    onTap: () => Navigator.pop(context, value),
-                  ),
+                  if (_allowed(farm, value))
+                    MenuTile(
+                      icon: icon,
+                      label: label,
+                      onTap: () => Navigator.pop(context, value),
+                    ),
               ],
             ),
           ],

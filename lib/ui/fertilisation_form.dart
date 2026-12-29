@@ -426,8 +426,9 @@ class _FertilisationFormState extends State<FertilisationForm> {
                   ),
               ],
               gap,
-              FilledButton(onPressed: _save, child: Text(t('action.save'))),
-              if (e != null) ...[
+              if (widget.farm.can('fertilisation'))
+                FilledButton(onPressed: _save, child: Text(t('action.save'))),
+              if (e != null && widget.farm.mayRemove('fertilisation')) ...[
                 gap,
                 OutlinedButton(
                   onPressed: _delete,

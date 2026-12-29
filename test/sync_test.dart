@@ -548,8 +548,10 @@ void main() {
     expect(phone.store.record('work', 'w2'), isNull);
 
     // a role made by the owner: only notes, and removing them
-    await onPhone.saveRole('Oborowy', {'note', '_delete'});
-    expect((await onPhone.grants())['Oborowy'], {'note', '_delete'});
+    final notes = levelKinds('media', Level.delete);
+    await onPhone.saveRole('Oborowy', notes);
+    expect((await onPhone.grants())['Oborowy'], notes);
+    expect(levelOf('media', notes), Level.delete);
     await onPhone.setRole(own.id, 'Oborowy');
     workerFarm.store.put('note', 'n1', {'name': 'note'});
     workerFarm.store.put('work', 'w3', {'name': 'harrow'});
@@ -557,7 +559,7 @@ void main() {
     expect((changed.sent, changed.refused), (1, 1));
     workerFarm.store.delete('note', 'n1');
     expect((await worker.run())!.refused, 0);
-    await onPhone.saveRole('Oborowy', {'work'});
+    await onPhone.saveRole('Oborowy', levelKinds('field', Level.edit));
     workerFarm.store.put('note', 'n2', {'name': 'note'});
     workerFarm.store.put('work', 'w4', {'name': 'roll'});
     changed = (await worker.run())!;
@@ -573,6 +575,62 @@ void main() {
     await expectLater(worker.run(), throwsA(anything));
     workerFarm.store.close();
     viewerFarm.store.close();
+  });
+
+  test('invoices reach only accounts allowed to see money', () async {
+    if (real == null) return; // the rules live on the server
+    phone.store.photoFolder = '${dir.path}/phone';
+    final paper = Paper(
+      id: id('m'),
+      kind: PaperKind.invoice,
+      date: DateTime(2027, 5, 1),
+      file: 'pdf',
+      lines: const [],
+    );
+    final file = phone.attachment(paper.id, 'pdf')!;
+    file.parent.createSync(recursive: true);
+    file.writeAsBytesSync('%PDF-1.4 %%EOF'.codeUnits);
+    phone.savePaper(paper);
+    phone.store.put('parcel', 'p$run', {'number': '1', 'area': 100});
+    await onPhone.run();
+    const hired = 'password of a worker';
+    final email = 'money$run@example.com';
+    await onPhone.addAccount(email, hired, 'worker');
+
+    final other = Farm(Store.memory());
+    other.store.photoFolder = '${dir.path}/worker';
+    final worker = Sync(other);
+    await worker.login(url, email, hired);
+    await worker.run();
+    expect(other.seesMoney, isFalse);
+    expect(other.can('work'), isTrue);
+    expect(other.can('parcel'), isFalse);
+    expect(other.mayRemove('work'), isFalse);
+    expect(other.papers, isEmpty);
+    expect(other.attachment(paper.id, 'pdf')!.existsSync(), isFalse);
+
+    final own = (await onPhone.accounts()).firstWhere((a) => a.email == email);
+    await onPhone.saveRole('Ksiegowa$run', {
+      ...levelKinds('papers', Level.view),
+      ...levelKinds('field', Level.view),
+    });
+    await onPhone.setRole(own.id, 'Ksiegowa$run');
+    await worker.run();
+    await worker.run();
+    expect(other.seesMoney, isTrue);
+    expect(other.papers.map((p) => p.id), contains(paper.id));
+    expect(other.attachment(paper.id, 'pdf')!.existsSync(), isTrue);
+
+    expect(other.can('work'), isFalse);
+    expect(other.sees('parcel'), isFalse);
+    expect(other.parcels, isEmpty);
+
+    // taken away again: gone from the device
+    await onPhone.setRole(own.id, 'worker');
+    await worker.run();
+    expect(other.papers, isEmpty);
+    expect(other.attachment(paper.id, 'pdf')!.existsSync(), isFalse);
+    other.store.close();
   });
 
   test('a new password needs 15 characters and ends the old one', () async {

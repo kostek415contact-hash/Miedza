@@ -62,10 +62,11 @@ class AnimalsPage extends StatelessWidget {
               label: Text(t('herd.title')),
             ),
             gap,
-            OutlinedButton(
-              onPressed: () => _open(context, AnimalForm(farm: farm)),
-              child: Text(t('animal.add')),
-            ),
+            if (farm.can('animal_event'))
+              OutlinedButton(
+                onPressed: () => _open(context, AnimalForm(farm: farm)),
+                child: Text(t('animal.add')),
+              ),
             gap,
             Text(t('animal.note')),
             if (waiting.isNotEmpty) head(t('animal.waiting')),
@@ -323,8 +324,9 @@ class _AnimalFormState extends State<AnimalForm> {
             decoration: InputDecoration(labelText: t('animal.other')),
           ),
           gap,
-          FilledButton(onPressed: _save, child: Text(t('action.save'))),
-          if (old != null) ...[
+          if (widget.farm.can('animal_event'))
+            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (old != null && widget.farm.mayRemove('animal_event')) ...[
             gap,
             OutlinedButton(
               onPressed: () async {

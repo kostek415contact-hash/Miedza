@@ -71,11 +71,12 @@ class WarehousePage extends StatelessWidget {
           children: [
             Text(t('stock.help')),
             gap,
-            FilledButton.icon(
-              onPressed: () => openPaper(context, farm),
-              icon: const Icon(Icons.add),
-              label: Text(t('paper.add')),
-            ),
+            if (farm.can('document'))
+              FilledButton.icon(
+                onPressed: () => openPaper(context, farm),
+                icon: const Icon(Icons.add),
+                label: Text(t('paper.add')),
+              ),
             gap,
             if (items.isEmpty)
               Text(t('stock.empty'), textAlign: TextAlign.center)

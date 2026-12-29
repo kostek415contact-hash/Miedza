@@ -87,11 +87,12 @@ class FieldsPage extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: t('import.title'),
-            icon: const Icon(Icons.upload_file_outlined),
-            onPressed: () => importApplication(context, farm),
-          ),
+          if (farm.can('parcel') && farm.can('crop'))
+            IconButton(
+              tooltip: t('import.title'),
+              icon: const Icon(Icons.upload_file_outlined),
+              onPressed: () => importApplication(context, farm),
+            ),
           IconButton(
             tooltip: t('map.title'),
             icon: const Icon(Icons.map_outlined),
@@ -145,10 +146,11 @@ class FieldsPage extends StatelessWidget {
           for (var i = 0; i < active.length; i++)
             _CropCard(farm: farm, crop: active[i], actions: i == 0),
           if (parcels.isNotEmpty) ...[
-            FilledButton(
-              onPressed: () => _open(context, CropForm(farm: farm)),
-              child: Text(t('crop.add')),
-            ),
+            if (farm.can('crop'))
+              FilledButton(
+                onPressed: () => _open(context, CropForm(farm: farm)),
+                child: Text(t('crop.add')),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
               child: Text(
@@ -161,10 +163,11 @@ class FieldsPage extends StatelessWidget {
             for (final parcel in parcels)
               _ParcelRow(farm: farm, parcel: parcel, all: crops),
           ],
-          OutlinedButton(
-            onPressed: () => _open(context, ParcelForm(farm: farm)),
-            child: Text(t('parcel.add')),
-          ),
+          if (farm.can('parcel'))
+            OutlinedButton(
+              onPressed: () => _open(context, ParcelForm(farm: farm)),
+              child: Text(t('parcel.add')),
+            ),
         ],
       ),
     );
@@ -380,12 +383,16 @@ class _ParcelRow extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: Text(subtitle),
-            trailing: IconButton(
-              tooltip: '${t('crop.add')}: ${parcel.number}',
-              icon: const Icon(Icons.add),
-              onPressed: () =>
-                  _open(context, CropForm(farm: farm, parcelId: parcel.id)),
-            ),
+            trailing: !(farm.can('crop'))
+                ? null
+                : IconButton(
+                    tooltip: '${t('crop.add')}: ${parcel.number}',
+                    icon: const Icon(Icons.add),
+                    onPressed: () => _open(
+                      context,
+                      CropForm(farm: farm, parcelId: parcel.id),
+                    ),
+                  ),
             onTap: () => _open(context, ParcelForm(farm: farm, parcel: parcel)),
           ),
           if (used > parcel.area)

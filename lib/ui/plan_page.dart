@@ -201,20 +201,21 @@ class _PlanFormState extends State<PlanForm> {
           gap,
           _number(_p, 'plan.p2o5'),
           _number(_k, 'plan.k2o'),
-          FilledButton(
-            onPressed: () {
-              widget.farm.saveFertPlan(
-                widget.crop.id,
-                FertPlan(
-                  n: _n.text.trim(),
-                  p2o5: _p.text.trim(),
-                  k2o: _k.text.trim(),
-                ),
-              );
-              Navigator.pop(context);
-            },
-            child: Text(t('action.save')),
-          ),
+          if (widget.farm.can('fert_plan'))
+            FilledButton(
+              onPressed: () {
+                widget.farm.saveFertPlan(
+                  widget.crop.id,
+                  FertPlan(
+                    n: _n.text.trim(),
+                    p2o5: _p.text.trim(),
+                    k2o: _k.text.trim(),
+                  ),
+                );
+                Navigator.pop(context);
+              },
+              child: Text(t('action.save')),
+            ),
         ],
       ),
     );
