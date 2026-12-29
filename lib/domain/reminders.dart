@@ -88,6 +88,8 @@ List<int> _leads(String key, NotifySettings s) => switch (key) {
   'due.call_start' ||
   'due.call_end' => s.money ? const [7, 1] : const [],
   'due.harvest' => s.harvest ? const [0] : const [],
+  'due.dose' => s.animals ? const [0] : const [],
+  _ when key.startsWith('due.herd_') => s.animals ? const [7, 1] : const [],
   'due.sprayer' ||
   'due.newSprayer' ||
   'due.training' ||

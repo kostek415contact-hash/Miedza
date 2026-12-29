@@ -4,6 +4,7 @@ import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/animals.dart';
 import '../l10n/strings.dart';
+import 'herd_plan.dart';
 import 'widgets.dart';
 
 void _open(BuildContext context, Widget page) =>
@@ -55,7 +56,13 @@ class AnimalsPage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             gap,
-            FilledButton(
+            FilledButton.icon(
+              onPressed: () => _open(context, HerdPlanPage(farm: farm)),
+              icon: const Icon(Icons.grid_view),
+              label: Text(t('herd.title')),
+            ),
+            gap,
+            OutlinedButton(
               onPressed: () => _open(context, AnimalForm(farm: farm)),
               child: Text(t('animal.add')),
             ),

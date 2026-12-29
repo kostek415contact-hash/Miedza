@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.21.0
+
+- Zwierzęta → „Budynki i zwierzęta”: obory i chlewnie z własnymi nazwami, plan rysowany ze stanowisk, klatek porodowych i kojców.
+- Przenoszenie przeciągnięciem, z potwierdzeniem i zamianą miejsc.
+- Karta sztuki: rodzaj, płeć, wiek, miejsce, kolczyk i duplikat, ruja, krycie, poród i przewidywane terminy.
+- Historia leczenia z karencją na mleko i mięso liczoną od ostatniej dawki, uzupełnianie z wcześniejszych wpisów, leczenie całego kojca.
+- Karencje z Rejestru Produktów Leczniczych (pobierany w aplikacji, źródło: Centrum e-Zdrowia, CC BY 4.0).
+- Szukanie zwierzęcia z podświetleniem na planie, filtry i najbliższe terminy.
+- Sprzedaż i padnięcie trafiają do rejestru z terminem zgłoszenia; ostrzeżenie o karencji przy sprzedaży.
+- Przypomnienia o rui, porodzie, zasuszeniu i kolejnej dawce leku.
+
 ## 0.20.0
 
 - Jedną pracę (np. orkę) można wpisać od razu na kilka pól; czas pracy dzieli się według powierzchni.

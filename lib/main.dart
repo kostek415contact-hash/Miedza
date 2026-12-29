@@ -1,3 +1,5 @@
+import 'data/vet_register.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +20,7 @@ Future<void> main() async {
     final store = Store.open(p.join(dir.path, 'miedza.db'));
     // forms use it once it is ready
     unawaited(loadRegister(dir.path));
+    unawaited(loadVetRegister(dir.path));
     final farm = Farm(store);
     runApp(MiedzaApp(farm: farm, checkUpdates: true));
     unawaited(farm.refreshSchedule());

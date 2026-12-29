@@ -6,6 +6,7 @@ import '../domain/animals.dart';
 import '../domain/deadlines.dart';
 import '../domain/fert_plan.dart';
 import '../domain/field_work.dart';
+import '../domain/herd.dart';
 import '../domain/models.dart';
 import '../domain/photo.dart';
 import '../domain/reminders.dart';
@@ -240,7 +241,147 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Deadline> get dueDates => deadlines(
+  List<Building> get buildings => [
+    for (final e in store.all('building').entries)
+      Building.fromJson(e.key, e.value),
+  ]..sort((a, b) => a.name.compareTo(b.name));
+
+  void saveBuilding(Building b) => _put('building', b.id, b.toJson());
+
+  /// Its animals are left without a place.
+  void deleteBuilding(String id) {
+    for (final a in animals) {
+      if (a.building == id) saveAnimal(a.at('', ''));
+    }
+    store.delete('building', id);
+    notifyListeners();
+  }
+
+  /// The animals with a card, and the cattle of the register without one.
+  /// Cattle are known by their ear tag.
+  List<Animal> get animals {
+    final events = animalEvents;
+    final ids = {for (final e in events) e.id};
+    final present = cattlePresent(events);
+    final out = <String, Animal>{
+      for (final e in present.entries)
+        e.key: Animal(
+          id: e.key,
+          tag: e.key,
+          kind: e.value.kind == AnimalKind.birth
+              ? HerdKind.calf
+              : e.value.female == false
+              ? HerdKind.bull
+              : HerdKind.cow,
+          female: e.value.female,
+          born: e.value.kind == AnimalKind.birth ? e.value.date : null,
+        ),
+    };
+    for (final e in store.all('animal').entries) {
+      var a = Animal.fromJson(e.key, e.value);
+      // an event deleted in the register takes the departure back
+      if (a.goneEvent.isNotEmpty && !ids.contains(a.goneEvent)) {
+        a = a.change({'gone_event': ''});
+      }
+      // sold or dead in the register, without the card knowing
+      if (a.goneEvent.isEmpty &&
+          a.kind.species == Species.cattle &&
+          !present.containsKey(a.id)) {
+        final left = events
+            .where((x) => x.tag == a.id && x.kind.removes)
+            .firstOrNull;
+        if (left != null) a = a.change({'gone_event': left.id});
+      }
+      out[e.key] = a;
+    }
+    return out.values.toList()..sort((a, b) => a.tag.compareTo(b.tag));
+  }
+
+  void saveAnimal(Animal a) => _put('animal', a.id, a.toJson());
+
+  void deleteAnimal(String id) {
+    store.delete('animal', id);
+    notifyListeners();
+  }
+
+  /// [count] heads leave the farm by [event]; a part of a group stays.
+  void removeAnimal(Animal a, AnimalEvent event) {
+    saveAnimalEvent(event);
+    if (a.kind.group && event.count < a.count) {
+      saveAnimal(a.change({'count': a.count - event.count}));
+      saveAnimal(
+        Animal.fromJson(Store.newId(), {
+          ...a.toJson(),
+          'count': event.count,
+          'gone_event': event.id,
+        }),
+      );
+    } else {
+      saveAnimal(a.change({'gone_event': event.id}));
+    }
+  }
+
+  /// Takes a departure back; the place may be taken meanwhile.
+  void returnAnimal(Animal a) {
+    final building = buildings.where((b) => b.id == a.building).firstOrNull;
+    final there = animals
+        .where(
+          (x) =>
+              x.goneEvent.isEmpty &&
+              x.building == a.building &&
+              x.place == a.place,
+        )
+        .fold(0, (sum, x) => sum + x.count);
+    final fits =
+        building != null &&
+        a.place.isNotEmpty &&
+        there + a.count <= building.capacity(a.place);
+    saveAnimal(a.change({'gone_event': '', if (!fits) 'place': ''}));
+    deleteAnimalEvent(a.goneEvent);
+  }
+
+  /// Newest first.
+  List<Treating> get treatings => [
+    for (final e in store.all('vet_treatment').entries)
+      Treating.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveTreating(Treating x) => _put('vet_treatment', x.id, x.toJson());
+
+  void deleteTreating(String id) {
+    store.delete('vet_treatment', id);
+    notifyListeners();
+  }
+
+  /// Heats, births and further doses, as dates to be reminded of.
+  List<Deadline> get herdDates {
+    final here = [
+      for (final a in animals)
+        if (a.goneEvent.isEmpty) a,
+    ];
+    final until = addDays(today, 395);
+    String label(Animal a) => a.name.isNotEmpty ? a.name : a.tag;
+    final byId = {for (final a in here) a.id: a};
+    return [
+      for (final a in here)
+        for (final e in breedingPlan(a, today))
+          if (!e.date.isAfter(until))
+            Deadline(e.date, 'due.herd_${e.what}', {'name': label(a)}),
+      for (final x in treatings)
+        if (byId[x.animal] case final a?)
+          for (var i = 1; i < x.days; i++)
+            if (!addDays(x.date, i).isBefore(today))
+              Deadline(addDays(x.date, i), 'due.dose', {
+                'name': label(a),
+                'drug': x.drug.isEmpty ? x.what : x.drug,
+              }),
+    ];
+  }
+
+  List<Deadline> get dueDates =>
+      [..._recordDates, ...herdDates]..sort((a, b) => a.date.compareTo(b.date));
+
+  List<Deadline> get _recordDates => deadlines(
     today: today,
     parcels: {for (final p in parcels) p.id: p.number},
     declarations: declarations,

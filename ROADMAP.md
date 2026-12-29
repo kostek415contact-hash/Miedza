@@ -21,7 +21,10 @@ W tej kolejności:
 - [x] Zdjęcia geotagowane, granice działek na mapie (0.15), do sprawdzenia na telefonie.
 - [x] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń (0.15, zasady z 2026). Do zrobienia: powiadomienia w telefonie, aktualizacja zasad na 2027.
 - [x] Zwierzęta: rejestr bydła i świń, terminy zgłoszeń IRZplus (bez wysyłania).
+- [x] Zwierzęta: plan budynków, karta sztuki, leczenie z karencją z rejestru leków, sprzedaż i padnięcie.
+- [ ] Zwierzęta: własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie), stanowisko i kojec o różnej wielkości.
 - [ ] Eksport księgi zwierząt, owce i kozy.
+- [ ] Faktury i paragony: zdjęcie lub plik przy zakupie (środki, nawozy, pasze, leki), data, kwota, sprzedawca, wyszukiwanie; razem z magazynem i kosztami.
 - [ ] Asystent AI (niżej).
 
 ## Integracje

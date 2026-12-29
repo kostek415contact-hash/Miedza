@@ -50,6 +50,10 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 - Windows: działa dla wersji z instalatora.
 
 ## Pierwsze kroki
+**Budynki i zwierzęta** (w „Zwierzęta”): plan obory i chlewni, karta sztuki, leczenie
+z karencją. Karencje podpowiada Rejestr Produktów Leczniczych Centrum e-Zdrowia
+(CC BY 4.0), pobierany w formularzu leczenia; zawsze sprawdź je w ulotce.
+
 Menu na telefonie (na dole): **Dziennik**, **Pola**, **+**, **Zwierzęta**, **Więcej**. Na
 komputerze jest z boku i ma też **Mapę**. Przycisk **+** dodaje oprysk, nawożenie, pracę w
 polu, zdarzenie w stadzie lub zdjęcie.

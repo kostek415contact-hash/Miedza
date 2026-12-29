@@ -19,6 +19,9 @@ const syncedKinds = {
   'declaration',
   'certificate',
   'animal_event',
+  'building',
+  'animal',
+  'vet_treatment',
 };
 
 const _photos = '/api/collections/photos/records';
