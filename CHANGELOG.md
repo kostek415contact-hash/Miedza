@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.24.0
+
+- Płodozmian automatyczny: plan na 1–5 sezonów dla wszystkich działek, z własną kolejnością roślin albo dobieraniem przez aplikację.
+- Ustawienia przerw między uprawami.
+
 ## 0.23.0
 
 - Więcej → Płodozmian: historia upraw z trzech lat na każdej działce i propozycje na wybrany sezon z uwzględnieniem gleby.

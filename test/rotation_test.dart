@@ -53,6 +53,47 @@ void main() {
     expect(light.first.key, 'crops.winter_rye');
   });
 
+  test('the plan spreads crops and follows an own order', () {
+    PlanParcel parcel(String id, [Map<int, String> history = const {}]) =>
+        (id: id, area: 1000, history: history, soil: null);
+    final spread = planRotation(
+      season: 2027,
+      years: 2,
+      parcels: [parcel('a'), parcel('b')],
+      wanted: ['crops.maize', 'crops.peas'],
+    );
+    expect(spread[2027]!.values.toSet(), {'crops.maize', 'crops.peas'});
+    expect(spread[2028]!['a'], isNot(spread[2027]!['a']));
+    final own = planRotation(
+      season: 2027,
+      years: 2,
+      parcels: [
+        parcel('a', {2026: 'crops.peas'}),
+        parcel('b', {2027: 'crops.maize'}),
+      ],
+      wanted: const [],
+      sequence: ['crops.peas', 'crops.maize'],
+    );
+    expect(own[2027], {'a': 'crops.maize'});
+    expect(own[2028], {'a': 'crops.peas', 'b': 'crops.peas'});
+  });
+
+  testWidgets('the automatic plan is added to the crops', (tester) async {
+    tester.view.physicalSize = const Size(390, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final farm = Farm(Store.memory(), clock: () => DateTime(2027, 2, 1));
+    farm.saveParcel(const Parcel(id: 'a', number: '12', area: 500));
+    farm.setRotationCrops({'crops.peas', 'crops.maize'});
+    await tester.pumpWidget(MaterialApp(home: RotationPlanPage(farm: farm)));
+    await tester.tap(find.widgetWithText(FilledButton, 'Dodaj plan do upraw'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
+    await tester.pumpAndSettle();
+    expect(farm.crops.map((c) => c.season).toSet(), {2027, 2028, 2029});
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a proposal becomes a crop', (tester) async {
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1;

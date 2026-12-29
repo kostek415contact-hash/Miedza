@@ -5,6 +5,7 @@ import '../data/store.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/models.dart';
 import '../domain/rotation.dart';
+import '../domain/soil.dart';
 import '../l10n/strings.dart';
 import 'fields_page.dart' show SeasonPicker;
 import 'widgets.dart';
@@ -12,6 +13,33 @@ import 'widgets.dart';
 /// The catalogue key of a crop name; the name itself when it is not there.
 String cropKey(String name) =>
     cropCatalog.keys.where((k) => t(k) == name).firstOrNull ?? name;
+
+/// Crops to propose: those chosen, by default those the farm has grown.
+Set<String> _wantedOn(Farm farm) => farm.rotationCrops.isNotEmpty
+    ? farm.rotationCrops
+    : {
+        for (final c in farm.crops)
+          if (c.kind == CropKind.main &&
+              cropCatalog.containsKey(cropKey(c.name)))
+            cropKey(c.name),
+      };
+
+Map<CropGroup, int> _breaksOn(Farm farm) => {
+  for (final e in defaultBreaks.entries)
+    e.key: farm.rotationBreaks[e.key.name] ?? e.value,
+};
+
+/// The key of the largest main crop of a parcel in every season.
+Map<int, String> _historyOf(Farm farm, String parcel) {
+  final mine = [
+    for (final c in farm.crops)
+      if (c.kind == CropKind.main && c.areaOn(parcel) > 0) c,
+  ]..sort((a, b) => a.areaOn(parcel).compareTo(b.areaOn(parcel)));
+  return {for (final c in mine) c.season: cropKey(c.name)};
+}
+
+SoilCategory? _soilOf(Farm farm, String parcel) =>
+    farm.soilTests.where((x) => x.parcelId == parcel).firstOrNull?.category;
 
 /// Past crops of every parcel and what could follow them.
 class RotationPage extends StatelessWidget {
@@ -33,15 +61,7 @@ class RotationPage extends StatelessWidget {
     final crops = farm.crops;
     final theme = Theme.of(context);
     final report = gaec7(season, crops, cropKey);
-    // by default the crops the farm has grown
-    final wanted = farm.rotationCrops.isNotEmpty
-        ? farm.rotationCrops
-        : {
-            for (final c in crops)
-              if (c.kind == CropKind.main &&
-                  cropCatalog.containsKey(cropKey(c.name)))
-                cropKey(c.name),
-          };
+    final wanted = _wantedOn(farm);
     String percent(double v) => '${(v * 100).floor()}%';
     String nameOf(String key) => cropCatalog.containsKey(key) ? t(key) : key;
     return [
@@ -116,6 +136,13 @@ class RotationPage extends StatelessWidget {
           ],
         ),
       ),
+      FilledButton.icon(
+        icon: const Icon(Icons.auto_awesome),
+        label: Text(t('rotation.auto')),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => RotationPlanPage(farm: farm)),
+        ),
+      ),
       gap,
       if (farm.parcels.isEmpty) Text(t('rotation.no_parcels')),
       for (final parcel in farm.parcels)
@@ -135,22 +162,12 @@ class RotationPage extends StatelessWidget {
       for (final c in farm.crops)
         if (c.kind == CropKind.main && c.areaOn(parcel.id) > 0) c,
     ];
-    // the largest crop of a season stands for the parcel
-    final history = <int, String>{};
-    for (final c
-        in mine.toList()..sort(
-          (a, b) => a.areaOn(parcel.id).compareTo(b.areaOn(parcel.id)),
-        )) {
-      history[c.season] = cropKey(c.name);
-    }
+    final history = _historyOf(farm, parcel.id);
     final current = [
       for (final c in mine)
         if (c.season == season) c.name,
     ];
-    final soil = farm.soilTests
-        .where((x) => x.parcelId == parcel.id)
-        .firstOrNull
-        ?.category;
+    final soil = _soilOf(farm, parcel.id);
     final theme = Theme.of(context);
     return Card(
       child: Padding(
@@ -177,6 +194,7 @@ class RotationPage extends StatelessWidget {
                 history: history,
                 wanted: wanted,
                 soil: soil,
+                breaks: _breaksOn(farm),
               ).take(3))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -220,5 +238,177 @@ class RotationPage extends StatelessWidget {
         parts: [CropPart(parcel.id, parcel.area)],
       ),
     );
+  }
+}
+
+/// Settings of the automatic rotation and the plan which follows from them.
+class RotationPlanPage extends StatelessWidget {
+  const RotationPlanPage({super.key, required this.farm});
+
+  final Farm farm;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: farm,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: Text(t('rotation.auto'))),
+      body: PageBody(children: _content(context)),
+    ),
+  );
+
+  List<Widget> _content(BuildContext context) {
+    final theme = Theme.of(context);
+    final season = farm.season;
+    final parcels = farm.parcels;
+    final sequence = farm.rotationSequence;
+    final breaks = _breaksOn(farm);
+    final plan = planRotation(
+      season: season,
+      years: farm.rotationYears,
+      parcels: [
+        for (final p in parcels)
+          (
+            id: p.id,
+            area: p.area,
+            history: _historyOf(farm, p.id),
+            soil: _soilOf(farm, p.id),
+          ),
+      ],
+      wanted: _wantedOn(farm),
+      breaks: breaks,
+      sequence: sequence,
+    );
+    final planned = [
+      for (final year in plan.entries)
+        for (final p in parcels)
+          if (year.value[p.id] case final key?)
+            Crop(
+              id: Store.newId(),
+              name: t(key),
+              season: year.key,
+              eppo: cropCatalog[key] ?? '',
+              parts: [CropPart(p.id, p.area)],
+            ),
+    ];
+    final all = [...farm.crops, ...planned];
+    return [
+      Text(t('rotation.years')),
+      SegmentedButton<int>(
+        segments: [
+          for (var n = 1; n <= 5; n++)
+            ButtonSegment(value: n, label: Text('$n')),
+        ],
+        selected: {farm.rotationYears},
+        onSelectionChanged: (v) => farm.setRotationPlan(years: v.single),
+      ),
+      gap,
+      Card(
+        child: ExpansionTile(
+          shape: const Border(),
+          title: Text(t('rotation.sequence')),
+          subtitle: Text(
+            sequence.isEmpty
+                ? t('rotation.sequence.none')
+                : sequence.map((k) => t(k)).join(' → '),
+          ),
+          childrenPadding: const EdgeInsets.all(12),
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                // tapped one after another in the order of growing
+                for (final key in cropCatalog.keys)
+                  if (groupOf(key) != CropGroup.fruit)
+                    FilterChip(
+                      label: Text(t(key)),
+                      selected: sequence.contains(key),
+                      onSelected: (on) => farm.setRotationPlan(
+                        sequence: [
+                          ...sequence.where((k) => k != key),
+                          if (on) key,
+                        ],
+                      ),
+                    ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      if (sequence.isEmpty)
+        Card(
+          child: ExpansionTile(
+            shape: const Border(),
+            title: Text(t('rotation.breaks')),
+            childrenPadding: const EdgeInsets.all(12),
+            children: [
+              for (final e in breaks.entries)
+                Row(
+                  children: [
+                    Expanded(child: Text(t('rotation.group.${e.key.name}'))),
+                    DropdownButton<int>(
+                      value: e.value,
+                      items: [
+                        for (var n = 1; n <= 6; n++)
+                          DropdownMenuItem(value: n, child: Text('$n')),
+                      ],
+                      onChanged: (n) => farm.setRotationPlan(
+                        breaks: {...farm.rotationBreaks, e.key.name: n!},
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      gap,
+      for (final year in plan.keys)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t('season', {'year': year}),
+                  style: theme.textTheme.titleMedium,
+                ),
+                for (final p in parcels)
+                  if (plan[year]![p.id] case final key?)
+                    Text('${p.number}: ${t(key)}'),
+                if (plan[year]!.isEmpty)
+                  Text(t('rotation.nothing'))
+                else
+                  Text(
+                    t(
+                      gaec7(year, all, cropKey).met
+                          ? 'rotation.plan.met'
+                          : 'rotation.plan.not_met',
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      gap,
+      FilledButton(
+        onPressed: planned.isEmpty ? null : () => _save(context, planned),
+        child: Text(t('rotation.save')),
+      ),
+    ];
+  }
+
+  Future<void> _save(BuildContext context, List<Crop> planned) async {
+    final yes = await confirm(
+      context,
+      t('rotation.save'),
+      t('rotation.save.question', {'count': planned.length}),
+      t('rotation.add'),
+    );
+    if (!yes) return;
+    for (final crop in planned) {
+      farm.saveCrop(crop);
+    }
   }
 }

@@ -58,7 +58,7 @@ bool improvesSoil(CropGroup g) =>
     g == CropGroup.legume || g == CropGroup.grass || g == CropGroup.fruit;
 
 /// Years which should pass before the same group returns; advice, not law.
-const _breaks = {
+const defaultBreaks = {
   CropGroup.rape: 3,
   CropGroup.beet: 3,
   CropGroup.potato: 3,
@@ -99,6 +99,7 @@ List<Proposal> proposals({
   required Map<int, String> history,
   required Iterable<String> wanted,
   SoilCategory? soil,
+  Map<CropGroup, int> breaks = defaultBreaks,
 }) {
   final last = history[season - 1];
   final lastGroup = last == null ? null : groupOf(last);
@@ -120,7 +121,7 @@ List<Proposal> proposals({
     if (last == key && group != CropGroup.grass) {
       add(Advice.sameCrop, -40);
     }
-    final gap = _breaks[group];
+    final gap = breaks[group];
     if (gap != null &&
         last != key &&
         [for (var n = 1; n <= gap; n++) history[season - n]]
@@ -141,6 +142,70 @@ List<Proposal> proposals({
     out.add((key: key, score: score, advice: advice));
   }
   return out..sort((a, b) => b.score.compareTo(a.score));
+}
+
+typedef PlanParcel = ({
+  String id,
+  Ares area,
+  Map<int, String> history,
+  SoilCategory? soil,
+});
+
+/// Crops for [years] seasons from [season]: season, parcel id, crop key.
+/// Seasons already filled are kept and left out. With a [sequence] every
+/// parcel follows it; otherwise the best proposal is taken, preferring crops
+/// which do not yet cover much of the season.
+Map<int, Map<String, String>> planRotation({
+  required int season,
+  required int years,
+  required List<PlanParcel> parcels,
+  required Iterable<String> wanted,
+  Map<CropGroup, int> breaks = defaultBreaks,
+  List<String> sequence = const [],
+}) {
+  final ordered = [...parcels]..sort((a, b) => b.area.compareTo(a.area));
+  final history = {
+    for (final p in ordered) p.id: {...p.history},
+  };
+  final total = ordered.fold<int>(0, (sum, p) => sum + p.area);
+  final plan = <int, Map<String, String>>{};
+  for (var year = season; year < season + years; year++) {
+    final covered = <String, int>{};
+    for (final p in ordered) {
+      final known = history[p.id]![year];
+      if (known != null) covered[known] = (covered[known] ?? 0) + p.area;
+    }
+    final picked = plan[year] = <String, String>{};
+    for (final (index, p) in ordered.indexed) {
+      final past = history[p.id]!;
+      if (past[year] != null) continue;
+      // an orchard or a plantation stays
+      final last = past[year - 1];
+      if (last != null && groupOf(last) == CropGroup.fruit) continue;
+      String? key;
+      if (sequence.isNotEmpty) {
+        final at = last == null ? -1 : sequence.indexOf(last);
+        key =
+            sequence[(at < 0 ? index + year - season : at + 1) %
+                sequence.length];
+      } else {
+        double worth(Proposal x) =>
+            x.score - (total == 0 ? 0 : 40 * (covered[x.key] ?? 0) / total);
+        final list = proposals(
+          season: year,
+          history: past,
+          wanted: wanted,
+          soil: p.soil,
+          breaks: breaks,
+        )..sort((a, b) => worth(b).compareTo(worth(a)));
+        key = list.firstOrNull?.key;
+      }
+      if (key == null) continue;
+      picked[p.id] = past[year] = key;
+      covered[key] = (covered[key] ?? 0) + p.area;
+    }
+  }
+  return plan;
 }
 
 /// How the main crops of one season stand against GAEC 7.

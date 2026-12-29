@@ -34,6 +34,14 @@ class Farm extends ChangeNotifier {
     rotationCrops = {
       for (final k in saved?['rotationCrops'] as List? ?? const []) '$k',
     };
+    rotationYears = saved?['rotationYears'] as int? ?? 3;
+    rotationSequence = [
+      for (final k in saved?['rotationSequence'] as List? ?? const []) '$k',
+    ];
+    rotationBreaks = {
+      for (final e in (saved?['rotationBreaks'] as Map? ?? const {}).entries)
+        '${e.key}': e.value as int,
+    };
     tank = saved?['tank'] as String? ?? '';
     notify = NotifySettings.fromJson(
       (saved?['notify'] as Map?)?.cast<String, Object?>(),
@@ -48,6 +56,23 @@ class Farm extends ChangeNotifier {
 
   /// Crops to propose in the rotation; empty means those grown so far.
   late Set<String> rotationCrops;
+
+  /// Settings of the automatic rotation: seasons ahead, an own order of
+  /// crops, breaks in years by the name of a crop group.
+  late int rotationYears;
+  late List<String> rotationSequence;
+  late Map<String, int> rotationBreaks;
+
+  void setRotationPlan({
+    int? years,
+    List<String>? sequence,
+    Map<String, int>? breaks,
+  }) {
+    rotationYears = years ?? rotationYears;
+    rotationSequence = sequence ?? rotationSequence;
+    rotationBreaks = breaks ?? rotationBreaks;
+    _saveSettings();
+  }
 
   void setRotationCrops(Set<String> value) {
     rotationCrops = value;
@@ -492,6 +517,9 @@ class Farm extends ChangeNotifier {
     'autoUpdate': autoUpdate,
     'water': water,
     'rotationCrops': rotationCrops.toList(),
+    'rotationYears': rotationYears,
+    'rotationSequence': rotationSequence,
+    'rotationBreaks': rotationBreaks,
     'tank': tank,
     'notify': notify.toJson(),
   };
