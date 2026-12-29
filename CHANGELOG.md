@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.22.0
+
+- Pola → import z wniosku: plik GML z eWniosekPlus (działki rolne) z podglądem przed zapisem; granice na mapie, powierzchnie, uprawy i ekoschematy.
+- Uwaga: import nie był jeszcze sprawdzony na prawdziwym pliku z ARiMR.
+
 ## 0.21.0
 
 - Zwierzęta → „Budynki i zwierzęta”: obory i chlewnie z własnymi nazwami, plan rysowany ze stanowisk, klatek porodowych i kojców.

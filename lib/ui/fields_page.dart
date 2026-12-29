@@ -1,3 +1,5 @@
+import 'application_import.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +87,11 @@ class FieldsPage extends StatelessWidget {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: t('import.title'),
+            icon: const Icon(Icons.upload_file_outlined),
+            onPressed: () => importApplication(context, farm),
+          ),
           IconButton(
             tooltip: t('map.title'),
             icon: const Icon(Icons.map_outlined),

@@ -12,7 +12,7 @@
 
 W tej kolejności:
 
-- [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus.
+- [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus (import napisany w 0.22.0, do sprawdzenia na prawdziwym pliku: nazwa rośliny i kody ekoschematów).
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).
