@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -5,39 +6,113 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 
-/// What the system of the device offers: a key that never leaves it and a
-/// fingerprint check. Only Android for now; elsewhere nothing is sealed.
+import 'windows_keys.dart';
+
+/// What the system of the device offers to keep a secret, and on Android a
+/// fingerprint check.
+///
+/// - Android: encrypted with a key which never leaves the device,
+/// - Linux: put into the keyring (KWallet, GNOME Keyring), the database holds
+///   only its name,
+/// - Windows: encrypted by the data protection of the user's account.
+///
+/// Where none of this works the value stays as it is.
 class DeviceSecurity {
-  const DeviceSecurity();
+  const DeviceSecurity({this.keyringTool = 'secret-tool'});
+
+  /// The command of libsecret; another one in tests.
+  final String keyringTool;
 
   static const _channel = MethodChannel('miedza/secure');
-  static const _mark = 'k1:';
+  static const _android = 'k1:', _keyring = 'l1:', _windows = 'w1:';
 
+  /// The lock of the app with a fingerprint.
   bool get available => Platform.isAndroid;
 
-  static bool isSealed(String stored) => stored.startsWith(_mark);
+  static bool isSealed(String stored) =>
+      stored.startsWith(_android) ||
+      stored.startsWith(_keyring) ||
+      stored.startsWith(_windows);
 
-  /// [value] encrypted with the key of the device, or itself without one.
-  Future<String> seal(String value) async {
-    if (!available || value.isEmpty) return value;
+  /// [value] sealed, or itself when the system cannot keep it. [slot] names it
+  /// in the keyring, so that a new value takes the place of the old one.
+  Future<String> seal(String value, {String slot = 'secret'}) async {
+    if (value.isEmpty) return value;
     try {
-      return '$_mark${await _channel.invokeMethod<String>('seal', value)}';
+      if (Platform.isAndroid) {
+        return '$_android'
+            '${await _channel.invokeMethod<String>('seal', value)}';
+      }
+      if (Platform.isLinux) {
+        final stored = await _secretTool([
+          'store',
+          '--label=Miedza',
+          ..._attributes(slot),
+        ], input: value);
+        return stored == null ? value : '$_keyring$slot';
+      }
+      if (Platform.isWindows) {
+        final sealed = windowsProtect(utf8.encode(value));
+        return sealed == null ? value : '$_windows${base64Encode(sealed)}';
+      }
     } on PlatformException {
       return value;
     }
+    return value;
   }
 
-  /// Empty when the key is gone: then the login has to be repeated.
+  /// Empty when the value cannot be read, see [canReturn].
   Future<String> open(String stored) async {
     if (!isSealed(stored)) return stored;
+    final rest = stored.substring(3);
     try {
-      return await _channel.invokeMethod<String>(
-            'open',
-            stored.substring(_mark.length),
-          ) ??
-          '';
+      if (stored.startsWith(_keyring)) {
+        return await _secretTool(['lookup', ..._attributes(rest)]) ?? '';
+      }
+      if (stored.startsWith(_windows)) {
+        if (!Platform.isWindows) return '';
+        final opened = windowsUnprotect(base64Decode(rest));
+        return opened == null ? '' : utf8.decode(opened);
+      }
+      return await _channel.invokeMethod<String>('open', rest) ?? '';
     } on PlatformException {
       return '';
+    } on FormatException {
+      return '';
+    }
+  }
+
+  /// A keyring may only be locked or not running yet, so what cannot be read
+  /// now is not lost. Elsewhere the key is gone for good.
+  static bool canReturn(String stored) => stored.startsWith(_keyring);
+
+  /// Removes what was put into the keyring.
+  Future<void> forget(String stored) async {
+    if (!stored.startsWith(_keyring)) return;
+    await _secretTool(['clear', ..._attributes(stored.substring(3))]);
+  }
+
+  static List<String> _attributes(String slot) => ['app', 'miedza', 'id', slot];
+
+  /// The output of the command, null when it is missing, fails or hangs.
+  Future<String?> _secretTool(List<String> arguments, {String? input}) async {
+    try {
+      final process = await Process.start(keyringTool, arguments);
+      final output = process.stdout.transform(utf8.decoder).join();
+      unawaited(process.stderr.drain<void>());
+      if (input != null) process.stdin.write(input);
+      await process.stdin.close();
+      // the keyring may ask for its password
+      final code = await process.exitCode.timeout(
+        const Duration(seconds: 60),
+        onTimeout: () {
+          process.kill();
+          return -1;
+        },
+      );
+      return code == 0 ? await output : null;
+    } on IOException {
+      return null;
     }
   }
 

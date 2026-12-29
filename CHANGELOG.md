@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.43.0
+
+- Linux: token logowania i token Proxmoxa trafiają do pęku kluczy (KWallet, GNOME Keyring), w bazie zostaje tylko nazwa. Potrzebny program `secret-tool`.
+- Windows: oba tokeny są szyfrowane kontem użytkownika.
+- Zabezpieczenia pokazują, czy token jest zaszyfrowany.
+- Zablokowany pęk kluczy nie wylogowuje.
+
 ## 0.42.0
 
 - Ekrany synchronizacji i serwera wyglądają jak na makietach: zakładki jako przyciski, kolorowe karty, a na komputerze menu z boku i kolumny.

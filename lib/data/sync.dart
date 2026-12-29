@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import '../domain/crdt.dart';
@@ -175,7 +176,14 @@ class Sync {
   bool get loggedIn => _store.local('token').isNotEmpty;
 
   Future<void> _keep(String token) async {
-    final stored = await security.seal(token);
+    // the same token is not written to the keyring at every exchange
+    final before = _store.local('token');
+    if (token == _opened &&
+        before == _openedFrom &&
+        DeviceSecurity.isSealed(before)) {
+      return;
+    }
+    final stored = await security.seal(token, slot: 'sync-${_store.device}');
     _openedFrom = stored;
     _opened = token;
     _store.setLocal('token', stored);
@@ -187,7 +195,12 @@ class Sync {
     if (stored.isEmpty || stored == _openedFrom) return;
     if (!DeviceSecurity.isSealed(stored)) return _keep(stored);
     final opened = await security.open(stored);
-    if (opened.isEmpty) return logout();
+    if (opened.isEmpty) {
+      if (DeviceSecurity.canReturn(stored)) {
+        throw const FormatException('sync.error.keyring');
+      }
+      return logout();
+    }
     _openedFrom = stored;
     _opened = opened;
   }
@@ -237,7 +250,11 @@ class Sync {
     await login(address, email, password);
   }
 
-  void logout() => _store.setLocal('token', '');
+  void logout() {
+    unawaited(security.forget(_store.local('token')));
+    _store.setLocal('token', '');
+    _opened = _openedFrom = '';
+  }
 
   Future<SyncResult>? _running;
 

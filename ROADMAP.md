@@ -17,7 +17,7 @@ W tej kolejności:
 3. [ ] Zwierzęta i integracje razem:
    - [x] kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy (0.42.0),
    - [ ] plik GML, IRZplus, przykładowa faktura, wykaz nawozów (potrzebne pliki i konto).
-4. [ ] Token w magazynie kluczy na Linuksie i Windows.
+4. [x] Token w magazynie kluczy na Linuksie i Windows (0.43.0). Do sprawdzenia na Fedorze z KWallet i na Windows.
 5. [ ] Mapa i powierzchnie:
    - odświeżanie ortofotomapy bez przycinania,
    - po wejściu w mapę widać, gdzie są jakie uprawy,

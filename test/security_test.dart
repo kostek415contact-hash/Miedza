@@ -16,7 +16,7 @@ class _Keys extends DeviceSecurity {
   bool get available => true;
 
   @override
-  Future<String> seal(String value) async =>
+  Future<String> seal(String value, {String slot = 'secret'}) async =>
       'k1:${value.split('').reversed.join()}';
 
   @override

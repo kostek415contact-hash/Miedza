@@ -47,6 +47,7 @@ Program przy starcie sprawdza, czy w Releases jest nowsza wersja, i pyta o insta
 - Android: wymaga [klucza podpisu](#klucz-podpisu-androida). System poprosi o zgodę na
   instalowanie z aplikacji Miedza.
 - Linux: działa po instalacji przez `install.sh`.
+- Token logowania na Linuksie: `secret-tool` (Fedora `sudo dnf install libsecret`, Debian `sudo apt install libsecret-tools`) i KWallet albo GNOME Keyring. Bez tego token zostaje w bazie bez szyfrowania.
 - Windows: działa dla wersji z instalatora.
 
 ## Pierwsze kroki

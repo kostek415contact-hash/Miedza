@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/device_security.dart';
@@ -283,6 +285,14 @@ class _SecurityPageState extends State<SecurityPage> {
           if (!_sync.loggedIn)
             Text(t('security.login_first'))
           else ...[
+            Text(t('security.token'), style: title),
+            if (DeviceSecurity.isSealed(_sync.farm.store.local('token')))
+              Text(t('security.token.sealed'))
+            else ...[
+              Text(t('security.token.clear')),
+              if (Platform.isLinux) Text(t('security.token.linux')),
+            ],
+            gap,
             Text(t('security.password'), style: title),
             Text(t('security.password_about')),
             gap,

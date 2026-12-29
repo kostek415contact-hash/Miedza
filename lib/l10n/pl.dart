@@ -1650,4 +1650,9 @@ const polish = <String, String>{
   'new.created': 'Konto utworzone, dane się synchronizują.',
   'new.account.create': 'Utwórz i synchronizuj',
   'new.account.done': 'Zalogowany jako {email}.',
+  'sync.error.keyring': 'Nie mogę odczytać tokenu z pęku kluczy. Odblokuj pęk kluczy albo wyloguj się i zaloguj ponownie.',
+  'security.token': 'Token logowania',
+  'security.token.sealed': 'Zapisany w magazynie kluczy systemu.',
+  'security.token.clear': 'Zapisany w bazie aplikacji bez szyfrowania.',
+  'security.token.linux': 'Zainstaluj secret-tool (Fedora: libsecret, Debian: libsecret-tools) i włącz portfel KWallet albo GNOME Keyring.',
 };

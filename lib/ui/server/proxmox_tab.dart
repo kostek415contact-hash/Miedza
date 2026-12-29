@@ -54,7 +54,13 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
     if (saved.isEmpty) return;
     final j = jsonDecode(saved) as Map;
     final token = await _security.open('${j['token']}');
-    if (token.isEmpty || !mounted) return;
+    if (!mounted) return;
+    if (token.isEmpty) {
+      if (DeviceSecurity.canReturn('${j['token']}')) {
+        setState(() => _message = t('sync.error.keyring'));
+      }
+      return;
+    }
     _api = Proxmox(
       host: '${j['host']}',
       token: token,
@@ -70,7 +76,10 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
       'proxmox',
       jsonEncode({
         'host': api.host,
-        'token': await _security.seal(api.token),
+        'token': await _security.seal(
+          api.token,
+          slot: 'proxmox-${sync.farm.store.device}',
+        ),
         'fingerprint': api.fingerprint,
         'id': _chosen?.id,
       }),
@@ -366,6 +375,11 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
               onPressed: _busy
                   ? null
                   : () => setState(() {
+                      final saved = sync.farm.store.local('proxmox');
+                      if (saved.isNotEmpty) {
+                        final token = (jsonDecode(saved) as Map)['token'];
+                        unawaited(_security.forget('$token'));
+                      }
                       sync.farm.store.setLocal('proxmox', '');
                       _chosen = null;
                       _api = null;

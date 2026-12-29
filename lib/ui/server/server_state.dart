@@ -36,6 +36,10 @@ mixin ServerState<T extends StatefulWidget> on State<T> {
       message = e.status == 404
           ? t('srv.no_panel')
           : t('sync.error.server', {'status': e.status});
+    } on FormatException catch (e) {
+      message = e.message.startsWith('sync.')
+          ? t(e.message)
+          : t('sync.error.answer');
     } catch (e) {
       message = t('sync.error.connection', {'error': e});
     }
