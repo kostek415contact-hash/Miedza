@@ -25,6 +25,25 @@ W tej kolejności:
 - [x] Płodozmian: historia działek, propozycje następnej uprawy i sprawdzenie GAEC 7 (0.23.0), plan automatyczny z ustawieniami (0.24.0), dobór z danych gospodarstwa i terminy siewu (0.25.0). Do zrobienia: terminy poplonów i wyłączenia dla gospodarstw z przewagą traw.
 - [ ] Zwierzęta: własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie), stanowisko i kojec o różnej wielkości.
 - [ ] Eksport księgi zwierząt, owce i kozy.
+- [x] Płodozmian: pH z badań gleby: omijanie wrażliwych roślin, przypomnienie o wapnowaniu (0.27.0).
+- [x] Płodozmian: grupowanie sąsiednich działek (0.27.0).
+- [x] Płodozmian: poplony po wczesnych zbiorach (GAEC 7, ekoschematy) (0.27.0).
+- [x] Płodozmian: opłacalność: ceny, plony i koszty, porównanie wariantów (0.27.0).
+- [x] Płodozmian: park maszyn: bez roślin, których nie ma czym zebrać (0.27.0).
+- [x] Płodozmian: 2–3 warianty planu do porównania (0.27.0).
+- [x] Płodozmian: następstwo po herbicydach z etykiety (tylko przypomnienie, bez czytania ograniczeń z etykiety) (0.27.0).
+- [x] Płodozmian: choroby na polu: dłuższa przerwa na działce (0.27.0).
+- [x] Płodozmian: nawożenie pod plan: NPK i kolejka pól pod obornik (0.27.0).
+- [x] Płodozmian: lista zakupów nasion i nawozów (0.27.0).
+- [x] Płodozmian: ostrzeżenie o spiętrzeniu zbiorów i siewów (0.27.0).
+- [x] Płodozmian: ekoschematy pasujące do planu i szacowane dopłaty (podpowiedź; dopłaty wpisywane ręcznie) (0.27.0).
+- [x] Płodozmian: wydruk planu do PDF (0.27.0).
+- [x] Płodozmian: mapa płodozmianu w kolorach upraw (0.27.0).
+- [x] Płodozmian: korekta planu po zmianach, np. przesiew po wymarznięciu (plan liczy się od nowa po każdej zmianie upraw) (0.27.0).
+- [x] Płodozmian: odmiany i ich plony na polach (historia na działce, bez porównania odmian) (0.27.0).
+- [x] Płodozmian: bilans próchnicy (orientacyjny) (0.27.0).
+- [x] Płodozmian: obornik i gnojowica z własnej hodowli (ilość wpisywana ręcznie) (0.27.0).
+- [x] Płodozmian: końce dzierżaw (0.27.0).
 - [ ] Faktury i paragony: zdjęcie lub plik przy zakupie (środki, nawozy, pasze, leki), data, kwota, sprzedawca, wyszukiwanie; razem z magazynem i kosztami.
 - [ ] Asystent AI (niżej).
 

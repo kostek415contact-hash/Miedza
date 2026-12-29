@@ -278,6 +278,73 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rules of the automatic rotation: hectares wanted of a crop, parcels not
+  /// to be planned, crops not allowed on them and crops set by hand.
+  Map<String, ({Ares? min, Ares? max})> get rotationLimits => {
+    for (final e in store.all('rotation_rule').entries)
+      if (e.key.startsWith('crop:'))
+        e.key.substring(5): (
+          min: e.value['min'] as int?,
+          max: e.value['max'] as int?,
+        ),
+  };
+
+  void setRotationLimit(String crop, Ares? min, Ares? max) =>
+      setRotationRule('crop:$crop', {'min': min, 'max': max});
+
+  /// The stored rule of a crop (`crop:key`), a parcel (`parcel:id`) or the
+  /// whole farm (`farm`).
+  Map<String, Object?> rotationRule(String id) =>
+      store.all('rotation_rule')[id] ?? const {};
+
+  /// Changes the named values of a rule; empty ones are removed.
+  void setRotationRule(String id, Map<String, Object?> changes) {
+    final data = {...rotationRule(id), ...changes}
+      ..removeWhere(
+        (_, v) => v == null || v == '' || v is Iterable && v.isEmpty,
+      );
+    _rule(id, data);
+  }
+
+  Map<String, ({bool fixed, Set<String> banned})> get rotationFields => {
+    for (final e in store.all('rotation_rule').entries)
+      if (e.key.startsWith('parcel:'))
+        e.key.substring(7): (
+          fixed: e.value['fixed'] == true,
+          banned: {for (final k in e.value['banned'] as List? ?? []) '$k'},
+        ),
+  };
+
+  void setRotationField(String parcel, bool fixed, Set<String> banned) =>
+      setRotationRule('parcel:$parcel', {
+        'fixed': fixed ? true : null,
+        'banned': banned.toList(),
+      });
+
+  /// Season, parcel id, crop key.
+  Map<int, Map<String, String>> get rotationPins {
+    final out = <int, Map<String, String>>{};
+    for (final e in store.all('rotation_rule').entries) {
+      final id = e.key.split(':');
+      if (id.first == 'pin') {
+        (out[int.parse(id[1])] ??= {})[id[2]] = '${e.value['crop']}';
+      }
+    }
+    return out;
+  }
+
+  void setRotationPin(int season, String parcel, String? crop) =>
+      _rule('pin:$season:$parcel', {'crop': ?crop});
+
+  void _rule(String id, Map<String, Object?> data) {
+    if (data.isNotEmpty) {
+      _put('rotation_rule', id, data);
+    } else {
+      store.delete('rotation_rule', id);
+      notifyListeners();
+    }
+  }
+
   List<Building> get buildings => [
     for (final e in store.all('building').entries)
       Building.fromJson(e.key, e.value),

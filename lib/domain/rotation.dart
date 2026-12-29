@@ -3,6 +3,7 @@
 library;
 
 import 'models.dart';
+import 'rotation_extras.dart';
 import 'soil.dart';
 
 enum CropGroup {
@@ -134,6 +135,7 @@ bool stays(int year, Map<int, String> history) {
 
 enum Advice {
   tooLate,
+  lowPh,
   sameCrop,
   tooSoon,
   cerealsAgain,
@@ -154,6 +156,7 @@ List<Proposal> proposals({
   required Iterable<String> wanted,
   SoilCategory? soil,
   Map<CropGroup, int> breaks = defaultBreaks,
+  bool acid = false,
 }) {
   final last = history[season - 1];
   final lastGroup = last == null ? null : groupOf(last);
@@ -169,6 +172,7 @@ List<Proposal> proposals({
     }
 
     if (sownTooLate(key, last)) add(Advice.tooLate, -200);
+    if (acid && acidShy.contains(key)) add(Advice.lowPh, -30);
     if (!improvesSoil(group) &&
         [1, 2, 3].every((n) => history[season - n] == key)) {
       add(Advice.fourthYear, -100);
@@ -217,6 +221,13 @@ Map<int, Map<String, String>> planRotation({
   required Iterable<String> wanted,
   Map<CropGroup, int> breaks = defaultBreaks,
   List<String> sequence = const [],
+  Map<String, ({Ares? min, Ares? max})> limits = const {},
+  Set<String> fixed = const {},
+  Map<String, Set<String>> banned = const {},
+  Map<int, Map<String, String>> pins = const {},
+  Set<String> acid = const {},
+  Map<String, Map<CropGroup, int>> ownBreaks = const {},
+  double Function(String key)? prefer,
 }) {
   final ordered = [...parcels]..sort((a, b) => b.area.compareTo(a.area));
   final history = {
@@ -226,7 +237,11 @@ Map<int, Map<String, String>> planRotation({
   final shares = habitualShares(season, [
     for (final p in parcels) (area: p.area, history: p.history),
   ]);
-  final choice = wanted.toList();
+  final choice = {
+    ...wanted,
+    for (final e in limits.entries)
+      if (e.value.min != null) e.key,
+  }.toList();
   final plan = <int, Map<String, String>>{};
   for (var year = season; year < season + years; year++) {
     final covered = <String, int>{};
@@ -235,23 +250,36 @@ Map<int, Map<String, String>> planRotation({
       if (known != null) covered[known] = (covered[known] ?? 0) + p.area;
     }
     final picked = plan[year] = <String, String>{};
+    // crops set by hand come first, the rest is chosen around them
+    for (final p in ordered) {
+      final key = pins[year]?[p.id];
+      if (key == null || history[p.id]![year] != null) continue;
+      picked[p.id] = history[p.id]![year] = key;
+      covered[key] = (covered[key] ?? 0) + p.area;
+    }
     for (final (index, p) in ordered.indexed) {
       final past = history[p.id]!;
       if (past[year] != null) continue;
-      if (stays(year, past)) continue;
+      if (fixed.contains(p.id) || stays(year, past)) continue;
+      final no = banned[p.id] ?? const <String>{};
       final last = past[year - 1];
       String? key;
       if (sequence.isNotEmpty) {
         final at = last == null ? -1 : sequence.indexOf(last);
-        key =
-            sequence[(at < 0 ? index + year - season : at + 1) %
-                sequence.length];
+        final from = at < 0 ? index + year - season : at + 1;
+        key = [
+          for (var n = 0; n < sequence.length; n++)
+            sequence[(from + n) % sequence.length],
+        ].where((k) => !no.contains(k)).firstOrNull;
       } else {
         // how much of the season this crop still lacks
         double worth(Proposal x) {
           if (total == 0) return x.score.toDouble();
+          if (prefer != null) return x.score + prefer(x.key);
+          final short = (covered[x.key] ?? 0) < (limits[x.key]?.min ?? 0);
           final target = shares[x.key] ?? 1 / choice.length;
           return x.score +
+              (short ? 80 : 0) +
               60 * (target - ((covered[x.key] ?? 0) + p.area / 2) / total);
         }
 
@@ -261,9 +289,16 @@ Map<int, Map<String, String>> planRotation({
                 history: past,
                 wanted: choice,
                 soil: p.soil,
-                breaks: breaks,
+                breaks: ownBreaks[p.id] ?? breaks,
+                acid: acid.contains(p.id),
               )
-              ..removeWhere((x) => x.advice.contains(Advice.tooLate))
+              ..removeWhere(
+                (x) =>
+                    no.contains(x.key) ||
+                    x.advice.contains(Advice.tooLate) ||
+                    (covered[x.key] ?? 0) + p.area >
+                        (limits[x.key]?.max ?? total),
+              )
               ..sort((a, b) => worth(b).compareTo(worth(a)));
         key = list.firstOrNull?.key;
       }
@@ -361,4 +396,42 @@ Gaec7 gaec7(int season, List<Crop> crops, String Function(String) keyOf) {
     changed: arable == 0 ? 0 : changed / arable,
     fourth: fourth.toList(),
   );
+}
+
+/// [planRotation] where parcels of one group get the same crop: a group is
+/// planned as one field with the history and soil of its largest parcel.
+Map<int, Map<String, String>> planGrouped({
+  required Map<String, String> groups,
+  required List<PlanParcel> parcels,
+  required Map<int, Map<String, String>> Function(
+    List<PlanParcel> merged,
+    Map<String, String> standsFor,
+  )
+  plan,
+}) {
+  final standsFor = <String, String>{};
+  final merged = <String, PlanParcel>{};
+  for (final p in [...parcels]..sort((a, b) => b.area.compareTo(a.area))) {
+    final group = groups[p.id] ?? '';
+    final head = group.isEmpty
+        ? p.id
+        : standsFor.values
+                  .where((id) => (groups[id] ?? '') == group)
+                  .firstOrNull ??
+              p.id;
+    standsFor[p.id] = head;
+    final m = merged[head];
+    merged[head] = m == null
+        ? p
+        : (id: m.id, area: m.area + p.area, history: m.history, soil: m.soil);
+  }
+  final out = plan(merged.values.toList(), standsFor);
+  return {
+    for (final year in out.entries)
+      year.key: {
+        for (final p in parcels)
+          if (year.value[standsFor[p.id]] case final key?)
+            if (p.history[year.key] == null) p.id: key,
+      },
+  };
 }

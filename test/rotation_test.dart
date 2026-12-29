@@ -4,6 +4,7 @@ import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/domain/models.dart';
 import 'package:miedza/domain/rotation.dart';
+import 'package:miedza/domain/rotation_extras.dart';
 import 'package:miedza/domain/soil.dart';
 import 'package:miedza/ui/rotation_page.dart';
 
@@ -102,6 +103,78 @@ void main() {
     expect(plan[2027], {'a': 'crops.winter_wheat'});
   });
 
+  test('limits, banned crops, fixed fields and crops set by hand', () {
+    PlanParcel parcel(String id, int area) =>
+        (id: id, area: area, history: const {}, soil: null);
+    final plan = planRotation(
+      season: 2027,
+      years: 1,
+      parcels: [
+        parcel('a', 1000),
+        parcel('b', 800),
+        parcel('c', 600),
+        parcel('d', 400),
+      ],
+      wanted: ['crops.peas', 'crops.spring_oats'],
+      limits: {
+        'crops.maize': (min: 800, max: 900),
+        'crops.peas': (min: null, max: 300),
+      },
+      fixed: {'c'},
+      banned: {
+        'a': {'crops.maize'},
+      },
+      pins: {
+        2027: {'d': 'crops.potato'},
+      },
+    );
+    expect(plan[2027], {
+      'd': 'crops.potato',
+      'a': 'crops.spring_oats',
+      'b': 'crops.maize',
+    });
+  });
+
+  test('a block of fields, acid soil and diseases', () {
+    PlanParcel parcel(String id, int area) =>
+        (id: id, area: area, history: const {}, soil: null);
+    final plan = planGrouped(
+      groups: {'a': 'x', 'c': 'x'},
+      parcels: [parcel('a', 900), parcel('b', 600), parcel('c', 300)],
+      plan: (merged, _) {
+        expect(merged.map((p) => (p.id, p.area)), [('a', 1200), ('b', 600)]);
+        return planRotation(
+          season: 2027,
+          years: 1,
+          parcels: merged,
+          wanted: ['crops.sugar_beet', 'crops.spring_oats'],
+          acid: {'a', 'b'},
+        );
+      },
+    );
+    expect(plan[2027]!['a'], 'crops.spring_oats');
+    expect(plan[2027]!['c'], plan[2027]!['a']);
+    expect(breaksFor(defaultBreaks, [Disease.clubroot])[CropGroup.rape], 6);
+  });
+
+  test('manure, harvest crowding, catch crops and nutrients', () {
+    expect(manureOrder([('crops.maize', 500), ('crops.potato', 200)], 100), {
+      1: 60.0,
+      0: 40.0,
+    });
+    expect(
+      crowded([
+        ('crops.maize', 500),
+        ('crops.maize', 500),
+        ('crops.peas', 100),
+      ]),
+      Harvest.autumn,
+    );
+    expect(catchCropFits('crops.winter_wheat', 'crops.maize'), true);
+    expect(catchCropFits('crops.winter_wheat', 'crops.winter_rape'), false);
+    expect(needs('crops.winter_wheat', 100, 10).$1, 200.0);
+  });
+
   testWidgets('the automatic plan is added to the crops', (tester) async {
     tester.view.physicalSize = const Size(390, 2600);
     tester.view.devicePixelRatio = 1;
@@ -109,8 +182,15 @@ void main() {
     final farm = Farm(Store.memory(), clock: () => DateTime(2027, 2, 1));
     farm.saveParcel(const Parcel(id: 'a', number: '12', area: 500));
     farm.setRotationCrops({'crops.peas', 'crops.maize'});
+    farm.setRotationLimit('crops.maize', 200, null);
+    farm.setRotationPin(2028, 'a', 'crops.potato');
+    expect(farm.rotationLimits['crops.maize'], (min: 200, max: null));
+    expect(farm.rotationPins[2028], {'a': 'crops.potato'});
     await tester.pumpWidget(MaterialApp(home: RotationPlanPage(farm: farm)));
-    await tester.tap(find.widgetWithText(FilledButton, 'Dodaj plan do upraw'));
+    final save = find.widgetWithText(FilledButton, 'Dodaj plan do upraw');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
     await tester.pumpAndSettle();

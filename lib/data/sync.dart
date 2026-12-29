@@ -14,6 +14,7 @@ const syncedKinds = {
   'work',
   'other_use',
   'soil_test',
+  'rotation_rule',
   'fert_plan',
   'photo',
   'declaration',

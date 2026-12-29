@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.27.0
+
+- Płodozmian: trzy warianty (jak dotąd, zysk, gleba) i opłacalność z własnych plonów, cen, kosztów i dopłat.
+- Ustawienia działki: choroby, blok pól, koniec dzierżawy, historia upraw i odmian.
+- Braki maszyn, poplony, obornik, lista nasion, zapotrzebowanie N, P, K, próchnica i spiętrzenie zbiorów.
+- Kwaśna gleba z badań, przypomnienie o herbicydach z poprzedniego roku, mapa i PDF planu.
+
+## 0.26.0
+
+- Płodozmian: minimum i maksimum hektarów dla rośliny, np. pod paszę.
+- Ustawienia działek: pomijanie w planie i rośliny, których nie siać.
+- Ręczny wybór uprawy w planie; reszta działek przelicza się wokół niego.
+
 ## 0.25.0
 
 - Płodozmian układa się z danych gospodarstwa: zachowuje dotychczasowe proporcje upraw, uwzględnia glebę i zostawia sady oraz trwałe trawy.
