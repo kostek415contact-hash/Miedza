@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -249,6 +250,17 @@ class Farm extends ChangeNotifier {
     for (final x in papers) x.id: ?attachment(x.id, x.file),
     for (final x in notes) x.id: ?attachment(x.id, x.audio),
   };
+
+  /// Names from the ministry's list, fetched on this device.
+  List<String> get fertiliserRegister {
+    final text = store.local('fertilisers');
+    return text.isEmpty ? const [] : (jsonDecode(text) as List).cast<String>();
+  }
+
+  void saveFertiliserRegister(List<String> names) {
+    store.setLocal('fertilisers', jsonEncode(names));
+    notifyListeners();
+  }
 
   List<Use> get used => uses(
     treatments: treatments,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -5,6 +7,7 @@ import '../domain/accounts.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
+import 'records_page.dart';
 import 'widgets.dart';
 
 class ProfitPage extends StatelessWidget {
@@ -79,7 +82,23 @@ class ProfitPage extends StatelessWidget {
             Text(t('profit.crops_help')),
             gap,
             if (crops.isEmpty)
-              Text(t('profit.no_crops'), textAlign: TextAlign.center),
+              Text(t('profit.no_crops'), textAlign: TextAlign.center)
+            else ...[
+              OutlinedButton.icon(
+                onPressed: () => saveToFile(
+                  context,
+                  'miedza-wynik-upraw-${farm.season}.csv',
+                  utf8.encode(
+                    resultsCsv(crops, results, [
+                      for (var i = 1; i <= 7; i++) t('profit.column$i'),
+                    ]),
+                  ),
+                ),
+                icon: const Icon(Icons.download),
+                label: Text(t('profit.export')),
+              ),
+              gap,
+            ],
             for (final c in crops)
               if (results[c.id] case final r?)
                 card(

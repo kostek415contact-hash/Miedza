@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
+import '../data/fertiliser_register.dart';
 import '../data/notifier.dart';
 import '../data/register_asset.dart';
 import '../data/register_update.dart';
@@ -102,6 +103,8 @@ class SettingsPage extends StatelessWidget {
         gap,
         const RegisterButton(),
         gap,
+        _FertiliserButton(farm: farm),
+        gap,
         OutlinedButton(
           onPressed: () => makeBackup(context, farm),
           child: Text(t('backup.make')),
@@ -183,4 +186,43 @@ class _RegisterButtonState extends State<RegisterButton> {
       ],
     );
   }
+}
+
+/// Fetches the names of the ministry's list of fertilisers.
+class _FertiliserButton extends StatefulWidget {
+  const _FertiliserButton({required this.farm});
+
+  final Farm farm;
+
+  @override
+  State<_FertiliserButton> createState() => _FertiliserButtonState();
+}
+
+class _FertiliserButtonState extends State<_FertiliserButton> {
+  var _busy = false;
+
+  Future<void> _fetch() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String message;
+    try {
+      final names = await downloadFertilisers();
+      widget.farm.saveFertiliserRegister(names);
+      message = t('fert.register_done', {'count': names.length});
+    } on FormatException {
+      message = t('register.changed');
+    } on UpdateException catch (e) {
+      message = t('fert.register_error', {'error': t(e.key, e.args)});
+    } catch (e) {
+      message = t('fert.register_error', {'error': e});
+    }
+    if (mounted) setState(() => _busy = false);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: _busy ? null : _fetch,
+    child: Text(t(_busy ? 'update.connecting' : 'fert.register')),
+  );
 }

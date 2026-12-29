@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,11 +8,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../data/farm.dart';
+import '../data/ocr.dart';
 import '../data/photo_source.dart';
 import '../data/store.dart';
+import '../domain/accounts.dart';
 import '../domain/business.dart';
 import '../domain/field_work.dart';
+import '../domain/fertiliser_catalog.dart';
+import '../domain/live_reading.dart';
+import '../domain/reading.dart';
+import 'live_scan_page.dart';
 import '../l10n/strings.dart';
+import 'records_page.dart';
 import 'widgets.dart';
 
 /// Złoty with a comma and two places.
@@ -38,6 +46,40 @@ String paperTitle(Paper p) => [
   if (p.party.isNotEmpty) p.party,
 ].join(' · ');
 
+/// A guess to save tapping; the user can change it.
+Category guessCategory(Farm farm, String name) {
+  final n = name.trim().toLowerCase();
+  if (n.isEmpty) return Category.other;
+  // what was chosen for this name before
+  for (final p in farm.papers) {
+    for (final l in p.lines) {
+      if (l.name.trim().toLowerCase() == n) return l.category;
+    }
+  }
+  bool starts(Iterable<String> names) =>
+      names.any((x) => x.length > 2 && n.startsWith(x.toLowerCase()));
+  if (RegExp(r'olej nap|benzyna|\bon\b|paliwo').hasMatch(n)) {
+    return Category.fuel;
+  }
+  if (starts(knownNames(farm, Category.spray))) return Category.spray;
+  if (RegExp(r'saletr|mocznik|polifoska|polidap|nawóz|nawoz|rsm|wapno')
+          .hasMatch(n) ||
+      starts(farm.fertiliserRegister) ||
+      starts([
+        for (final f in fertiliserCatalog)
+          if (!f.name.startsWith('fertiliser.')) f.name,
+      ])) {
+    return Category.fertiliser;
+  }
+  if (RegExp(r'nasion|materiał siewny|kwalifik').hasMatch(n)) {
+    return Category.seed;
+  }
+  if (RegExp(r'pasz|śrut|koncentrat|mieszanka').hasMatch(n)) {
+    return Category.feed;
+  }
+  return Category.other;
+}
+
 /// Names the farm already uses, to be picked rather than typed again.
 List<String> knownNames(Farm farm, Category category) => {
   for (final p in farm.papers)
@@ -46,8 +88,10 @@ List<String> knownNames(Farm farm, Category category) => {
   if (category == Category.spray)
     for (final x in farm.treatments)
       for (final p in x.products) p.name,
-  if (category == Category.fertiliser)
+  if (category == Category.fertiliser) ...[
     for (final f in farm.fertilisations) f.name,
+    ...farm.fertiliserRegister,
+  ],
   if (category == Category.seed)
     for (final c in farm.crops) c.name,
 }.toList()..sort();
@@ -73,6 +117,23 @@ class _DocumentsPageState extends State<DocumentsPage> {
     for (final l in p.lines) l.name,
   ].join(' ').toLowerCase().contains(_search.trim().toLowerCase());
 
+  /// What the search leaves on the list, for a spreadsheet.
+  Future<void> _export(List<Paper> papers) => saveToFile(
+    context,
+    'miedza-koszty-${farm.today.toIso8601String().substring(0, 10)}.csv',
+    utf8.encode(
+      papersCsv(
+        papers,
+        [for (var i = 1; i <= 11; i++) t('paper.column$i')],
+        kind: (k) => t('paper.kind.${k.name}'),
+        category: (c) => t('paper.category.${c.name}'),
+        unit: (u) => t('unit.$u'),
+        crops: {for (final c in farm.crops) c.id: '${c.name} ${c.season}'},
+        machines: {for (final m in farm.machines) m.id: m.name},
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
@@ -89,6 +150,14 @@ class _DocumentsPageState extends State<DocumentsPage> {
               label: Text(t('paper.add')),
             ),
             gap,
+            if (all.any((p) => p.kind != PaperKind.count)) ...[
+              OutlinedButton.icon(
+                onPressed: () => _export(papers),
+                icon: const Icon(Icons.download),
+                label: Text(t('paper.export')),
+              ),
+              gap,
+            ],
             if (all.isEmpty)
               Text(t('paper.empty'), textAlign: TextAlign.center)
             else ...[
@@ -166,6 +235,179 @@ class _DocumentFormState extends State<DocumentForm> {
   /// A file just chosen, written when the document is saved.
   (String, List<int>)? _picked;
 
+  var _reading = false;
+
+  /// Said under the form after something was read into it.
+  String _read = '';
+
+  /// The sum printed on the paper, to compare the lines with.
+  double? _printed;
+
+  /// A name the farm already uses for what was read, so that the warehouse
+  /// does not get the same thing twice.
+  String _ownName(String read) {
+    var best = 0.8;
+    var name = read;
+    for (final p in widget.farm.papers) {
+      for (final l in p.lines) {
+        final same = likeness(read, l.name);
+        // other digits mean another strength or size
+        if (same > best && _digits(read) == _digits(l.name)) {
+          best = same;
+          name = l.name;
+        }
+      }
+    }
+    return name;
+  }
+
+  String _digits(String s) =>
+      RegExp(r'\d+').allMatches(s).map((m) => m[0]).join('-');
+
+  /// Puts what was read into the empty fields; lines only into an empty list.
+  void _fill(Reading r) {
+    setState(() {
+      if (r.empty) {
+        _read = t('paper.read_nothing');
+        return;
+      }
+      _date = r.date ?? _date;
+      _printed = r.total ?? _printed;
+      if (_number.text.isEmpty) _number.text = r.number;
+      if (_party.text.isEmpty) _party.text = r.party;
+      if (_lines.isEmpty) {
+        for (final l in r.lines) {
+          final name = _ownName(l.name);
+          _lines.add(
+            Line(
+              name: name,
+              category: guessCategory(widget.farm, name),
+              quantity: l.quantity,
+              unit: l.unit,
+              value: l.value,
+            ),
+          );
+        }
+        // at least the money, when the rows could not be told apart
+        if (_lines.isEmpty && r.total != null) {
+          _lines.add(
+            Line(
+              name: t('paper.whole'),
+              category: Category.other,
+              value: r.total!,
+            ),
+          );
+        }
+      }
+      _read = t('paper.check');
+    });
+  }
+
+  Future<void> _live() async {
+    final result = await Navigator.push<LiveResult>(
+      context,
+      MaterialPageRoute(builder: (_) => const LiveScanPage()),
+    );
+    if (result == null || !mounted) return;
+    if (result.photo case final shot?) {
+      final bytes = await File(shot).readAsBytes();
+      if (!mounted) return;
+      setState(() => _picked = ('jpg', bytes));
+    }
+    _fill(result.reading);
+  }
+
+  Future<void> _paste() async {
+    final text = TextEditingController();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('paper.paste')),
+        content: TextField(controller: text, maxLines: 10, autofocus: true),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t('action.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('paper.read_pasted')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true && mounted) _fill(parseText(text.text.split('\n')));
+  }
+
+  /// Another paper with the same number, or the same money on the same day.
+  bool _twice() {
+    final number = _number.text.trim().toLowerCase();
+    final sum = _lines.fold(0.0, (s, l) => s + l.value);
+    return widget.farm.papers.any(
+      (p) =>
+          p.id != _id &&
+          p.kind == _kind &&
+          p.sale == _sale &&
+          (number.isNotEmpty &&
+                  p.number.toLowerCase() == number &&
+                  p.party.toLowerCase() == _party.text.trim().toLowerCase() ||
+              sum > 0 &&
+                  (p.total - sum).abs() < 0.005 &&
+                  DateUtils.isSameDay(p.date, _date)),
+    );
+  }
+
+  void _zoom(ImageProvider image) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(t('paper.photo'))),
+        body: InteractiveViewer(
+          maxScale: 8,
+          child: Center(child: Image(image: image)),
+        ),
+      ),
+    ),
+  );
+
+  /// Reads the attached picture or PDF.
+  Future<void> _readFile() async {
+    final extension = _extension;
+    setState(() => _reading = true);
+    Directory? temp;
+    try {
+      var file = widget.farm.attachment(_id, extension);
+      if (_picked case (_, final bytes)) {
+        temp = await Directory.systemTemp.createTemp('miedza-read');
+        file = File('${temp.path}/page.$extension')..writeAsBytesSync(bytes);
+      }
+      final rows = await readRows(file!);
+      if (mounted) _fill(parseText(rows));
+    } catch (_) {
+      if (mounted) setState(() => _read = t('paper.read_error'));
+    } finally {
+      await temp?.delete(recursive: true);
+      if (mounted) setState(() => _reading = false);
+    }
+  }
+
+  Future<void> _ksef() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['xml'],
+    );
+    if (file == null) return;
+    final reading = parseKsef(
+      utf8.decode(await file.readAsBytes(), allowMalformed: true),
+    );
+    if (!mounted) return;
+    if (reading == null) {
+      setState(() => _read = t('paper.not_ksef'));
+    } else {
+      _fill(reading);
+    }
+  }
+
   @override
   void dispose() {
     _number.dispose();
@@ -178,13 +420,15 @@ class _DocumentFormState extends State<DocumentForm> {
   Future<void> _camera() async {
     final shot = await ImagePicker().pickImage(
       source: ImageSource.camera,
-      maxWidth: 2000,
-      maxHeight: 2000,
-      imageQuality: 85,
+      maxWidth: 3000,
+      maxHeight: 3000,
+      imageQuality: 88,
     );
     if (shot == null) return;
     final bytes = await shot.readAsBytes();
-    if (mounted) setState(() => _picked = ('jpg', bytes));
+    if (!mounted) return;
+    setState(() => _picked = ('jpg', bytes));
+    if (_lines.isEmpty && canRead('jpg')) await _readFile();
   }
 
   Future<void> _file() async {
@@ -195,7 +439,9 @@ class _DocumentFormState extends State<DocumentForm> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     final extension = file.name.split('.').last.toLowerCase();
-    if (mounted) setState(() => _picked = (extension, bytes));
+    if (!mounted) return;
+    setState(() => _picked = (extension, bytes));
+    if (_lines.isEmpty && canRead(extension)) await _readFile();
   }
 
   Future<void> _line([int? index]) async {
@@ -221,11 +467,20 @@ class _DocumentFormState extends State<DocumentForm> {
     });
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (_lines.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t('paper.needs_line'))));
       return;
+    }
+    if (_kind != PaperKind.count && _twice()) {
+      final yes = await confirm(
+        context,
+        t('paper.twice_title'),
+        t('paper.twice'),
+        t('action.save'),
+      );
+      if (!yes || !mounted) return;
     }
     if (_picked case (final extension, final bytes)) {
       final file = widget.farm.attachment(_id, extension);
@@ -282,6 +537,12 @@ class _DocumentFormState extends State<DocumentForm> {
           ),
           gap,
           if (!count) ...[
+            OutlinedButton.icon(
+              onPressed: _ksef,
+              icon: const Icon(Icons.description_outlined),
+              label: Text(t('paper.ksef')),
+            ),
+            gap,
             SegmentedButton<bool>(
               segments: [
                 ButtonSegment(value: false, label: Text(t('paper.cost'))),
@@ -342,16 +603,28 @@ class _DocumentFormState extends State<DocumentForm> {
               }),
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (_printed case final printed?
+                when (_lines.fold(0.0, (s, l) => s + l.value) - printed).abs() >
+                    0.05)
+              Text(
+                t('paper.sum_differs', {'total': formatMoney(printed)}),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
           ],
           gap,
-          if (_picked != null && image)
-            Image.memory(
-              Uint8List.fromList(_picked!.$2),
-              height: 260,
-              fit: BoxFit.contain,
-            )
-          else if (image && saved != null && saved.existsSync())
-            Image.file(saved, height: 260, fit: BoxFit.contain),
+          if (image &&
+              (_picked != null || saved != null && saved.existsSync())) ...[
+            () {
+              final ImageProvider provider = _picked != null
+                  ? MemoryImage(Uint8List.fromList(_picked!.$2))
+                  : FileImage(saved!);
+              return InkWell(
+                onTap: () => _zoom(provider),
+                child: Image(image: provider, height: 260, fit: BoxFit.contain),
+              );
+            }(),
+            Text(t('paper.tap_to_zoom'), textAlign: TextAlign.center),
+          ],
           if (_extension == 'pdf') Text(t('paper.pdf_attached')),
           if (_picked == null && saved != null && saved.existsSync()) ...[
             gap,
@@ -362,6 +635,14 @@ class _DocumentFormState extends State<DocumentForm> {
             ),
           ],
           gap,
+          if (!count && Platform.isAndroid) ...[
+            FilledButton.icon(
+              onPressed: _reading ? null : _live,
+              icon: const Icon(Icons.document_scanner),
+              label: Text(t('paper.live')),
+            ),
+            gap,
+          ],
           if (hasCamera) ...[
             OutlinedButton.icon(
               onPressed: _camera,
@@ -375,6 +656,29 @@ class _DocumentFormState extends State<DocumentForm> {
             icon: const Icon(Icons.attach_file),
             label: Text(t('paper.pick_file')),
           ),
+          if (!count && canRead(_extension)) ...[
+            gap,
+            OutlinedButton.icon(
+              onPressed: _reading ? null : _readFile,
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(t(_reading ? 'paper.reading' : 'paper.read')),
+            ),
+          ],
+          if (!count) ...[
+            gap,
+            TextButton.icon(
+              onPressed: _paste,
+              icon: const Icon(Icons.content_paste),
+              label: Text(t('paper.paste')),
+            ),
+          ],
+          if (_read.isNotEmpty) ...[
+            gap,
+            Text(
+              _read,
+              style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
+            ),
+          ],
           gap,
           FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (widget.paper != null) ...[

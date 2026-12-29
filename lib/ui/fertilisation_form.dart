@@ -290,6 +290,8 @@ class _FertilisationFormState extends State<FertilisationForm> {
                   ...fertiliserCatalog
                       .where((f) => f.type == _type)
                       .map(catalogName),
+                  // the ministry's list does not say the type
+                  ...widget.farm.fertiliserRegister,
                 }.toList(),
                 onChanged: (v) => setState(() => _nameChosen(v)),
                 validator: (v) =>

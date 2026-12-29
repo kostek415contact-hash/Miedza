@@ -1,5 +1,19 @@
 # Zmiany
 
+## 0.35.0
+
+- Paragony i faktury jak w Obwodzie: skanowanie na żywo (Android) z latarką, długi paragon składany w jedną listę.
+- Lepszy odczyt: „2 szt x 9,99”, długie nazwy w dwóch wierszach, rabaty, ceny netto przeliczane na brutto, prostowanie krzywego zdjęcia.
+- Zdjęcie z powiększaniem, wklejanie tekstu dokumentu, stała informacja o różnicy sumy.
+- Nazwy dopasowywane do już używanych; ostrzeżenie przy dodaniu drugi raz tego samego dokumentu.
+
+## 0.34.0
+
+- Faktura ze zdjęcia (telefon) lub z pliku PDF: odczyt daty, numeru, sprzedawcy, kwoty i pozycji, do sprawdzenia przed zapisem. Działa na urządzeniu.
+- Wczytywanie faktury z KSeF (plik XML).
+- Eksport kosztów i sprzedaży oraz wyników upraw do CSV.
+- Pobieranie nazw nawozów z wykazu MRiRW (podpowiedzi przy wpisywaniu).
+
 ## 0.33.0
 
 - Mapy można przybliżać dwoma palcami, przyciskami i kółkiem myszy, a przesuwać palcem. Po przybliżeniu zdjęcie z geoportalu jest dokładniejsze.

@@ -7,6 +7,28 @@ import 'package:xml/xml_events.dart';
 /// The rows of the first worksheet of an .xlsx file, keyed by the titles of its
 /// first row. Numbers stay as written in the file.
 List<Map<String, String>> readXlsx(Uint8List bytes) {
+  final rows = _rows(bytes);
+  if (rows.isEmpty) return const [];
+  final header = {
+    for (final e in rows.first.entries) e.key: cleanCell(e.value),
+  };
+  return [
+    for (final r in rows.skip(1))
+      {for (final h in header.entries) h.value: cleanCell(r[h.key] ?? '')},
+  ];
+}
+
+/// The same rows as lists of cells, for a sheet with a title above the table.
+List<List<String>> readXlsxRows(Uint8List bytes) => [
+  for (final r in _rows(bytes))
+    [
+      for (var i = 0; i <= r.keys.fold(-1, (a, b) => a > b ? a : b); i++)
+        cleanCell(r[i] ?? ''),
+    ],
+];
+
+/// Cells of every row by their zero-based column.
+List<Map<int, String>> _rows(Uint8List bytes) {
   final zip = ZipDecoder().decodeBytes(bytes);
   Iterable<XmlEvent> events(String name) {
     final file = zip.findFile(name);
@@ -63,14 +85,7 @@ List<Map<String, String>> readXlsx(Uint8List bytes) {
       value.write(e.value);
     }
   }
-  if (rows.isEmpty) return const [];
-  final header = {
-    for (final e in rows.first.entries) e.key: cleanCell(e.value),
-  };
-  return [
-    for (final r in rows.skip(1))
-      {for (final h in header.entries) h.value: cleanCell(r[h.key] ?? '')},
-  ];
+  return rows;
 }
 
 /// Zero-based column of a reference such as "AB12".

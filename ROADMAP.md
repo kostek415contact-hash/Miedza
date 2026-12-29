@@ -46,7 +46,9 @@ W tej kolejności:
 - [x] Płodozmian: końce dzierżaw (0.27.0).
 - [x] Podział i łączenie działek (0.28.0).
 - [x] Faktury i paragony: zdjęcie lub PDF, data, kwota, sprzedawca, wyszukiwanie (0.32.0).
-- [x] Magazyn, koszty i zysk, maszyny, notatki głosowe (0.32.0). Do zrobienia: rozchód leków i paszy z rejestru zwierząt, odczyt faktury ze zdjęcia, eksport kosztów.
+- [x] Magazyn, koszty i zysk, maszyny, notatki głosowe (0.32.0). Do zrobienia: rozchód leków i paszy z rejestru zwierząt.
+- [x] Odczyt faktury ze zdjęcia i PDF, faktura z KSeF (XML), eksport kosztów i wyników do CSV (0.34.0). Do sprawdzenia na prawdziwych fakturach.
+- [x] Skanowanie paragonów i faktur jak w Obwodzie: na żywo, rabaty, netto, wklejanie tekstu, duplikaty (0.35.0). Do sprawdzenia na telefonie.
 - [ ] Asystent AI (niżej).
 
 ## Integracje
@@ -59,7 +61,8 @@ W tej kolejności:
 | eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | do zrobienia, potrzebny przykładowy plik |
 | eDWIN | dane ze stacji pogodowych | do zrobienia |
 | EPPO | kody upraw | do zrobienia, najpierw licencja |
-| Wykaz nawozów (MRiRW) | nazwy nawozów | razem z nawożeniem |
+| Wykaz nawozów (MRiRW) | nazwy nawozów | zrobione (0.34.0), do sprawdzenia na prawdziwym pliku |
+| KSeF | faktura z pliku XML | zrobione (0.34.0); pobieranie z konta później |
 | IRZplus (ARiMR) | zwierzęta i zdarzenia | razem z modułem zwierząt, potrzebne konto |
 | Mobilna ARiMR | zdjęcia | nie znaleziono API |
 

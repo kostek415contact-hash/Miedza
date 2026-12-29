@@ -50,6 +50,7 @@ android {
         release {
             // Without your own key the APK is signed with a debug key (see README).
             signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

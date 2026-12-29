@@ -3,6 +3,7 @@
 library;
 
 import 'business.dart';
+import 'export.dart';
 import 'field_work.dart';
 import 'models.dart';
 import 'other_use.dart';
@@ -265,3 +266,66 @@ Map<String, CropResult> cropResults({
   }
   return (income: income, spending: spending, byCategory: by);
 }
+
+String _csv(List<List<String>> rows) =>
+    '\uFEFF${rows.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';
+
+/// A comma for the decimal point, as the Polish spreadsheet expects.
+String _number(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
+
+/// A row for every line of every invoice and receipt, oldest first. A spending
+/// is below zero, so that a column can be summed.
+String papersCsv(
+  Iterable<Paper> papers,
+  List<String> header, {
+  required String Function(PaperKind) kind,
+  required String Function(Category) category,
+  required String Function(String) unit,
+  required Map<String, String> crops,
+  required Map<String, String> machines,
+}) {
+  final sorted = [
+    for (final p in papers)
+      if (p.kind != PaperKind.count) p,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  return _csv([
+    header,
+    for (final p in sorted)
+      for (final l in p.lines)
+        [
+          p.date.toIso8601String().substring(0, 10),
+          kind(p.kind),
+          p.number,
+          p.party,
+          l.name,
+          category(l.category),
+          l.quantity == 0 ? '' : '${l.quantity}'.replaceAll('.', ','),
+          l.quantity == 0 ? '' : unit(l.unit),
+          // a minus written by the app is not a formula to be quoted
+          _number(p.sale ? l.value : -l.value),
+          crops[l.cropId] ?? '',
+          machines[l.machineId] ?? '',
+        ],
+  ]).replaceAll(RegExp(r";'-(?=\d)"), ';-');
+}
+
+/// The result of every crop: name, hectares, income, materials, direct costs,
+/// result and result per hectare.
+String resultsCsv(
+  Iterable<Crop> crops,
+  Map<String, CropResult> results,
+  List<String> header,
+) => _csv([
+  header,
+  for (final c in crops)
+    if (results[c.id] case final r?)
+      [
+        [c.plotLabel, c.name].where((s) => s.isNotEmpty).join(' '),
+        formatHectares(c.area),
+        _number(r.income),
+        _number(r.material),
+        _number(r.direct),
+        _number(r.result),
+        c.area == 0 ? '' : _number(r.result * 100 / c.area),
+      ],
+]).replaceAll(RegExp(r";'-(?=\d)"), ';-');
