@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.39.0
+
+- Konta pracowników: właściciel dodaje je w Więcej → Zabezpieczenia.
+- Własne role: nazwa i to, co rola może dopisywać i czy może usuwać. Gotowe: Właściciel, Pracownik, Podgląd; konto można zablokować.
+- Zmiany, których konto nie może wprowadzić, są cofane z informacją (kopia zostaje w bazie).
+
 ## 0.38.1
 
 - Naprawiona synchronizacja, gdy w starszej wersji był usunięty jakiś wpis („Bad state: No element”).

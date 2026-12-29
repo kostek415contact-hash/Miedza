@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'changes_page.dart';
+import 'role_names.dart';
 import 'widgets.dart';
 
 class SyncPage extends StatefulWidget {
@@ -95,6 +96,12 @@ class _SyncPageState extends State<SyncPage> {
               Text(
                 t('sync.account', {'email': sync.email, 'server': sync.server}),
               ),
+              if (!sync.isOwner)
+                Text(
+                  ['viewer', 'blocked'].contains(sync.role)
+                      ? t('role.about.${sync.role}')
+                      : t('role.about.custom', {'role': roleName(sync.role)}),
+                ),
               Text(
                 last == null
                     ? t('sync.never')

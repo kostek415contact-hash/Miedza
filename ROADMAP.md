@@ -17,7 +17,8 @@ W tej kolejności:
 - [x] Synchronizacja po polach (CRDT), historia zmian i przywracanie, limit prób logowania (0.36.0). Do sprawdzenia na prawdziwych urządzeniach.
 - [x] Bezpieczeństwo: blokada PIN-em i odciskiem, token w magazynie kluczy (Android), hasła 15 znaków, lista urządzeń, Tailscale (0.38.0). Do sprawdzenia na telefonie.
 - [ ] Token w magazynie kluczy także na Linuksie i Windows.
-- [ ] Konta pracowników i uprawnienia.
+- [x] Konta pracowników i własne role (0.39.0). Do sprawdzenia na prawdziwych urządzeniach.
+- [ ] Role: ukrywanie przycisków, których konto nie może użyć.
 - [x] Codzienna kopia na serwerze i druga w innym miejscu, przywracanie, bez kopii systemowej Androida (0.37.0). Do sprawdzenia na serwerze.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).

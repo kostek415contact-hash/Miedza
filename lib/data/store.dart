@@ -44,6 +44,11 @@ class Store {
       'CREATE INDEX IF NOT EXISTS changes_record ON changes (kind, rid)',
     );
     _db.execute('CREATE INDEX IF NOT EXISTS changes_time ON changes (hlc)');
+    // changes the server did not let this account make; nothing is thrown away
+    _db.execute(
+      'CREATE TABLE IF NOT EXISTS refused '
+      '(cid TEXT PRIMARY KEY, kind TEXT, rid TEXT, hlc TEXT, ops TEXT)',
+    );
     if (local('crdt').isEmpty) _startHistory();
   }
 
@@ -218,6 +223,7 @@ class Store {
         copy.execute('DELETE FROM local');
         copy.execute('DELETE FROM sync_base');
         copy.execute('DELETE FROM changes');
+        copy.execute('DELETE FROM refused');
         copy.execute('VACUUM');
       } finally {
         copy.close();
@@ -315,6 +321,25 @@ class Store {
 
   void markSent(String cid) =>
       _db.execute('UPDATE changes SET sent = 1 WHERE cid = ?', [cid]);
+
+  /// Takes back a change of this device which the account may not make.
+  void refuse(ChangeSet c) => _transaction(() {
+    _db.execute(
+      'INSERT OR REPLACE INTO refused (cid, kind, rid, hlc, ops) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [c.cid, c.kind, c.rid, c.hlc, jsonEncode(c.toJson()['ops'])],
+    );
+    _db.execute('DELETE FROM changes WHERE cid = ?', [c.cid]);
+    final left = _changesOf(c.kind, c.rid);
+    if (left.isEmpty) {
+      _db.execute('DELETE FROM records WHERE kind = ? AND rid = ?', [
+        c.kind,
+        c.rid,
+      ]);
+    } else {
+      _materialise(c.kind, c.rid, left);
+    }
+  });
 
   /// Takes change sets of the server or of the import and rebuilds the records
   /// they touch. Known ones are only marked as being there. Returns how many

@@ -36,6 +36,12 @@ Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
   urządzenia, więc zrób ją po zgubieniu telefonu.
 - Na Androidzie sesja jest zaszyfrowana kluczem systemu; na komputerze leży w bazie.
 
+## Konta i role
+Właściciel dodaje konta w **Więcej → Zabezpieczenia → Konta** i ustawia role w
+**Role**. Uprawnień pilnuje serwer. Zmiana, której konto nie może wprowadzić,
+jest cofana na urządzeniu przy synchronizacji. Czytać wszystko może każde
+niezablokowane konto, także ceny i faktury.
+
 ## Aktualizacje serwera
 Skrypt instalacyjny włącza je sam: co 10 minut serwer sprawdza ostatnie wydanie i
 pobiera nowe uprawnienia i kolekcje. Jeśli po zmianie nie wstanie, cofa ją.

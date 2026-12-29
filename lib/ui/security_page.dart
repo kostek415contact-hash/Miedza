@@ -4,6 +4,8 @@ import '../data/device_security.dart';
 import '../data/server_api.dart';
 import '../data/sync.dart';
 import '../l10n/strings.dart';
+import 'role_names.dart';
+import 'roles_page.dart';
 import 'widgets.dart';
 
 /// The lock of the app, the password of the account and its devices.
@@ -27,6 +29,11 @@ class _SecurityPageState extends State<SecurityPage> {
   String? _pinError, _message;
   bool _fingerprintPossible = false, _busy = false;
   List<SyncDevice> _devices = [];
+  List<Account> _accounts = [];
+  List<String> _custom = ['worker'];
+  final _email = TextEditingController(), _first = TextEditingController();
+  String _role = 'worker';
+  String? _accountMessage;
 
   Sync get _sync => widget.sync;
   String _local(String key) => _sync.farm.store.local(key);
@@ -39,11 +46,12 @@ class _SecurityPageState extends State<SecurityPage> {
       if (mounted) setState(() => _fingerprintPossible = v);
     });
     _loadDevices();
+    _loadAccounts();
   }
 
   @override
   void dispose() {
-    for (final c in [_pin, _again, _old, _new]) {
+    for (final c in [_pin, _again, _old, _new, _email, _first]) {
       c.dispose();
     }
     super.dispose();
@@ -58,6 +66,123 @@ class _SecurityPageState extends State<SecurityPage> {
       // without a connection there is just no list
     }
   }
+
+  Future<void> _loadAccounts() async {
+    if (!_sync.loggedIn || !_sync.isOwner) return;
+    try {
+      final list = await _sync.accounts();
+      final custom = (await _sync.grants()).keys.toList()..sort();
+      if (mounted) {
+        setState(() {
+          _accounts = list;
+          _custom = custom;
+          if (!_assignable.contains(_role)) _role = 'viewer';
+        });
+      }
+    } catch (_) {
+      // without a connection there is just no list
+    }
+  }
+
+  /// Roles an account can be given.
+  List<String> get _assignable => [..._custom, 'viewer', 'owner'];
+
+  Future<void> _onAccounts(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _accountMessage = null;
+    });
+    String? message;
+    try {
+      await action();
+      await _loadAccounts();
+    } on FormatException catch (e) {
+      message = t(e.message);
+    } on ServerException catch (e) {
+      message = e.status == 400
+          ? t('accounts.rejected')
+          : t('sync.error.server', {'status': e.status});
+    } catch (e) {
+      message = t('sync.error.connection', {'error': e});
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _accountMessage = message;
+      });
+    }
+  }
+
+  List<Widget> _accountSection(TextStyle? title) => [
+    const Divider(height: 32),
+    Text(t('accounts.title'), style: title),
+    Text(t('accounts.about')),
+    gap,
+    OutlinedButton.icon(
+      icon: const Icon(Icons.badge_outlined),
+      label: Text(t('roles.title')),
+      onPressed: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => RolesPage(sync: _sync)),
+        );
+        await _loadAccounts();
+      },
+    ),
+    for (final a in _accounts)
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(a.email.isEmpty ? t('accounts.no_email') : a.email),
+        subtitle: a.current ? Text(t('accounts.you')) : null,
+        trailing: a.current
+            ? Text(t('role.owner'))
+            : DropdownButton<String>(
+                value: a.role.isEmpty ? 'owner' : a.role,
+                items: [
+                  for (final r in {
+                    ..._assignable,
+                    'blocked',
+                    a.role.isEmpty ? 'owner' : a.role,
+                  })
+                    DropdownMenuItem(value: r, child: Text(roleName(r))),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (r) => _onAccounts(() => _sync.setRole(a.id, r!)),
+              ),
+      ),
+    gap,
+    TextField(
+      controller: _email,
+      keyboardType: TextInputType.emailAddress,
+      autocorrect: false,
+      decoration: InputDecoration(labelText: t('sync.email')),
+    ),
+    gap,
+    _secret(_first, 'security.new_password'),
+    DropdownButtonFormField<String>(
+      key: ValueKey(_assignable.join('|')),
+      initialValue: _role,
+      decoration: InputDecoration(labelText: t('accounts.role')),
+      items: [
+        for (final r in _assignable)
+          DropdownMenuItem(value: r, child: Text(roleName(r))),
+      ],
+      onChanged: (r) => _role = r!,
+    ),
+    gap,
+    OutlinedButton(
+      onPressed: _busy
+          ? null
+          : () => _onAccounts(() async {
+              await _sync.addAccount(_email.text, _first.text, _role);
+              _email.clear();
+              _first.clear();
+            }),
+      child: Text(t('accounts.add')),
+    ),
+    if (_accountMessage != null) ...[gap, Text(_accountMessage!)],
+  ];
 
   void _savePin() {
     if (!validPin(_pin.text) || _pin.text != _again.text) {
@@ -168,6 +293,7 @@ class _SecurityPageState extends State<SecurityPage> {
               child: Text(t('security.password')),
             ),
             if (_message != null) ...[gap, Text(_message!)],
+            if (_sync.isOwner) ..._accountSection(title),
             const Divider(height: 32),
             Text(t('security.devices'), style: title),
             if (_devices.isEmpty) Text(t('security.devices_none')),

@@ -130,7 +130,9 @@ class FakeServer {
         answer = [for (final _ in added) {}];
       }
     } else if (q.uri.path.contains('/collections/devices/')) {
-      if (q.method == 'POST') devices.add({...body, 'id': 'd${devices.length}'});
+      if (q.method == 'POST') {
+        devices.add({...body, 'id': 'd${devices.length}'});
+      }
       final filter = q.uri.queryParameters['filter'] ?? '';
       answer = {
         'items': [
@@ -496,6 +498,81 @@ void main() {
     final list = await onPhone.devices();
     expect(list.where((d) => d.current), hasLength(1));
     expect(list.length, greaterThanOrEqualTo(2));
+  });
+
+  test('a worker adds work, other changes are taken back', () async {
+    if (real == null) return; // the rules live on the server
+    phone.store.put('parcel', 'r1', {'number': '1', 'area': 100});
+    await onPhone.run();
+    const hired = 'password of a worker';
+    await onPhone.addAccount('worker@example.com', hired, 'worker');
+    await onPhone.addAccount('viewer@example.com', hired, 'viewer');
+    final accounts = await onPhone.accounts();
+    expect(
+      accounts.map((a) => a.email),
+      containsAll(['worker@example.com', 'viewer@example.com']),
+    );
+
+    final workerFarm = Farm(Store.memory());
+    final worker = Sync(workerFarm);
+    await worker.login(url, 'worker@example.com', hired);
+    await worker.run();
+    expect(worker.role, 'worker');
+    expect(parcel(workerFarm, 'r1'), isNotNull);
+    workerFarm.store.put('work', 'w1', {'name': 'plough'});
+    workerFarm.store.put('parcel', 'r1', {'number': '9', 'area': 100});
+    workerFarm.store.put('parcel', 'r2', {'number': '2', 'area': 100});
+    final result = (await worker.run())!;
+    expect(result.refused, 2);
+    expect(parcel(workerFarm, 'r1')!['number'], '1');
+    expect(parcel(workerFarm, 'r2'), isNull);
+    // no removing, no accounts, no role of one's own
+    workerFarm.store.delete('work', 'w1');
+    expect((await worker.run())!.refused, 1);
+    await expectLater(
+      worker.addAccount('x@example.com', hired, 'owner'),
+      throwsA(anything),
+    );
+    final own = accounts.firstWhere((a) => a.email == 'worker@example.com');
+    await expectLater(worker.setRole(own.id, 'owner'), throwsA(anything));
+
+    final viewerFarm = Farm(Store.memory());
+    final viewer = Sync(viewerFarm);
+    await viewer.login(url, 'viewer@example.com', hired);
+    viewerFarm.store.put('work', 'w2', {'name': 'sow'});
+    expect((await viewer.run())!.refused, 1);
+    expect(viewerFarm.store.record('work', 'w1'), isNotNull);
+
+    await onPhone.run();
+    expect(phone.store.record('work', 'w1')!.deleted, isFalse);
+    expect(phone.store.record('work', 'w2'), isNull);
+
+    // a role made by the owner: only notes, and removing them
+    await onPhone.saveRole('Oborowy', {'note', '_delete'});
+    expect((await onPhone.grants())['Oborowy'], {'note', '_delete'});
+    await onPhone.setRole(own.id, 'Oborowy');
+    workerFarm.store.put('note', 'n1', {'name': 'note'});
+    workerFarm.store.put('work', 'w3', {'name': 'harrow'});
+    var changed = (await worker.run())!;
+    expect((changed.sent, changed.refused), (1, 1));
+    workerFarm.store.delete('note', 'n1');
+    expect((await worker.run())!.refused, 0);
+    await onPhone.saveRole('Oborowy', {'work'});
+    workerFarm.store.put('note', 'n2', {'name': 'note'});
+    workerFarm.store.put('work', 'w4', {'name': 'roll'});
+    changed = (await worker.run())!;
+    expect((changed.sent, changed.refused), (1, 1));
+    await expectLater(worker.saveRole('Boss', {'parcel'}), throwsA(anything));
+    await expectLater(
+      onPhone.saveRole('viewer', {'parcel'}),
+      throwsA(isA<FormatException>()),
+    );
+
+    // a blocked account loses access at once
+    await onPhone.setRole(own.id, 'blocked');
+    await expectLater(worker.run(), throwsA(anything));
+    workerFarm.store.close();
+    viewerFarm.store.close();
   });
 
   test('a new password needs 15 characters and ends the old one', () async {

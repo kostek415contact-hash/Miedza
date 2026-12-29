@@ -91,6 +91,9 @@ class SyncStatus extends ChangeNotifier {
     await _attempt(() async {
       final r = await sync.run();
       if (r == null) return null;
+      if (r.refused > 0) {
+        return (key: 'sync.refused', args: {'count': r.refused});
+      }
       if (r.clockAhead) {
         return (key: 'sync.clock', args: const <String, Object>{});
       }

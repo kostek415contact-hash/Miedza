@@ -40,6 +40,38 @@ const _changes = '/api/collections/changes/records';
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
 const _devices = '/api/collections/devices/records';
+const _grants = '/api/collections/grants/records';
+
+/// Roles the server knows without grants.
+const fixedRoles = ['owner', 'viewer', 'blocked'];
+
+/// What a role may be allowed to add, by the area of the app.
+const roleAreas = <String, List<String>>{
+  'field': ['treatment', 'fertilisation', 'work', 'other_use'],
+  'animals': ['animal', 'animal_event', 'vet_treatment'],
+  'buildings': ['building'],
+  'parcels': ['parcel', 'crop'],
+  'plans': ['fert_plan', 'rotation_rule', 'soil_test'],
+  'media': ['photo', 'note'],
+  'papers': ['document'],
+  'machines': ['machine'],
+  'farm': ['declaration', 'certificate'],
+  'delete': ['_delete'],
+};
+
+bool validRoleName(String name) =>
+    name.trim().length >= 2 &&
+    name.trim().length <= 30 &&
+    !name.contains('"') &&
+    !name.contains(r'\') &&
+    !fixedRoles.contains(name.trim().toLowerCase());
+
+class Account {
+  const Account(this.id, this.email, this.role, this.current);
+
+  final String id, email, role;
+  final bool current;
+}
 
 /// The shortest password a new or changed account may have.
 const minPassword = 15;
@@ -54,6 +86,9 @@ class SyncDevice {
 /// How many changes went each way. [conflicts] are new fields to check.
 class SyncResult {
   int sent = 0, received = 0, conflicts = 0;
+
+  /// Changes taken back because the account may not make them.
+  int refused = 0;
 
   /// Another device's clock is far ahead.
   bool clockAhead = false;
@@ -76,6 +111,16 @@ class Sync {
 
   String get server => _store.local('server');
   String get email => _store.local('email');
+
+  /// Empty or `owner` may do everything, `viewer` only reads, any other role
+  /// what its grants say.
+  String get role => _store.local('role');
+  bool get isOwner => role.isEmpty || role == 'owner';
+
+  void _keepRole(Map<String, Object?> answer) => _store.setLocal(
+    'role',
+    (answer['record'] as Map?)?['role'] as String? ?? '',
+  );
 
   /// Empty until [unlock] has read a sealed one.
   String get token {
@@ -123,6 +168,7 @@ class Sync {
     }
     _store.setLocal('server', url);
     _store.setLocal('email', email.trim());
+    _keepRole(r);
     await _keep(r['token'] as String);
   }
 
@@ -230,6 +276,7 @@ class Sync {
       await unlock();
       if (!loggedIn) return SyncResult();
       final auth = await _call('POST', '$_users/auth-refresh');
+      _keepRole(auth);
       await _keep(auth['token'] as String);
       final result = SyncResult();
       // an older version skipped the kinds it did not know: read all again
@@ -241,13 +288,14 @@ class Sync {
       try {
         await _import(result);
         await _pull(result);
-        _keepReferenced();
+        // only the owner may bring a removed parcel or crop back
+        if (isOwner) _keepReferenced();
         await _push(result);
         await _syncPhotos(result);
         await _announce();
         _store.setLocal('last', DateTime.now().toIso8601String());
       } finally {
-        if (result.received > 0) farm.reload();
+        if (result.received > 0 || result.refused > 0) farm.reload();
       }
       return result;
     } on ServerException catch (e) {
@@ -422,7 +470,7 @@ class Sync {
     for (final MapEntry(key: id, value: file) in farm.files.entries) {
       final there = remote[id];
       try {
-        if (there == null && file.existsSync()) {
+        if (there == null && file.existsSync() && role != 'viewer') {
           await uploadFile(
             server,
             _photos,
@@ -451,7 +499,7 @@ class Sync {
       }
     }
     for (final MapEntry(key: rid, value: there) in remote.entries) {
-      if (!_removed(rid)) continue;
+      if (!isOwner || !_removed(rid)) continue;
       try {
         await _call('DELETE', '$_photos/${there.$1}');
       } catch (_) {
@@ -518,26 +566,125 @@ class Sync {
       } on ServerException catch (e) {
         if (![400, 403].contains(e.status)) rethrow;
         // one of them is there already, or batches are off: one by one
+        var sent = 0;
         for (final c in part) {
-          await _send(c, author);
+          if (await _send(c, author)) {
+            sent++;
+          } else {
+            result.refused++;
+          }
         }
+        result.sent += sent;
+        continue;
       }
       result.sent += part.length;
     }
   }
 
-  Future<void> _send(ChangeSet c, String author) async {
+  /// False when the account may not make this change; it is then taken back.
+  Future<bool> _send(ChangeSet c, String author) async {
     try {
       await _call('POST', _changes, body: {...c.toJson(), 'author': author});
     } on ServerException catch (e) {
-      if (e.status != 400) rethrow;
+      if (e.status != 400 && e.status != 403) rethrow;
       final r = await _call(
         'GET',
         _changes,
         query: {'filter': 'cid=${_quoted(c.cid)}'},
       );
-      if ((r['items'] as List).isEmpty) rethrow;
+      if ((r['items'] as List).isEmpty) {
+        if (isOwner) rethrow;
+        _store.refuse(c);
+        return false;
+      }
     }
     _store.markSent(c.cid);
+    return true;
+  }
+
+  /// Accounts of the farm; only the owner gets more than the own one.
+  Future<List<Account>> accounts() async {
+    await unlock();
+    final r = await _call('GET', '$_users/records', query: {'perPage': '50'});
+    return [
+      for (final x in (r['items'] as List).cast<Map<String, Object?>>())
+        Account(
+          x['id'] as String,
+          x['email'] as String? ?? '',
+          x['role'] as String? ?? '',
+          x['id'] == _userId,
+        ),
+    ];
+  }
+
+  /// The roles with grants, each with the kinds it may add.
+  Future<Map<String, Set<String>>> grants() async {
+    final result = <String, Set<String>>{};
+    for (final x in await _grantRows()) {
+      result
+          .putIfAbsent(x['role'] as String, () => {})
+          .add(x['kind'] as String);
+    }
+    return result;
+  }
+
+  Future<List<Map<String, Object?>>> _grantRows([String? role]) async {
+    await unlock();
+    final r = await _call(
+      'GET',
+      _grants,
+      query: {
+        'perPage': '500',
+        if (role != null) 'filter': 'role=${_quoted(role)}',
+      },
+    );
+    return (r['items'] as List).cast<Map<String, Object?>>();
+  }
+
+  /// Creates or changes a role, all at once. No kinds removes it.
+  Future<void> saveRole(String name, Set<String> kinds) async {
+    if (!validRoleName(name)) {
+      throw const FormatException('roles.bad_name');
+    }
+    final role = name.trim();
+    final rows = await _grantRows(role);
+    final had = {for (final x in rows) x['kind'] as String};
+    final requests = [
+      for (final x in rows)
+        if (!kinds.contains(x['kind']))
+          {'method': 'DELETE', 'url': '$_grants/${x['id']}'},
+      for (final kind in kinds.difference(had))
+        {
+          'method': 'POST',
+          'url': _grants,
+          'body': {'role': role, 'kind': kind},
+        },
+    ];
+    if (requests.isEmpty) return;
+    await _call('POST', '/api/batch', body: {'requests': requests});
+  }
+
+  Future<void> addAccount(String email, String password, String role) async {
+    if (password.length < minPassword) {
+      throw const FormatException('sync.error.password_short');
+    }
+    await unlock();
+    await _call(
+      'POST',
+      '$_users/records',
+      body: {
+        'email': email.trim(),
+        // so that the owner sees who the account belongs to
+        'emailVisibility': true,
+        'password': password,
+        'passwordConfirm': password,
+        'role': role,
+      },
+    );
+  }
+
+  Future<void> setRole(String id, String role) async {
+    await unlock();
+    await _call('PATCH', '$_users/records/$id', body: {'role': role});
   }
 }
