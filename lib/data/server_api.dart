@@ -28,7 +28,9 @@ bool isLocalHost(String host) {
   if (host == 'localhost' ||
       host.endsWith('.local') ||
       host.endsWith('.lan') ||
-      host.endsWith('.home.arpa')) {
+      host.endsWith('.home.arpa') ||
+      // names of Tailscale, which encrypts the way itself
+      host.endsWith('.ts.net')) {
     return true;
   }
   final ip = InternetAddress.tryParse(host);
@@ -36,6 +38,7 @@ bool isLocalHost(String host) {
   final b = ip.rawAddress;
   return b[0] == 10 ||
       b[0] == 127 ||
+      (b[0] == 100 && b[1] >= 64 && b[1] < 128) ||
       (b[0] == 172 && b[1] >= 16 && b[1] < 32) ||
       (b[0] == 192 && b[1] == 168);
 }

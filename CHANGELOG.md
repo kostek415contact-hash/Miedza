@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.38.0
+
+- Więcej → Zabezpieczenia: blokada PIN-em, na Androidzie także odciskiem palca.
+- Android: sesja logowania jest zaszyfrowana kluczem z magazynu systemu.
+- Nowe hasła mają co najmniej 15 znaków; stare nadal działają.
+- Zmiana hasła wylogowuje pozostałe urządzenia; lista urządzeń konta.
+- Adresy Tailscale działają bez HTTPS.
+- Instalacja serwera nie przerywa się, gdy konto już istnieje.
+
 ## 0.37.0
 
 - Codzienna kopia na serwerze (7 dziennych, 4 tygodniowe, 3 miesięczne), każda sprawdzana przez uruchomienie z niej serwera.

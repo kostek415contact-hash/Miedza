@@ -29,6 +29,13 @@ pojawią się dwa razy.
 
 Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
 
+## Zabezpieczenia
+- **Więcej → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
+  minucie w tle. PIN nie szyfruje bazy. Zapomniany PIN usuwa hasło do serwera.
+- Nowe hasło ma co najmniej 15 znaków. Zmiana hasła wylogowuje pozostałe
+  urządzenia, więc zrób ją po zgubieniu telefonu.
+- Na Androidzie sesja jest zaszyfrowana kluczem systemu; na komputerze leży w bazie.
+
 ## Aktualizacje serwera
 Skrypt instalacyjny włącza je sam: co 10 minut serwer sprawdza ostatnie wydanie i
 pobiera nowe uprawnienia i kolekcje. Jeśli po zmianie nie wstanie, cofa ją.

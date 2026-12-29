@@ -11,6 +11,7 @@ import 'farm_icons.dart';
 import 'fields_page.dart';
 import 'journal_page.dart';
 import 'map_page.dart';
+import 'lock_gate.dart';
 import 'more_page.dart';
 import 'sync_bar.dart';
 import 'theme.dart';
@@ -34,6 +35,7 @@ class MiedzaApp extends StatelessWidget {
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => LockGate(farm: farm, child: child!),
       home: _Shell(farm: farm, checkUpdates: checkUpdates),
     ),
   );

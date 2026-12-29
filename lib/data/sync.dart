@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../domain/crdt.dart';
 import 'farm.dart';
+import 'device_security.dart';
 import 'server_api.dart';
 import 'store.dart';
 
@@ -38,6 +39,17 @@ const _changes = '/api/collections/changes/records';
 /// Where older versions kept whole records; only read, once.
 const _records = '/api/collections/records/records';
 const _users = '/api/collections/users';
+const _devices = '/api/collections/devices/records';
+
+/// The shortest password a new or changed account may have.
+const minPassword = 15;
+
+class SyncDevice {
+  const SyncDevice(this.id, this.name, this.seen, this.current);
+
+  final String id, name, seen;
+  final bool current;
+}
 
 /// How many changes went each way. [conflicts] are new fields to check.
 class SyncResult {
@@ -52,15 +64,45 @@ class SyncResult {
 
 /// Exchanges the records of one [Farm] with the server.
 class Sync {
-  Sync(this.farm);
+  Sync(this.farm, {this.security = const DeviceSecurity()});
+
+  final DeviceSecurity security;
+
+  /// The token in clear, only in memory. Stored it is sealed.
+  String _opened = '', _openedFrom = '';
 
   final Farm farm;
   Store get _store => farm.store;
 
   String get server => _store.local('server');
   String get email => _store.local('email');
-  String get token => _store.local('token');
+
+  /// Empty until [unlock] has read a sealed one.
+  String get token {
+    final stored = _store.local('token');
+    if (!DeviceSecurity.isSealed(stored)) return stored;
+    return stored == _openedFrom ? _opened : '';
+  }
+
   bool get loggedIn => _store.local('token').isNotEmpty;
+
+  Future<void> _keep(String token) async {
+    final stored = await security.seal(token);
+    _openedFrom = stored;
+    _opened = token;
+    _store.setLocal('token', stored);
+  }
+
+  /// Reads the sealed token and seals one left in clear by an older version.
+  Future<void> unlock() async {
+    final stored = _store.local('token');
+    if (stored.isEmpty || stored == _openedFrom) return;
+    if (!DeviceSecurity.isSealed(stored)) return _keep(stored);
+    final opened = await security.open(stored);
+    if (opened.isEmpty) return logout();
+    _openedFrom = stored;
+    _opened = opened;
+  }
 
   /// ISO time of the last complete exchange, empty before the first.
   String get lastSync => _store.local('last');
@@ -81,7 +123,7 @@ class Sync {
     }
     _store.setLocal('server', url);
     _store.setLocal('email', email.trim());
-    _store.setLocal('token', r['token'] as String);
+    await _keep(r['token'] as String);
   }
 
   /// Works only while the server has no account at all.
@@ -90,6 +132,9 @@ class Sync {
     String email,
     String password,
   ) async {
+    if (password.length < minPassword) {
+      throw const FormatException('sync.error.password_short');
+    }
     await callServer(
       normalizeServer(address),
       'POST',
@@ -113,10 +158,79 @@ class Sync {
     return _running ??= _exchange().whenComplete(() => _running = null);
   }
 
+  String get _userId => _store.local('account').split(' ').last;
+
+  /// A new password ends every session, so a lost phone is logged out.
+  Future<void> changePassword(String old, String password) async {
+    if (password.length < minPassword) {
+      throw const FormatException('sync.error.password_short');
+    }
+    await unlock();
+    await _call(
+      'PATCH',
+      '$_users/records/$_userId',
+      body: {
+        'oldPassword': old,
+        'password': password,
+        'passwordConfirm': password,
+      },
+    );
+    await login(server, email, password);
+  }
+
+  /// The devices of this account, the last seen first.
+  Future<List<SyncDevice>> devices() async {
+    await unlock();
+    final r = await _call(
+      'GET',
+      _devices,
+      query: {'perPage': '50', 'sort': '-seen'},
+    );
+    return [
+      for (final x in (r['items'] as List).cast<Map<String, Object?>>())
+        SyncDevice(
+          x['id'] as String,
+          x['name'] as String? ?? '',
+          x['seen'] as String? ?? '',
+          x['device'] == _store.device,
+        ),
+    ];
+  }
+
+  /// Tells the server that this device still takes part. Not important enough
+  /// to stop an exchange.
+  Future<void> _announce() async {
+    final body = {
+      'device': _store.device,
+      'name': '${Platform.operatingSystem} · ${_store.device.substring(0, 4)}',
+      'seen': DateTime.now().toUtc().toIso8601String(),
+      'author': _userId,
+    };
+    try {
+      final r = await _call(
+        'GET',
+        _devices,
+        query: {'filter': 'device=${_quoted(_store.device)}'},
+      );
+      final items = r['items'] as List;
+      await (items.isEmpty
+          ? _call('POST', _devices, body: body)
+          : _call(
+              'PATCH',
+              '$_devices/${(items.first as Map)['id']}',
+              body: body,
+            ));
+    } on ServerException {
+      // an older server has no list of devices
+    }
+  }
+
   Future<SyncResult> _exchange() async {
     try {
+      await unlock();
+      if (!loggedIn) return SyncResult();
       final auth = await _call('POST', '$_users/auth-refresh');
-      _store.setLocal('token', auth['token'] as String);
+      await _keep(auth['token'] as String);
       final result = SyncResult();
       // an older version skipped the kinds it did not know: read all again
       final kinds = syncedKinds.join(',');
@@ -130,6 +244,7 @@ class Sync {
         _keepReferenced();
         await _push(result);
         await _syncPhotos(result);
+        await _announce();
         _store.setLocal('last', DateTime.now().toIso8601String());
       } finally {
         if (result.received > 0) farm.reload();
@@ -146,14 +261,8 @@ class Sync {
     String path, {
     Map<String, String>? query,
     Object? body,
-  }) => callServer(
-    server,
-    method,
-    path,
-    token: _store.local('token'),
-    query: query,
-    body: body,
-  );
+  }) =>
+      callServer(server, method, path, token: token, query: query, body: body);
 
   static String _quoted(String s) => '"${s.replaceAll('"', '')}"';
 
@@ -317,7 +426,7 @@ class Sync {
           await uploadFile(
             server,
             _photos,
-            _store.local('token'),
+            token,
             {'rid': id},
             file.uri.pathSegments.last,
             file.readAsBytesSync(),

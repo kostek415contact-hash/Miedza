@@ -80,6 +80,7 @@ class FakeServer {
   Future<void> stop() => _http.close(force: true);
 
   final changes = <Map<String, Object?>>[];
+  final devices = <Map<String, Object?>>[];
 
   void _add(Map<String, Object?> change) {
     final n = '${++_clock}'.padLeft(8, '0');
@@ -128,6 +129,15 @@ class FakeServer {
         added.forEach(_add);
         answer = [for (final _ in added) {}];
       }
+    } else if (q.uri.path.contains('/collections/devices/')) {
+      if (q.method == 'POST') devices.add({...body, 'id': 'd${devices.length}'});
+      final filter = q.uri.queryParameters['filter'] ?? '';
+      answer = {
+        'items': [
+          for (final d in devices)
+            if (filter.isEmpty || filter == 'device="${d['device']}"') d,
+        ],
+      };
     } else if (q.uri.path.contains('/collections/records/')) {
       answer = {'items': q.uri.queryParameters['page'] == '1' ? records : []};
     } else if (q.method == 'GET') {
@@ -174,7 +184,8 @@ void main() {
   // a real server, as set up in the CI, instead of the imitation
   final real = Platform.environment['MIEDZA_SERVER'];
   final email = Platform.environment['MIEDZA_EMAIL'] ?? 'a@example.com';
-  final password = Platform.environment['MIEDZA_PASSWORD'] ?? 'password123';
+  final password =
+      Platform.environment['MIEDZA_PASSWORD'] ?? 'long test password';
   final fake = FakeServer();
   late String url;
   late Directory dir;
@@ -456,6 +467,33 @@ void main() {
     phone.store.setLocal('kinds', 'parcel,crop,treatment');
     await onPhone.run();
     expect(phone.store.all('work')[w], isNotNull);
+  });
+
+  test('both devices are on the list of the account', () async {
+    await onPhone.run();
+    await onComputer.run();
+    await onPhone.run();
+    final list = await onPhone.devices();
+    expect(list.where((d) => d.current), hasLength(1));
+    expect(list.length, greaterThanOrEqualTo(2));
+  });
+
+  test('a new password needs 15 characters and ends the old one', () async {
+    await expectLater(
+      onPhone.changePassword(password, 'short'),
+      throwsA(isA<FormatException>()),
+    );
+    if (real == null) return;
+    const next = 'another long password';
+    await expectLater(
+      onPhone.changePassword('not the old password', next),
+      throwsA(anything),
+    );
+    await onPhone.changePassword(password, next);
+    // the session of the other device is over
+    await expectLater(onComputer.run(), throwsA(anything));
+    expect(onComputer.loggedIn, isFalse);
+    await onPhone.changePassword(next, password);
   });
 
   test('plain http only at home', () {

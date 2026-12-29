@@ -11,7 +11,7 @@ BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
 AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-auto.sh}
 BACKUP=${BACKUP_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-kopia.sh}
-MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js"
+MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 [ -e /etc/pve ] && fail "to jest host Proxmox. Wejdź do kontenera: pct enter NUMER"
@@ -73,7 +73,7 @@ done
 printf 'E-mail konta do aplikacji (sam Enter = bez konta, pierwsze utworzysz w aplikacji): '
 read -r email || email=""
 if [ -n "$email" ]; then
-  printf 'Hasło (minimum 8 znaków, nie będzie widoczne): '
+  printf 'Hasło (minimum 15 znaków, nie będzie widoczne): '
   stty -echo; read -r pass; stty echo; echo
   json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
   # konto techniczne tylko na czas skryptu: hasło losowane, nigdzie nie zapisane
@@ -90,7 +90,7 @@ if [ -n "$email" ]; then
   printf '{"email":"%s","password":"%s","passwordConfirm":"%s"}' "$e" "$p" "$p" |
     curl -fsS "$url/api/collections/users/records" -H "authorization: $token" \
       -H 'content-type: application/json' --data-binary @- >/dev/null ||
-    fail "konto nie powstało. Sprawdź e-mail (może już istnieje) i długość hasła."
+    echo "UWAGA: konto nie powstało (może już istnieje albo hasło jest za krótkie). Instaluję dalej."
 fi
 
 curl -fsSL "$AUTO" | MIEDZA_DIR="$DIR" sh

@@ -75,7 +75,7 @@ jobs:
           first() {
             curl -fsS http://127.0.0.1:8095/api/collections/users/records \
               -H 'content-type: application/json' \
-              -d "{\"email\":\"$1\",\"password\":\"password123\",\"passwordConfirm\":\"password123\"}"
+              -d "{\"email\":\"$1\",\"password\":\"long test password\",\"passwordConfirm\":\"long test password\"}"
           }
           # the first account is open to anyone, a second one is not
           first a@example.com > /dev/null

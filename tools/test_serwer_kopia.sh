@@ -34,13 +34,13 @@ trap 'systemctl stop miedza; rm -rf "$root"' EXIT
 wait_up() { for _ in $(seq 1 20); do curl -fsS --noproxy 127.0.0.1 $url/api/health >/dev/null 2>&1 && return; sleep 0.5; done; return 1; }
 account() {
   curl -s -o /dev/null -w '%{http_code}' --noproxy 127.0.0.1 $url/api/collections/users/auth-with-password \
-    -H 'content-type: application/json' -d '{"identity":"a@example.com","password":"password123"}'
+    -H 'content-type: application/json' -d '{"identity":"a@example.com","password":"long test password"}'
 }
 fail() { echo "FAILED: $*" >&2; exit 1; }
 
 systemctl start miedza; wait_up
 curl -fsS -o /dev/null --noproxy 127.0.0.1 $url/api/collections/users/records -H 'content-type: application/json' \
-  -d '{"email":"a@example.com","password":"password123","passwordConfirm":"password123"}'
+  -d '{"email":"a@example.com","password":"long test password","passwordConfirm":"long test password"}'
 sh "$here/tools/serwer-kopia.sh" >/dev/null
 [ -f "$UNIT_DIR/miedza-backup.timer" ] || fail "no timer"
 

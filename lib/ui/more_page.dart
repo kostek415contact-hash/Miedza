@@ -21,6 +21,7 @@ import 'photo_pages.dart';
 import 'plan_page.dart';
 import 'records_page.dart';
 import 'soil_pages.dart';
+import 'security_page.dart';
 import 'sync_page.dart';
 import 'widgets.dart';
 
@@ -116,6 +117,12 @@ class MorePage extends StatelessWidget {
                 () => ExportPage(farm: farm),
               ),
               tile('', Icons.sync, 'sync.title', () => SyncPage(status: sync)),
+              tile(
+                '',
+                Icons.lock_outline,
+                'security.title',
+                () => SecurityPage(sync: sync.sync),
+              ),
               tile(
                 '',
                 Icons.notifications_outlined,
