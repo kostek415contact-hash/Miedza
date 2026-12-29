@@ -52,6 +52,28 @@ serwerze. Włącz logowanie dwuskładnikowe.
 - Po 10 nieudanych próbach logowania na minutę serwer przez chwilę odmawia.
 
 ## Kopie zapasowe
+Serwer robi kopię codziennie około 2:40 (zatrzymuje się na kilka sekund) i
+sprawdza, czy z niej wstaje. Zostaje 7 dziennych, 4 tygodniowe i 3 miesięczne w
+`/opt/miedza/backups`. Na serwerze zainstalowanym przed 0.37.0 uruchom jeszcze raz
+polecenie z punktu 2 i przy pytaniu o e-mail naciśnij Enter.
+
+```
+miedza-backup            # kopia od ręki
+miedza-backup check      # czy z ostatniej kopii wstaje serwer
+miedza-restore PLIK      # przywrócenie, obecne dane zostają obok
+journalctl -u miedza-backup -n 20
+```
+
+**Druga kopia** poza serwerem: wpisz `SECOND=` w `/opt/miedza/kopia.conf`.
+
+- Folder (udział sieciowy zamontowany w kontenerze): utwórz w nim pusty plik
+  `.miedza-kopie`. Bez niego kopia się nie zapisze, żeby nie trafiła na dysk
+  serwera, gdy udział jest odmontowany.
+- Inny komputer: `SECOND=uzytkownik@adres:folder`. Potrzebny `openssh-client`
+  i klucz bez hasła dla roota (`ssh-keygen`, `ssh-copy-id`). Zaloguj się raz
+  ręcznie, żeby zapisać komputer jako znany.
+
+Na urządzeniu:
 Aplikacja raz dziennie przed przyjęciem zmian zapisuje `sync-DATA.db` obok bazy
 i trzyma 7 ostatnich.
 Kopiuj katalog `/opt/miedza/pb_data` (albo cały kontener w Proxmoxie).

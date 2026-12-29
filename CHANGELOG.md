@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.37.0
+
+- Codzienna kopia na serwerze (7 dziennych, 4 tygodniowe, 3 miesięczne), każda sprawdzana przez uruchomienie z niej serwera.
+- Druga kopia poza serwerem (folder sieciowy lub SSH) i przywracanie: `miedza-restore`.
+- Android nie zabiera danych Miedzy do kopii systemowej ani przy przenoszeniu na nowy telefon.
+- Na istniejącym serwerze uruchom ponownie polecenie instalacyjne.
+
 ## 0.36.0
 
 - Nowa synchronizacja (CRDT): wysyłane są pojedyncze zmienione pola, więc zmiany z kilku urządzeń łączą się same i niczego nie nadpisują.

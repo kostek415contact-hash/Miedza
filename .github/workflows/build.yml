@@ -80,6 +80,7 @@ jobs:
           # the first account is open to anyone, a second one is not
           first a@example.com > /dev/null
           if first b@example.com; then echo "second account was accepted"; exit 1; fi
+      - run: sh tools/test_serwer_kopia.sh pb/pocketbase
       - run: flutter test test/sync_test.dart
         env:
           MIEDZA_SERVER: http://127.0.0.1:8095

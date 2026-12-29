@@ -16,7 +16,7 @@ W tej kolejności:
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [x] Synchronizacja po polach (CRDT), historia zmian i przywracanie, limit prób logowania (0.36.0). Do sprawdzenia na prawdziwych urządzeniach.
 - [ ] Bezpieczeństwo: token w magazynie kluczy systemu, blokada odciskiem lub PIN-em, lista urządzeń, konta pracowników.
-- [ ] Codzienna kopia na serwerze i druga w innym miejscu.
+- [x] Codzienna kopia na serwerze i druga w innym miejscu, przywracanie, bez kopii systemowej Androida (0.37.0). Do sprawdzenia na serwerze.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).
 - [x] Siew: ilość wysiewu w kg/ha i na całe pole, wyliczana z obsady, MTZ i zdolności kiełkowania (0.14).

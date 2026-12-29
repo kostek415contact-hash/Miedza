@@ -10,6 +10,7 @@ VER=${VER:-0.43.3}
 BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
 AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-auto.sh}
+BACKUP=${BACKUP_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-kopia.sh}
 MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
@@ -94,6 +95,9 @@ fi
 
 curl -fsSL "$AUTO" | MIEDZA_DIR="$DIR" sh
 [ "$PORT" = 8095 ] || sed -i "s/MIEDZA_PORT:-8095/MIEDZA_PORT:-$PORT/" /usr/local/sbin/miedza-update
+curl -fsSL "$BACKUP" | MIEDZA_DIR="$DIR" sh
+[ "$PORT" = 8095 ] ||
+  sed -i "s/MIEDZA_PORT:-8095/MIEDZA_PORT:-$PORT/" /usr/local/sbin/miedza-restore
 
 ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
