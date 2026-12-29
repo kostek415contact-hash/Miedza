@@ -10,6 +10,10 @@ const _icons = <String, (String, List<(double, double, double)>)>{
         'M10 12h.1M14 12h.1M10 17h.1M14 17h.1',
     [],
   ),
+  'pig': (
+    'M5.5 8L4 3l5 2.5M18.5 8L20 3l-5 2.5M11 15h.1M13 15h.1',
+    [(12, 13, 8), (12, 15, 3.5)],
+  ),
   'field': ('M3 20L8 5h8l5 15zM12 5v15M10 5L8 20M14 5l2 15', []),
   'cam': ('M4 8h4l2-3h4l2 3h4v11H4z', [(12, 13, 3.5)]),
   'plow': ('M3 6h13l4 5M7 6l-2 8 6-2zM14 8l-2 9 7-3z', []),

@@ -128,7 +128,7 @@ class AnimalCardPage extends StatelessWidget {
                 onPressed: () => Navigator.pop(context, 'show'),
                 child: Text(t('herd.show')),
               ),
-            if (building != null)
+            if (farm.buildings.any((b) => b.species == a.kind.species))
               OutlinedButton(
                 onPressed: () => Navigator.pop(context, 'move'),
                 child: Text(t('herd.move')),

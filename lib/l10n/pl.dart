@@ -770,7 +770,9 @@ const polish = <String, String>{
   'herd.building.delete': 'Usunąć budynek? Zwierzęta zostaną bez miejsca.',
   'herd.less': 'Mniej',
   'herd.more': 'Więcej',
-  'herd.tip': 'Dotknij zwierzę, aby otworzyć kartę. Przytrzymaj i przeciągnij, aby je przenieść.',
+  'herd.tip': 'Dotknij zwierzę, aby otworzyć kartę, albo wolne miejsce, aby kogoś tam wstawić. Przeciągnij, aby przenieść (na telefonie najpierw przytrzymaj).',
+  'herd.fill.title': 'Kogo wstawić w to miejsce?',
+  'herd.fill.none': 'Nikt nie czeka na miejsce. Przeciągnij zwierzę tutaj albo użyj „Przenieś” w jego karcie.',
   'herd.tip.moving':
       'Dotknij nowe miejsce. Dotknij zwierzę ponownie, aby anulować.',
   'herd.soon': 'Najbliższe terminy',

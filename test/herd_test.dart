@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miedza/data/farm.dart';
@@ -156,4 +157,40 @@ void main() {
     expect(farm.treatings.single.animal, 'PL2');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a mouse drags at once; a free place takes a waiting animal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final farm = _farm();
+    farm.saveAnimal(
+      const Animal(id: 'PL3', tag: 'PL3', kind: HerdKind.bull, female: false),
+    );
+    String place(String id) => farm.animals.firstWhere((a) => a.id == id).place;
+    await tester.pumpWidget(MaterialApp(home: HerdPlanPage(farm: farm)));
+    final g = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('animal PL1'))),
+      kind: PointerDeviceKind.mouse,
+    );
+    await g.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await g.moveTo(tester.getCenter(find.byKey(const ValueKey('place s0-2'))));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Potwierdź'));
+    await tester.pumpAndSettle();
+    expect(place('PL1'), 's0-2');
+
+    await tester.tap(find.byKey(const ValueKey('place s0-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'PL3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Potwierdź'));
+    await tester.pumpAndSettle();
+    expect(place('PL3'), 's0-0');
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

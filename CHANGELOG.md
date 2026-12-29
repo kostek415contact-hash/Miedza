@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.22.1
+
+- Plan budynków: na komputerze zwierzę przeciąga się od razu myszą; kursor i podświetlenie pokazują, co można zrobić.
+- Dotknięcie wolnego miejsca pozwala wybrać zwierzę, które tam wstawić.
+- „Przenieś” w karcie także dla zwierzęcia bez miejsca.
+- Ikonki krowy i świni na planie.
+
 ## 0.22.0
 
 - Pola → import z wniosku: plik GML z eWniosekPlus (działki rolne) z podglądem przed zapisem; granice na mapie, powierzchnie, uprawy i ekoschematy.

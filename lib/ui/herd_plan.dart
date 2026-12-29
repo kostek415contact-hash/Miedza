@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -6,6 +7,7 @@ import '../domain/animals.dart';
 import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'animal_card.dart';
+import 'farm_icons.dart';
 import 'widgets.dart';
 
 Future<T?> _push<T>(BuildContext context, Widget page) =>
@@ -14,6 +16,8 @@ Future<T?> _push<T>(BuildContext context, Widget page) =>
 String animalLabel(Animal a) => a.name.isNotEmpty
     ? a.name
     : '${t('herd.kind.${a.kind.name}')} ${shortTag(a.tag)}';
+
+String speciesIcon(Species s) => s == Species.pigs ? 'pig' : 'cow';
 
 String shortTag(String tag) =>
     tag.length > 6 ? tag.substring(tag.length - 4) : tag;
@@ -139,6 +143,39 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       farm.saveAnimal(a.at(b.id, place));
     }
     setState(() => _moving = null);
+  }
+
+  /// A free place was chosen first: asks who goes there.
+  Future<void> _fill(Building b, String place) async {
+    final buildings = farm.buildings;
+    final waiting = [
+      for (final a in farm.animals)
+        if (a.goneEvent.isEmpty &&
+            a.kind.species == b.species &&
+            (!a.kind.group || place.startsWith('p')) &&
+            !buildings.any(
+              (x) => x.id == a.building && x.places.contains(a.place),
+            ))
+          a,
+    ];
+    if (waiting.isEmpty) return _say('herd.fill.none');
+    final chosen = await showModalBottomSheet<Animal>(
+      context: context,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(title: Text(t('herd.fill.title'))),
+          for (final a in waiting)
+            ListTile(
+              leading: FarmIcon(speciesIcon(a.kind.species)),
+              title: Text(animalLabel(a)),
+              subtitle: Text(a.tag),
+              onTap: () => Navigator.pop(context, a),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null && mounted) await _move(chosen, b, place);
   }
 
   Future<void> _open(Animal a) async {
@@ -268,17 +305,23 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           inside.fold(0, (n, a) => n + a.count) < b.capacity(id) &&
           (_moving != null || _filter == _Filter.free);
       final colors = Theme.of(context).colorScheme;
+      final open = inside.fold(0, (n, a) => n + a.count) < b.capacity(id);
       return DragTarget<String>(
         key: ValueKey('place $id'),
         onAcceptWithDetails: (d) {
           final a = living.where((x) => x.id == d.data).firstOrNull;
           if (a != null) _move(a, b, id);
         },
-        builder: (context, over, _) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        builder: (context, over, _) => InkWell(
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: colors.primary.withValues(alpha: 0.12),
           onTap: () {
             final a = living.where((x) => x.id == _moving).firstOrNull;
-            if (a != null) _move(a, b, id);
+            if (a != null) {
+              _move(a, b, id);
+            } else if (open) {
+              _fill(b, id);
+            }
           },
           child: Container(
             width: pen ? 164 : 82,
@@ -297,8 +340,13 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                 Text(label, style: Theme.of(context).textTheme.labelSmall),
                 if (inside.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: Text(t('herd.free')),
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Column(
+                      children: [
+                        Icon(Icons.add, color: colors.onSurfaceVariant),
+                        Text(t('herd.free')),
+                      ],
+                    ),
                   ),
                 Wrap(
                   spacing: 4,
@@ -497,7 +545,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
 }
 
 /// One animal on the plan: tap to open, hold to drag.
-class _Token extends StatelessWidget {
+class _Token extends StatefulWidget {
   const _Token({
     required this.animal,
     required this.sick,
@@ -511,7 +559,18 @@ class _Token extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_Token> createState() => _TokenState();
+}
+
+class _TokenState extends State<_Token> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
+    final Animal animal = widget.animal;
+    final sick = widget.sick;
+    final highlighted = widget.highlighted;
+    final dimmed = widget.dimmed;
     final colors = Theme.of(context).colorScheme;
     final lost =
         animal.tagState == TagState.lost || animal.tagState == TagState.ordered;
@@ -525,14 +584,23 @@ class _Token extends StatelessWidget {
             ? colors.tertiaryContainer
             : colors.secondaryContainer,
         border: Border.all(
-          color: highlighted ? colors.tertiary : colors.outline,
-          width: highlighted ? 4 : 1,
+          color: highlighted
+              ? colors.tertiary
+              : _hover
+              ? colors.primary
+              : colors.outline,
+          width: highlighted
+              ? 4
+              : _hover
+              ? 2
+              : 1,
         ),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          FarmIcon(speciesIcon(animal.kind.species), color: colors.onSurface),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -563,18 +631,38 @@ class _Token extends StatelessWidget {
         ],
       ),
     );
+    // a mouse drags at once; a finger has to hold, so that the page scrolls
+    final mouse = switch (defaultTargetPlatform) {
+      TargetPlatform.linux ||
+      TargetPlatform.windows ||
+      TargetPlatform.macOS => true,
+      _ => false,
+    };
+    final child = InkWell(
+      key: ValueKey('animal ${animal.id}'),
+      mouseCursor: mouse ? SystemMouseCursors.grab : null,
+      borderRadius: BorderRadius.circular(10),
+      onTap: widget.onTap,
+      onHover: (v) => setState(() => _hover = v),
+      child: box,
+    );
+    final feedback = Material(color: Colors.transparent, child: box);
+    final left = Opacity(opacity: 0.3, child: box);
     return Opacity(
       opacity: dimmed ? 0.3 : 1,
-      child: LongPressDraggable<String>(
-        data: animal.id,
-        feedback: Material(color: Colors.transparent, child: box),
-        childWhenDragging: Opacity(opacity: 0.3, child: box),
-        child: InkWell(
-          key: ValueKey('animal ${animal.id}'),
-          onTap: onTap,
-          child: box,
-        ),
-      ),
+      child: mouse
+          ? Draggable<String>(
+              data: animal.id,
+              feedback: feedback,
+              childWhenDragging: left,
+              child: child,
+            )
+          : LongPressDraggable<String>(
+              data: animal.id,
+              feedback: feedback,
+              childWhenDragging: left,
+              child: child,
+            ),
     );
   }
 }
