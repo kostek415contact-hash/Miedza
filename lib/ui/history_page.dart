@@ -14,7 +14,7 @@ class HistoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final numbers = {for (final p in farm.parcels) p.id: p.number};
+    final numbers = {for (final p in farm.allParcels) p.id: p.number};
     final ended =
         farm.crops.where((c) => c.season == farm.season && c.ended).toList()
           ..sort((a, b) => b.endedOn!.compareTo(a.endedOn!));

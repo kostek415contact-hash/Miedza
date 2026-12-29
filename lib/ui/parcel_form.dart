@@ -7,6 +7,8 @@ import '../data/uldk.dart';
 import '../domain/autofill.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
+import 'cut_page.dart';
+import 'parcel_split_pages.dart';
 import 'widgets.dart';
 
 class ParcelForm extends StatefulWidget {
@@ -128,7 +130,11 @@ class _ParcelFormState extends State<ParcelForm> {
         water: _water,
         slope: _slope,
         // a border belongs to the identifier it was fetched for
-        outline: _cadastral.text.trim() == _outlineId ? _outline : '',
+        outline: _cadastral.text.trim() == _outlineId
+            ? _outline
+            // a merged parcel has borders but no single identifier
+            : (p != null && p!.origin.isNotEmpty ? p!.outline : ''),
+        origin: p?.origin ?? const [],
       ),
     );
     Navigator.pop(context);
@@ -261,6 +267,40 @@ class _ParcelFormState extends State<ParcelForm> {
           gap,
           FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (p != null) ...[
+            gap,
+            OutlinedButton.icon(
+              icon: const Icon(Icons.call_split),
+              label: Text(t('split.open')),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      SplitParcelPage(farm: widget.farm, parcel: p!),
+                ),
+              ),
+            ),
+            gap,
+            OutlinedButton.icon(
+              icon: const Icon(Icons.crop),
+              label: Text(t('cut.open')),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CutPage(farm: widget.farm, parcel: p!),
+                ),
+              ),
+            ),
+            if (widget.farm.parcels.length > 1) ...[
+              gap,
+              OutlinedButton.icon(
+                icon: const Icon(Icons.call_merge),
+                label: Text(t('merge.open')),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        MergeParcelsPage(farm: widget.farm, parcel: p!),
+                  ),
+                ),
+              ),
+            ],
             gap,
             OutlinedButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],

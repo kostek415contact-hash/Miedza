@@ -47,7 +47,11 @@ class CropForm extends StatefulWidget {
 class _CropFormState extends State<CropForm> {
   final _form = GlobalKey<FormState>();
   late final c = widget.crop;
-  late final List<Parcel> _parcels = widget.farm.parcels;
+  // an old crop may lie on a parcel which has been split or merged since
+  late final List<Parcel> _parcels = [
+    for (final p in widget.farm.allParcels)
+      if (p.retired == null || (c?.areaOn(p.id) ?? 0) > 0) p,
+  ];
   late final _name = TextEditingController(text: c?.name);
   late final List<Crop> _known = widget.farm.crops;
   late final List<Crop> _season = [
@@ -119,6 +123,7 @@ class _CropFormState extends State<CropForm> {
     endKind: c?.endKind,
     yieldPerHa: c?.yieldPerHa ?? '',
     residue: c?.residue ?? '',
+    shape: c?.shape ?? '',
   );
 
   Future<void> _save() async {

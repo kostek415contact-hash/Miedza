@@ -44,6 +44,7 @@ W tej kolejności:
 - [x] Płodozmian: bilans próchnicy (orientacyjny) (0.27.0).
 - [x] Płodozmian: obornik i gnojowica z własnej hodowli (ilość wpisywana ręcznie) (0.27.0).
 - [x] Płodozmian: końce dzierżaw (0.27.0).
+- [x] Podział i łączenie działek (0.28.0).
 - [ ] Faktury i paragony: zdjęcie lub plik przy zakupie (środki, nawozy, pasze, leki), data, kwota, sprzedawca, wyszukiwanie; razem z magazynem i kosztami.
 - [ ] Asystent AI (niżej).
 
@@ -85,3 +86,15 @@ Zasady:
 - Terminy i limity liczy kod aplikacji, nie model.
 - Aplikacja działa w całości także bez AI.
 - Przed wysłaniem danych poza własny serwer aplikacja pyta o zgodę.
+
+- [x] Prostokąt wycięty z jednej lub kilku działek (0.30.0).
+
+## Zgodność z makietami (przegląd 0.29.0)
+
+- [x] Płodozmian: tabela, warianty, wybór roślin.
+- [ ] Normy: karty prostym językiem i wyjaśnienie normy (treść do sprawdzenia w ARiMR).
+- [ ] Podział i łączenie: rysowanie linii i podgląd pól na mapie, uprawa dla każdej części.
+- [ ] Zwierzęta: duże kafle z liczbą sztuk.
+- [ ] Terminy: filtry Dopłaty, Zwierzęta, Sprzęt.
+- [ ] Ekoschematy: zestawienie według praktyk z tym, co trzeba zrobić.
+- [ ] Dziennik: „Plan na dziś”.

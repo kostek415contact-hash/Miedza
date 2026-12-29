@@ -72,7 +72,7 @@ Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
     return null;
   }
   if (crops.length == 1) return crops.single;
-  final numbers = {for (final p in farm.parcels) p.id: p.number};
+  final numbers = {for (final p in farm.allParcels) p.id: p.number};
   return showDialog<Crop>(
     context: context,
     builder: (context) => SimpleDialog(

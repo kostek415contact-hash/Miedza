@@ -1,0 +1,346 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../data/store.dart';
+import '../domain/crop_catalog.dart';
+import '../domain/cut.dart';
+import '../domain/geo.dart';
+import '../domain/models.dart';
+import '../l10n/strings.dart';
+import 'widgets.dart';
+
+/// Draws a rectangle over the parcels and makes a crop of what it covers.
+class CutPage extends StatefulWidget {
+  const CutPage({super.key, required this.farm, required this.parcel});
+
+  final Farm farm;
+  final Parcel parcel;
+
+  @override
+  State<CutPage> createState() => _CutState();
+}
+
+class _CutState extends State<CutPage> {
+  final _name = TextEditingController();
+  final _width = TextEditingController();
+  final _length = TextEditingController();
+  GeoPoint? _centre;
+  double _angle = 0;
+
+  /// The corner a new rectangle started from, or where it is being held.
+  Offset? _from, _held;
+
+  late final List<Parcel> _parcels = [
+    for (final p in widget.farm.parcels)
+      if (p.outline.isNotEmpty) p,
+  ];
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _width.dispose();
+    _length.dispose();
+    super.dispose();
+  }
+
+  double _metres(TextEditingController c) =>
+      double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
+
+  List<GeoPoint> get _rect {
+    final centre = _centre;
+    final w = _metres(_width), l = _metres(_length);
+    return centre == null || w <= 0 || l <= 0
+        ? const []
+        : rectangle(centre, w, l, _angle);
+  }
+
+  void _start(Offset at, MapView view) {
+    final rect = _rect;
+    if (rect.isNotEmpty &&
+        insideOutline(view.fromCanvas(at.dx, at.dy), [rect])) {
+      _held = at;
+      _from = null;
+    } else {
+      _from = at;
+      _held = null;
+    }
+  }
+
+  void _drag(Offset at, MapView view) => setState(() {
+    if (_held case final held?) {
+      final c = view.toCanvas(_centre!);
+      final to = Offset(c.$1, c.$2) + at - held;
+      _centre = view.fromCanvas(to.dx, to.dy);
+      _held = at;
+    } else if (_from case final from?) {
+      final middle = (from + at) / 2;
+      final centre = view.fromCanvas(middle.dx, middle.dy);
+      final flat = Flat(centre);
+      final d = flat.toMetres(view.fromCanvas(at.dx, at.dy));
+      // the sides follow the angle already set
+      final a = _angle * pi / 180;
+      _centre = centre;
+      _width.text = '${(2 * (d.$1 * cos(a) + d.$2 * sin(a))).abs().round()}';
+      _length.text = '${(2 * (d.$2 * cos(a) - d.$1 * sin(a))).abs().round()}';
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rect = _rect;
+    final parts = cutParts(rect, _parcels);
+    final total = parts.fold(0, (sum, p) => sum + p.area);
+    final numbers = {for (final p in _parcels) p.id: p.number};
+    return Scaffold(
+      appBar: AppBar(title: Text(t('cut.title'))),
+      body: widget.parcel.outline.isEmpty
+          ? PageBody(children: [Text(t('cut.no_outline'))])
+          : Column(
+              children: [
+                // outside the scroll view, so that dragging draws
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.42,
+                  child: LayoutBuilder(builder: _map),
+                ),
+                Expanded(
+                  child: PageBody(
+                    children: [
+                      Text(t('cut.hint'), style: theme.textTheme.bodySmall),
+                      gap,
+                      Row(
+                        children: [
+                          Expanded(child: _side(_width, 'cut.width')),
+                          const SizedBox(width: 8),
+                          Expanded(child: _side(_length, 'cut.length')),
+                        ],
+                      ),
+                      Text(t('cut.angle', {'angle': _angle.round()})),
+                      Slider(
+                        min: -90,
+                        max: 90,
+                        divisions: 180,
+                        value: _angle,
+                        onChanged: (v) => setState(() => _angle = v),
+                      ),
+                      if (parts.isEmpty)
+                        Text(t('cut.none'))
+                      else ...[
+                        for (final p in parts)
+                          Text(
+                            t('cut.from', {
+                              'number': numbers[p.parcelId]!,
+                              'area': formatHectares(p.area),
+                            }),
+                          ),
+                        Text(
+                          t('cut.total', {'area': formatHectares(total)}),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (total < minField)
+                          Text(
+                            t('cut.small'),
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                      ],
+                      gap,
+                      SuggestField(
+                        controller: _name,
+                        label: t('crop.name'),
+                        options: [for (final k in cropCatalog.keys) t(k)],
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      gap,
+                      FilledButton(
+                        onPressed: parts.isEmpty || _name.text.trim().isEmpty
+                            ? null
+                            : () => _add(parts, rect),
+                        child: Text(t('cut.add')),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _side(TextEditingController c, String label) => TextField(
+    key: ValueKey(label),
+    controller: c,
+    keyboardType: decimalKeyboard,
+    inputFormatters: decimalInput,
+    decoration: InputDecoration(labelText: t(label)),
+    onChanged: (_) => setState(() {
+      // typed sizes start in the middle of the parcel
+      _centre ??= _middle();
+    }),
+  );
+
+  GeoPoint _middle() {
+    final points = parseOutline(widget.parcel.outline).expand((r) => r);
+    final view = MapView(points, 100, 100);
+    return view.fromCanvas(50, 50);
+  }
+
+  Widget _map(BuildContext context, BoxConstraints box) {
+    final width = box.maxWidth, height = box.maxHeight;
+    // room around the parcel, so that its neighbours can be reached
+    final own = parseOutline(widget.parcel.outline).expand((r) => r).toList();
+    final middle = _middle();
+    final view = MapView(
+      [
+        for (final p in own)
+          (
+            lat: middle.lat + (p.lat - middle.lat) * 1.6,
+            lon: middle.lon + (p.lon - middle.lon) * 1.6,
+          ),
+      ],
+      width,
+      height,
+    );
+    final drawn = [
+      for (final c in widget.farm.crops)
+        if (c.season == widget.farm.season && c.shape.isNotEmpty)
+          parseOutline(c.shape),
+    ];
+    return GestureDetector(
+      onPanDown: (d) => _start(d.localPosition, view),
+      onPanUpdate: (d) => _drag(d.localPosition, view),
+      child: ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: Color(0xFF56704A)),
+            // the photo of the field, when there is a connection
+            Image.network(
+              '${view.ortho(1024)}',
+              fit: BoxFit.fill,
+              errorBuilder: (_, _, _) => const SizedBox(),
+            ),
+            CustomPaint(
+              painter: _CutPainter(
+                view,
+                [for (final p in _parcels) (p.number, parseOutline(p.outline))],
+                drawn,
+                _rect,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(List<CropPart> parts, List<GeoPoint> rect) async {
+    final farm = widget.farm;
+    final name = _name.text.trim();
+    final cut = Crop(
+      id: Store.newId(),
+      name: name,
+      season: farm.season,
+      parts: parts,
+      eppo:
+          cropCatalog.entries
+              .where((e) => t(e.key).toLowerCase() == name.toLowerCase())
+              .map((e) => e.value)
+              .firstOrNull ??
+          '',
+      shape: shapeOf(rect),
+    );
+    final smaller = makeRoom(cut, farm.parcels, farm.crops);
+    final list = [
+      for (final c in smaller)
+        '${c.name}: ${formatHectares(farm.crops.firstWhere((o) => o.id == c.id).area)} → ${formatHectares(c.area)} ha',
+    ];
+    final yes = await confirm(
+      context,
+      t('cut.add'),
+      [
+        t('cut.question', {
+          'crop': name,
+          'season': farm.season,
+          'area': formatHectares(cut.area),
+        }),
+        if (list.isNotEmpty) t('cut.less', {'list': list.join('\n')}),
+      ].join('\n\n'),
+      t('rotation.add'),
+    );
+    if (!yes || !mounted) return;
+    for (final c in smaller) {
+      farm.saveCrop(c);
+    }
+    farm.saveCrop(cut);
+    Navigator.pop(context);
+  }
+}
+
+class _CutPainter extends CustomPainter {
+  const _CutPainter(this.view, this.parcels, this.drawn, this.rect);
+
+  final MapView view;
+  final List<(String, List<List<GeoPoint>>)> parcels;
+  final List<List<List<GeoPoint>>> drawn;
+  final List<GeoPoint> rect;
+
+  Path _path(List<List<GeoPoint>> rings) {
+    final path = Path()..fillType = PathFillType.evenOdd;
+    for (final ring in rings) {
+      path.addPolygon([
+        for (final p in ring) Offset(view.toCanvas(p).$1, view.toCanvas(p).$2),
+      ], true);
+    }
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF56704A),
+    );
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white;
+    for (final (number, rings) in parcels) {
+      final path = _path(rings);
+      canvas.drawPath(path, Paint()..color = const Color(0x598DBF6A));
+      canvas.drawPath(path, line);
+      final label = TextPainter(
+        text: TextSpan(
+          text: number,
+          style: const TextStyle(
+            color: Colors.black,
+            backgroundColor: Color(0xB3FFFFFF),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(
+        canvas,
+        path.getBounds().center - Offset(label.width / 2, label.height / 2),
+      );
+    }
+    for (final shape in drawn) {
+      canvas.drawPath(_path(shape), Paint()..color = const Color(0x80E2B84F));
+    }
+    if (rect.isNotEmpty) {
+      final path = _path([rect]);
+      canvas.drawPath(path, Paint()..color = const Color(0x551447FF));
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = const Color(0xFF1447FF),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CutPainter old) => true;
+}

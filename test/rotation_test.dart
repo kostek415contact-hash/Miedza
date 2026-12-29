@@ -187,7 +187,7 @@ void main() {
     expect(farm.rotationLimits['crops.maize'], (min: 200, max: null));
     expect(farm.rotationPins[2028], {'a': 'crops.potato'});
     await tester.pumpWidget(MaterialApp(home: RotationPlanPage(farm: farm)));
-    final save = find.widgetWithText(FilledButton, 'Dodaj plan do upraw');
+    final save = find.widgetWithText(FilledButton, 'Przyjmij ten plan');
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
     await tester.tap(save);
@@ -207,9 +207,12 @@ void main() {
     farm.saveCrop(_crop(2026, 'Pszenica ozima', 'a', 500));
     farm.setRotationCrops({'crops.peas'});
     await tester.pumpWidget(MaterialApp(home: RotationPage(farm: farm)));
-    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
+    final chosen = find.widgetWithText(FilledButton, 'Zapisz wybrane');
+    await tester.ensureVisible(chosen);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Dodaj').last);
+    await tester.tap(chosen);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Dodaj'));
     await tester.pumpAndSettle();
     expect(farm.crops.where((c) => c.season == 2027).single.name, 'Groch');
     expect(tester.takeException(), isNull);

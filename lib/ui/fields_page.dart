@@ -204,7 +204,7 @@ class _CropCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parcels = {for (final p in farm.parcels) p.id: p};
+    final parcels = {for (final p in farm.allParcels) p.id: p};
     final here = [for (final part in crop.parts) ?parcels[part.parcelId]];
     final from = harvestAllowedFrom(farm.treatmentsOf(crop.id));
     final next = cropSteps(farm, crop).where((s) => !s.done).firstOrNull;

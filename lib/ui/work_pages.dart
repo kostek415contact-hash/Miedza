@@ -372,7 +372,7 @@ class _WorkFormState extends State<WorkForm> {
   }
 
   String _cropLabel(Crop c) {
-    final numbers = {for (final p in widget.farm.parcels) p.id: p.number};
+    final numbers = {for (final p in widget.farm.allParcels) p.id: p.number};
     return '${c.name} · '
         '${c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ')}';
   }

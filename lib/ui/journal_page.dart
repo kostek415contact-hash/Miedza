@@ -46,7 +46,7 @@ class _JournalPageState extends State<JournalPage> {
 
   List<_Entry> _entries() {
     final farm = widget.farm;
-    final numbers = {for (final p in farm.parcels) p.id: p.number};
+    final numbers = {for (final p in farm.allParcels) p.id: p.number};
     String parcel(String number) =>
         number.isEmpty ? '' : t('parcel.title', {'number': number});
     String join(Iterable<String> parts) =>

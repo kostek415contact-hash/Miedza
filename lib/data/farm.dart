@@ -89,7 +89,14 @@ class Farm extends ChangeNotifier {
     return DateTime(now.year, now.month, now.day);
   }
 
+  /// The parcels which exist now.
   List<Parcel> get parcels => [
+    for (final p in allParcels)
+      if (p.retired == null) p,
+  ];
+
+  /// Also the split and merged ones, which earlier records point at.
+  List<Parcel> get allParcels => [
     for (final e in store.all('parcel').entries)
       Parcel.fromJson(e.key, e.value),
   ]..sort((a, b) => a.number.compareTo(b.number));
@@ -221,6 +228,11 @@ class Farm extends ChangeNotifier {
   List<Declaration> get declarations => [
     for (final x in store.all('declaration').values) Declaration.fromJson(x),
   ];
+
+  void deleteDeclaration(Declaration x) {
+    store.delete('declaration', x.id);
+    notifyListeners();
+  }
 
   void saveDeclaration(Declaration x) => _put('declaration', x.id, x.toJson());
 
@@ -487,7 +499,7 @@ class Farm extends ChangeNotifier {
 
   List<Deadline> get _recordDates => deadlines(
     today: today,
-    parcels: {for (final p in parcels) p.id: p.number},
+    parcels: {for (final p in allParcels) p.id: p.number},
     declarations: declarations,
     certificates: certificates,
     soilTests: soilTests,

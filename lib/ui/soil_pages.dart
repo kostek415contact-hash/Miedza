@@ -38,7 +38,7 @@ class SoilPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) {
-      final numbers = {for (final p in farm.parcels) p.id: p.number};
+      final numbers = {for (final p in farm.allParcels) p.id: p.number};
       final tests = [
         for (final x in farm.soilTests)
           if (numbers.containsKey(x.parcelId)) x,

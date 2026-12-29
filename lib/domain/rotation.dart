@@ -348,7 +348,12 @@ class Gaec7 {
 }
 
 /// [crops] of all seasons; [keyOf] turns a crop name into a catalogue key.
-Gaec7 gaec7(int season, List<Crop> crops, String Function(String) keyOf) {
+Gaec7 gaec7(
+  int season,
+  List<Crop> crops,
+  String Function(String) keyOf, {
+  Set<String> Function(String parcel)? lineage,
+}) {
   List<Crop> mains(int year) => [
     for (final c in crops)
       if (c.season == year && c.kind == CropKind.main) c,
@@ -357,10 +362,15 @@ Gaec7 gaec7(int season, List<Crop> crops, String Function(String) keyOf) {
     for (final c in mains(season))
       if (groupOf(keyOf(c.name)) != CropGroup.fruit) c,
   ];
-  Set<String> on(int year, String parcel) => {
-    for (final c in mains(year))
-      if (c.areaOn(parcel) > 0) keyOf(c.name),
-  };
+  // a parcel made by a split or a merge carries on the past of the old ones
+  Set<String> on(int year, String parcel) {
+    final ids = lineage?.call(parcel) ?? {parcel};
+    return {
+      for (final c in mains(year))
+        if (ids.any((id) => c.areaOn(id) > 0)) keyOf(c.name),
+    };
+  }
+
   final catches = {
     for (final c in crops)
       if (c.season == season && c.kind != CropKind.main)

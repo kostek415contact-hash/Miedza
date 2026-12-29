@@ -140,7 +140,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
   }.toList();
 
   String get _numbers {
-    final numbers = {for (final p in widget.farm.parcels) p.id: p.number};
+    final numbers = {for (final p in widget.farm.allParcels) p.id: p.number};
     return _crop!.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ');
   }
 
@@ -303,7 +303,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
               ),
               gap,
               for (final part in _crop?.parts ?? const <CropPart>[])
-                for (final parcel in widget.farm.parcels.where(
+                for (final parcel in widget.farm.allParcels.where(
                   (p) => p.id == part.parcelId,
                 ))
                   for (final (key, args) in waterRules(

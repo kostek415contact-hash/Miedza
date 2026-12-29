@@ -18,7 +18,7 @@ List<LogEntry> fieldLog(
   DateTime? from,
   DateTime? to,
 }) {
-  final numbers = {for (final p in farm.parcels) p.id: p.number};
+  final numbers = {for (final p in farm.allParcels) p.id: p.number};
   return [
     for (final crop in farm.crops)
       if ((cropName == null || crop.name == cropName) &&
@@ -99,7 +99,7 @@ class _FieldLogState extends State<FieldLog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _filter('log.parcel', _parcel, {
-          for (final p in farm.parcels) p.id: p.number,
+          for (final p in farm.allParcels) p.id: p.number,
         }, (v) => _parcel = v),
         gap,
         _filter('log.crop', _crop, {

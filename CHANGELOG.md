@@ -1,5 +1,20 @@
 # Zmiany
 
+## 0.30.0
+
+- Wytnij prostokąt (w edycji działki): narysuj kwadrat lub prostokąt w środku działki albo na styku kilku, przesuń i obróć. Aplikacja liczy hektary z każdej działki i dodaje na tym uprawę; uprawa, która tam rosła, jest pomniejszana po potwierdzeniu.
+
+## 0.29.0
+
+- Płodozmian w nowym wyglądzie: kolorowa tabela pól i sezonów, warianty jako karty, „Dlaczego tak?”.
+- Rośliny do płodozmianu (z przerwami) i ustawienia automatu na osobnych stronach.
+- Propozycje na bieżący sezon wybiera się przyciskami i zapisuje razem.
+- Podział działki: przycisk „Równe części”.
+
+## 0.28.0
+
+- Podział działki na mniejsze i łączenie kilku w jedną (w edycji działki). Uprawy od wybranego sezonu przechodzą na nowe działki, starsze zapisy zostają.
+
 ## 0.27.0
 
 - Płodozmian: trzy warianty (jak dotąd, zysk, gleba) i opłacalność z własnych plonów, cen, kosztów i dopłat.

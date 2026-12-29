@@ -35,6 +35,8 @@ class Parcel {
     this.water = NearWater.none,
     this.slope = false,
     this.outline = '',
+    this.origin = const [],
+    this.retired,
   });
 
   factory Parcel.fromJson(String id, Map<String, Object?> j) => Parcel(
@@ -48,6 +50,8 @@ class Parcel {
     water: NearWater.values.asNameMap()[j['water']] ?? NearWater.none,
     slope: j['slope'] as bool? ?? false,
     outline: j['outline'] as String? ?? '',
+    origin: [for (final x in j['origin'] as List? ?? const []) '$x'],
+    retired: j['retired'] as int?,
   );
 
   final String id;
@@ -65,6 +69,12 @@ class Parcel {
   /// The border in WGS84 WKT, empty until fetched.
   final String outline;
 
+  /// Parcels this one was split from or merged out of.
+  final List<String> origin;
+
+  /// First season in which the parcel no longer exists; null while it does.
+  final int? retired;
+
   Map<String, Object?> toJson() => {
     'number': number,
     'area': area,
@@ -75,6 +85,8 @@ class Parcel {
     'water': water.name,
     'slope': slope,
     'outline': outline,
+    if (origin.isNotEmpty) 'origin': origin,
+    'retired': ?retired,
   };
 
   Parcel withOutline(String wkt) =>
@@ -110,6 +122,7 @@ class Crop {
     this.endKind,
     this.yieldPerHa = '',
     this.residue = '',
+    this.shape = '',
   });
 
   factory Crop.fromJson(String id, Map<String, Object?> j) => Crop(
@@ -131,6 +144,7 @@ class Crop {
         : EndKind.values.byName(j['end_kind'] as String),
     yieldPerHa: j['yield_t_ha'] as String? ?? '',
     residue: j['residue'] as String? ?? '',
+    shape: j['shape'] as String? ?? '',
   );
 
   final String id;
@@ -146,6 +160,9 @@ class Crop {
   final EndKind? endKind;
   final String yieldPerHa;
   final String residue;
+
+  /// The outline drawn for a piece cut out of parcels, in WKT.
+  final String shape;
 
   bool get ended => endedOn != null;
   Ares get area => parts.fold(0, (sum, p) => sum + p.area);
@@ -171,6 +188,11 @@ class Crop {
 
   Crop reopen() => _withEnd(null, null, '', '');
 
+  Crop withParts(List<CropPart> other) => Crop.fromJson(id, {
+    ...toJson(),
+    'parts': [for (final p in other) p.toJson()],
+  });
+
   Crop _withEnd(DateTime? on, EndKind? how, String y, String r) => Crop(
     id: id,
     name: name,
@@ -185,6 +207,7 @@ class Crop {
     endKind: how,
     yieldPerHa: y,
     residue: r,
+    shape: shape,
   );
 
   Map<String, Object?> toJson() => {
@@ -200,6 +223,7 @@ class Crop {
     'end_kind': endKind?.name,
     'yield_t_ha': yieldPerHa,
     'residue': residue,
+    'shape': shape,
   };
 }
 

@@ -21,7 +21,10 @@ Set<Disease> _diseasesOn(Farm farm, String id) => {
 };
 
 bool _acid(Farm farm, String id) {
-  final test = farm.soilTests.where((x) => x.parcelId == id).firstOrNull;
+  final ids = farm.lineage(id);
+  final test = farm.soilTests
+      .where((x) => ids.contains(x.parcelId))
+      .firstOrNull;
   final ph = double.tryParse(test?.ph.replaceAll(',', '.') ?? '');
   if (test == null || ph == null) return false;
   return const {
@@ -187,9 +190,9 @@ class RotationPlanPage extends StatelessWidget {
     ];
     final all = [...farm.crops, ...planned];
     return [
-      _fromData(context),
-      gap,
+      for (final v in Variant.values) _variantCard(context, v),
       Text(t('rotation.years')),
+      const SizedBox(height: 6),
       SegmentedButton<int>(
         segments: [
           for (var n = 1; n <= 5; n++)
@@ -199,24 +202,41 @@ class RotationPlanPage extends StatelessWidget {
         onSelectionChanged: (v) => farm.setRotationPlan(years: v.single),
       ),
       gap,
-      Text(t('rotation.variant')),
-      SegmentedButton<Variant>(
-        segments: [
-          for (final v in Variant.values)
-            ButtonSegment(
-              value: v,
-              label: Text(t('rotation.variant.${v.name}')),
-            ),
-        ],
-        selected: {_variant},
-        onSelectionChanged: (v) => farm.setRotationRule('farm', {
-          'variant': v.single == Variant.habit ? null : v.single.name,
-        }),
-      ),
-      _compare(context),
+      if (parcels.isEmpty)
+        Text(t('rotation.no_parcels'))
+      else
+        _CropTable(
+          years: plan.keys.toList(),
+          parcels: parcels,
+          cell: (year, p) {
+            final key = plan[year]!
+                .where((f) => f.parcel.id == p.id)
+                .firstOrNull
+                ?.key;
+            final pinned = farm.rotationPins[year]?[p.id];
+            return (
+              key: key ?? _historyOf(farm, p.id)[year],
+              marked: pinned != null,
+              icon: pinned != null
+                  ? Icons.push_pin
+                  : (catches[year]?.contains(p.id) ?? false)
+                  ? Icons.grass
+                  : null,
+              tap: () => _pin(context, year, p, pinned),
+            );
+          },
+        ),
+      Text(t('rotation.pin.hint'), style: theme.textTheme.bodySmall),
+      if (catches.values.any((c) => c.isNotEmpty))
+        Text(t('rotation.catch.legend'), style: theme.textTheme.bodySmall),
       gap,
-      ..._settings(context),
+      _fromData(context),
+      for (final year in plan.keys)
+        ..._season(context, year, plan[year]!, catches[year] ?? {}, all),
+      Text(t('rotation.rough'), style: theme.textTheme.bodySmall),
       gap,
+      _inputs(context, farm),
+      const SizedBox(height: 8),
       Row(
         children: [
           Expanded(
@@ -240,17 +260,66 @@ class RotationPlanPage extends StatelessWidget {
           ),
         ],
       ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.tune),
+        label: Text(t('rotation.settings')),
+        onPressed: () =>
+            _open(context, farm, () => RotationSettingsPage(farm: farm)),
+      ),
       gap,
-      Text(t('rotation.pin.hint'), style: theme.textTheme.bodySmall),
-      for (final year in plan.keys)
-        _season(context, year, plan[year]!, catches[year] ?? {}, all),
-      Text(t('rotation.rough'), style: theme.textTheme.bodySmall),
-      gap,
-      FilledButton(
+      FilledButton.icon(
+        icon: const Icon(Icons.check),
+        label: Text(t('rotation.save')),
         onPressed: planned.isEmpty ? null : () => _save(context, planned),
-        child: Text(t('rotation.save')),
       ),
     ];
+  }
+
+  /// A variant with its money and humus, picked by tapping.
+  Widget _variantCard(BuildContext context, Variant v) {
+    final scheme = Theme.of(context).colorScheme;
+    var money = 0.0, humus = 0.0;
+    var counted = 0, fields = 0;
+    for (final year in _planOf(farm, v).values) {
+      for (final f in year) {
+        final ha = f.parcel.area / 100;
+        final profit = _profitOf(farm, f.key);
+        fields++;
+        humus += humusOf(f.key) * ha;
+        if (profit != null) {
+          money += profit * ha;
+          counted++;
+        }
+      }
+    }
+    final chosen = v == _variant;
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: chosen
+            ? BorderSide(color: scheme.primary, width: 3)
+            : BorderSide(color: scheme.outlineVariant),
+      ),
+      child: ListTile(
+        title: Text(
+          t('rotation.variant.${v.name}'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          t('rotation.compare', {
+            'money': fields > 0 && counted == fields
+                ? '${money.round()} zł'
+                : t('rotation.compare.no_prices'),
+            'humus': humus.toStringAsFixed(1),
+          }),
+        ),
+        trailing: chosen ? Icon(Icons.check, color: scheme.primary) : null,
+        onTap: () => farm.setRotationRule('farm', {
+          'variant': v == Variant.habit ? null : v.name,
+        }),
+      ),
+    );
   }
 
   String? _cropOn(Map<int, List<PlannedField>> plan, int year, String parcel) =>
@@ -287,7 +356,7 @@ class RotationPlanPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              t('rotation.from_data'),
+              t('rotation.why'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (shares.isEmpty)
@@ -322,221 +391,6 @@ class RotationPlanPage extends StatelessWidget {
     );
   }
 
-  /// Money and humus of the three variants side by side.
-  Widget _compare(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final v in Variant.values)
-        () {
-          var money = 0.0, humus = 0.0;
-          var counted = 0, fields = 0;
-          for (final year in _planOf(farm, v).values) {
-            for (final f in year) {
-              final ha = f.parcel.area / 100;
-              final profit = _profitOf(farm, f.key);
-              fields++;
-              humus += humusOf(f.key) * ha;
-              if (profit != null) {
-                money += profit * ha;
-                counted++;
-              }
-            }
-          }
-          return Text(
-            t('rotation.compare', {
-              'name': t('rotation.variant.${v.name}'),
-              'money': fields > 0 && counted == fields
-                  ? '${money.round()} zł'
-                  : t('rotation.compare.no_prices'),
-              'humus': humus.toStringAsFixed(1),
-            }),
-            style: Theme.of(context).textTheme.bodySmall,
-          );
-        }(),
-    ],
-  );
-
-  List<Widget> _settings(BuildContext context) {
-    final sequence = farm.rotationSequence;
-    final breaks = _breaksOn(farm);
-    final limits = farm.rotationLimits;
-    final wanted = _planCrops(farm);
-    final rule = farm.rotationRule('farm');
-    Widget section(String title, List<Widget> children, [String? subtitle]) =>
-        Card(
-          child: ExpansionTile(
-            shape: const Border(),
-            title: Text(t(title)),
-            subtitle: subtitle == null ? null : Text(subtitle),
-            childrenPadding: const EdgeInsets.all(12),
-            children: children,
-          ),
-        );
-    return [
-      section('rotation.fields', [
-        for (final p in farm.parcels)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('${p.number} · ${formatHectares(p.area)} ha'),
-            subtitle: Text(_fieldSummary(p.id)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => RotationFieldPage(farm: farm, parcel: p),
-              ),
-            ),
-          ),
-      ]),
-      if (sequence.isEmpty)
-        section('rotation.limits', [
-          for (final key in cropCatalog.keys)
-            if (wanted.contains(key)) _limit(key, limits[key]),
-        ]),
-      section('rotation.economy', [
-        Text(t('rotation.economy.hint')),
-        for (final key in cropCatalog.keys)
-          if (wanted.contains(key)) _economy(key),
-      ]),
-      section(
-        'rotation.sequence',
-        [
-          _chips(
-            [
-              for (final key in cropCatalog.keys)
-                if (groupOf(key) != CropGroup.fruit) key,
-            ],
-            sequence.contains,
-            (key) => t(key),
-            (key, on) => farm.setRotationPlan(
-              sequence: [...sequence.where((k) => k != key), if (on) key],
-            ),
-          ),
-        ],
-        sequence.isEmpty
-            ? t('rotation.sequence.none')
-            : sequence.map((k) => t(k)).join(' → '),
-      ),
-      if (sequence.isEmpty)
-        section('rotation.breaks', [
-          for (final e in breaks.entries)
-            Row(
-              children: [
-                Expanded(child: Text(t('rotation.group.${e.key.name}'))),
-                DropdownButton<int>(
-                  value: e.value,
-                  items: [
-                    for (var n = 1; n <= 6; n++)
-                      DropdownMenuItem(value: n, child: Text('$n')),
-                  ],
-                  onChanged: (n) => farm.setRotationPlan(
-                    breaks: {...farm.rotationBreaks, e.key.name: n!},
-                  ),
-                ),
-              ],
-            ),
-        ]),
-      section('rotation.farm', [
-        Text(t('rotation.missing')),
-        _chips(
-          Machine.values,
-          _missing(farm).contains,
-          (m) => t('rotation.machine.${m.name}'),
-          (m, on) => farm.setRotationRule('farm', {
-            'missing': [
-              for (final x in _missing(farm))
-                if (x != m) x.name,
-              if (on) m.name,
-            ],
-          }),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t('rotation.catch')),
-          value: _catch,
-          onChanged: (v) =>
-              farm.setRotationRule('farm', {'noCatch': v ? null : true}),
-        ),
-        _number('farm', 'manure', 'rotation.manure', rule['manure'] as num?),
-      ]),
-    ];
-  }
-
-  Widget _chips<T>(
-    List<T> values,
-    bool Function(T) selected,
-    String Function(T) label,
-    void Function(T, bool) set,
-  ) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final v in values)
-        FilterChip(
-          label: Text(label(v)),
-          selected: selected(v),
-          onSelected: (on) => set(v, on),
-        ),
-    ],
-  );
-
-  /// A number stored in a rule.
-  Widget _number(String id, String field, String label, num? value) =>
-      TextFormField(
-        key: ValueKey('$id.$field'),
-        initialValue: value == null ? '' : '$value'.replaceAll('.', ','),
-        keyboardType: decimalKeyboard,
-        inputFormatters: decimalInput,
-        decoration: InputDecoration(labelText: t(label)),
-        onChanged: (text) => farm.setRotationRule(id, {
-          field: double.tryParse(text.replaceAll(',', '.')),
-        }),
-      );
-
-  Widget _economy(String key) {
-    final r = farm.rotationRule('crop:$key');
-    Widget field(String name) => Expanded(
-      child: _number('crop:$key', name, 'rotation.eco.$name', r[name] as num?),
-    );
-    final profit = _profitOf(farm, key);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        gap,
-        Text(profit == null ? t(key) : '${t(key)}: ${profit.round()} zł/ha'),
-        Row(
-          children: [field('yield'), const SizedBox(width: 8), field('price')],
-        ),
-        Row(
-          children: [field('cost'), const SizedBox(width: 8), field('subsidy')],
-        ),
-        _number(
-          'crop:$key',
-          'seed',
-          'rotation.eco.seed',
-          (r['seed'] as num?) ?? seedRates[key],
-        ),
-      ],
-    );
-  }
-
-  String _fieldSummary(String id) {
-    final r = _parcelRule(farm, id);
-    final banned = farm.rotationFields[id]?.banned ?? const <String>{};
-    final parts = [
-      if (r['fixed'] == true) t('rotation.field.fixed'),
-      if (banned.isNotEmpty)
-        t('rotation.field.without', {
-          'list': banned.map((k) => t(k)).join(', '),
-        }),
-      if (r['group'] != null)
-        t('rotation.field.group_is', {'name': r['group']!}),
-      if (r['until'] != null)
-        t('rotation.field.until_is', {'year': r['until']!}),
-      for (final d in _diseasesOn(farm, id)) t('rotation.disease.${d.name}'),
-    ];
-    return parts.isEmpty ? t('rotation.field.any') : parts.join(' · ');
-  }
-
   int _areaOf(List<Crop> crops, int year, String key) {
     var sum = 0;
     for (final c in crops) {
@@ -551,40 +405,8 @@ class RotationPlanPage extends StatelessWidget {
     return sum;
   }
 
-  Widget _limit(String key, ({Ares? min, Ares? max})? limit) {
-    Widget field(String label, Ares? value, void Function(Ares?) save) =>
-        SizedBox(
-          width: 90,
-          child: TextFormField(
-            key: ValueKey('$key.$label'),
-            initialValue: value == null ? '' : formatHectares(value),
-            keyboardType: decimalKeyboard,
-            inputFormatters: decimalInput,
-            decoration: InputDecoration(labelText: t(label)),
-            onChanged: (text) => save(parseHectares(text)),
-          ),
-        );
-    // the other value is read again, it may have been typed a moment ago
-    return Row(
-      children: [
-        Expanded(child: Text(t(key))),
-        field(
-          'rotation.min',
-          limit?.min,
-          (v) => farm.setRotationLimit(key, v, farm.rotationLimits[key]?.max),
-        ),
-        const SizedBox(width: 8),
-        field(
-          'rotation.max',
-          limit?.max,
-          (v) => farm.setRotationLimit(key, farm.rotationLimits[key]?.min, v),
-        ),
-      ],
-    );
-  }
-
   /// One planned season with what follows from it.
-  Widget _season(
+  List<Widget> _season(
     BuildContext context,
     int year,
     List<PlannedField> fields,
@@ -592,7 +414,6 @@ class RotationPlanPage extends StatelessWidget {
     List<Crop> all,
   ) {
     final theme = Theme.of(context);
-    final pins = farm.rotationPins[year] ?? const {};
     final planned = [for (final f in fields) (f.key, f.parcel.area)];
     final notes = <String>[];
     final warnings = <String>[];
@@ -705,51 +526,30 @@ class RotationPlanPage extends StatelessWidget {
         }
       }
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return [
+      for (final w in warnings) _remark(context, '$year: $w'),
+      Card(
+        child: ExpansionTile(
+          shape: const Border(),
+          title: Text(t('season', {'year': year})),
+          subtitle: Text(
+            fields.isEmpty
+                ? t('rotation.nothing')
+                : t(
+                    gaec7(year, all, cropKey, lineage: farm.lineage).met
+                        ? 'rotation.plan.met'
+                        : 'rotation.plan.not_met',
+                  ),
+          ),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          childrenPadding: const EdgeInsets.all(12),
           children: [
-            Text(
-              t('season', {'year': year}),
-              style: theme.textTheme.titleMedium,
-            ),
-            for (final f in fields)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text('${f.parcel.number}: ${t(f.key)}'),
-                subtitle: catches.contains(f.parcel.id)
-                    ? Text(t('rotation.then_catch'))
-                    : null,
-                trailing: Icon(
-                  pins[f.parcel.id] == null
-                      ? Icons.edit_outlined
-                      : Icons.push_pin,
-                  size: 18,
-                ),
-                onTap: () => _pin(context, year, f.parcel, pins[f.parcel.id]),
-              ),
-            if (fields.isEmpty)
-              Text(t('rotation.nothing'))
-            else ...[
-              Text(
-                t(
-                  gaec7(year, all, cropKey).met
-                      ? 'rotation.plan.met'
-                      : 'rotation.plan.not_met',
-                ),
-              ),
-              for (final w in warnings)
-                Text(w, style: TextStyle(color: theme.colorScheme.error)),
-              for (final note in notes)
-                Text(note, style: theme.textTheme.bodySmall),
-            ],
+            for (final note in notes)
+              Text(note, style: theme.textTheme.bodySmall),
           ],
         ),
       ),
-    );
+    ];
   }
 
   /// Sets a crop by hand or gives the field back to the automatic choice.
@@ -825,6 +625,214 @@ class RotationPlanPage extends StatelessWidget {
     for (final crop in planned) {
       farm.saveCrop(crop);
     }
+  }
+}
+
+/// The finer settings of the automatic rotation.
+class RotationSettingsPage extends StatelessWidget {
+  const RotationSettingsPage({super.key, required this.farm});
+
+  final Farm farm;
+
+  bool get _catch => farm.rotationRule('farm')['noCatch'] != true;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(t('rotation.settings'))),
+    body: PageBody(children: _settings(context)),
+  );
+
+  List<Widget> _settings(BuildContext context) {
+    final sequence = farm.rotationSequence;
+    final limits = farm.rotationLimits;
+    final wanted = _planCrops(farm);
+    final rule = farm.rotationRule('farm');
+    Widget section(String title, List<Widget> children, [String? subtitle]) =>
+        Card(
+          child: ExpansionTile(
+            shape: const Border(),
+            title: Text(t(title)),
+            subtitle: subtitle == null ? null : Text(subtitle),
+            childrenPadding: const EdgeInsets.all(12),
+            children: children,
+          ),
+        );
+    return [
+      section('rotation.fields', [
+        for (final p in farm.parcels)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('${p.number} · ${formatHectares(p.area)} ha'),
+            subtitle: Text(_fieldSummary(p.id)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => RotationFieldPage(farm: farm, parcel: p),
+              ),
+            ),
+          ),
+      ]),
+      if (sequence.isEmpty)
+        section('rotation.limits', [
+          for (final key in cropCatalog.keys)
+            if (wanted.contains(key)) _limit(key, limits[key]),
+        ]),
+      section('rotation.economy', [
+        Text(t('rotation.economy.hint')),
+        for (final key in cropCatalog.keys)
+          if (wanted.contains(key)) _economy(key),
+      ]),
+      section(
+        'rotation.sequence',
+        [
+          _chips(
+            [
+              for (final key in cropCatalog.keys)
+                if (groupOf(key) != CropGroup.fruit) key,
+            ],
+            sequence.contains,
+            (key) => t(key),
+            (key, on) => farm.setRotationPlan(
+              sequence: [...sequence.where((k) => k != key), if (on) key],
+            ),
+          ),
+        ],
+        sequence.isEmpty
+            ? t('rotation.sequence.none')
+            : sequence.map((k) => t(k)).join(' → '),
+      ),
+      section('rotation.farm', [
+        Text(t('rotation.missing')),
+        _chips(
+          Machine.values,
+          _missing(farm).contains,
+          (m) => t('rotation.machine.${m.name}'),
+          (m, on) => farm.setRotationRule('farm', {
+            'missing': [
+              for (final x in _missing(farm))
+                if (x != m) x.name,
+              if (on) m.name,
+            ],
+          }),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t('rotation.catch')),
+          value: _catch,
+          onChanged: (v) =>
+              farm.setRotationRule('farm', {'noCatch': v ? null : true}),
+        ),
+        _number('farm', 'manure', 'rotation.manure', rule['manure'] as num?),
+      ]),
+    ];
+  }
+
+  Widget _chips<T>(
+    List<T> values,
+    bool Function(T) selected,
+    String Function(T) label,
+    void Function(T, bool) set,
+  ) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [
+      for (final v in values)
+        FilterChip(
+          label: Text(label(v)),
+          selected: selected(v),
+          onSelected: (on) => set(v, on),
+        ),
+    ],
+  );
+
+  /// A number stored in a rule.
+  Widget _number(String id, String field, String label, num? value) =>
+      TextFormField(
+        key: ValueKey('$id.$field'),
+        initialValue: value == null ? '' : '$value'.replaceAll('.', ','),
+        keyboardType: decimalKeyboard,
+        inputFormatters: decimalInput,
+        decoration: InputDecoration(labelText: t(label)),
+        onChanged: (text) => farm.setRotationRule(id, {
+          field: double.tryParse(text.replaceAll(',', '.')),
+        }),
+      );
+
+  Widget _economy(String key) {
+    final r = farm.rotationRule('crop:$key');
+    Widget field(String name) => Expanded(
+      child: _number('crop:$key', name, 'rotation.eco.$name', r[name] as num?),
+    );
+    final profit = _profitOf(farm, key);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gap,
+        Text(profit == null ? t(key) : '${t(key)}: ${profit.round()} zł/ha'),
+        Row(
+          children: [field('yield'), const SizedBox(width: 8), field('price')],
+        ),
+        Row(
+          children: [field('cost'), const SizedBox(width: 8), field('subsidy')],
+        ),
+        _number(
+          'crop:$key',
+          'seed',
+          'rotation.eco.seed',
+          (r['seed'] as num?) ?? seedRates[key],
+        ),
+      ],
+    );
+  }
+
+  String _fieldSummary(String id) {
+    final r = _parcelRule(farm, id);
+    final banned = farm.rotationFields[id]?.banned ?? const <String>{};
+    final parts = [
+      if (r['fixed'] == true) t('rotation.field.fixed'),
+      if (banned.isNotEmpty)
+        t('rotation.field.without', {
+          'list': banned.map((k) => t(k)).join(', '),
+        }),
+      if (r['group'] != null)
+        t('rotation.field.group_is', {'name': r['group']!}),
+      if (r['until'] != null)
+        t('rotation.field.until_is', {'year': r['until']!}),
+      for (final d in _diseasesOn(farm, id)) t('rotation.disease.${d.name}'),
+    ];
+    return parts.isEmpty ? t('rotation.field.any') : parts.join(' · ');
+  }
+
+  Widget _limit(String key, ({Ares? min, Ares? max})? limit) {
+    Widget field(String label, Ares? value, void Function(Ares?) save) =>
+        SizedBox(
+          width: 90,
+          child: TextFormField(
+            key: ValueKey('$key.$label'),
+            initialValue: value == null ? '' : formatHectares(value),
+            keyboardType: decimalKeyboard,
+            inputFormatters: decimalInput,
+            decoration: InputDecoration(labelText: t(label)),
+            onChanged: (text) => save(parseHectares(text)),
+          ),
+        );
+    // the other value is read again, it may have been typed a moment ago
+    return Row(
+      children: [
+        Expanded(child: Text(t(key))),
+        field(
+          'rotation.min',
+          limit?.min,
+          (v) => farm.setRotationLimit(key, v, farm.rotationLimits[key]?.max),
+        ),
+        const SizedBox(width: 8),
+        field(
+          'rotation.max',
+          limit?.max,
+          (v) => farm.setRotationLimit(key, farm.rotationLimits[key]?.min, v),
+        ),
+      ],
+    );
   }
 }
 
@@ -962,16 +970,15 @@ class _RotationMapState extends State<RotationMapPage> {
       if (key != null) crops[p.id] = key;
     }
     final names = crops.values.toSet().toList()..sort();
-    Color colour(String key) =>
-        Colors.primaries[cropCatalog.keys.toList().indexOf(key) %
-            Colors.primaries.length];
     final shapes = [
       for (final p in widget.farm.parcels)
         if (p.outline.isNotEmpty)
           (
             number: p.number,
             rings: parseOutline(p.outline),
-            colour: crops[p.id] == null ? Colors.grey : colour(crops[p.id]!),
+            colour: crops[p.id] == null
+                ? Colors.grey
+                : rotationColor(crops[p.id]!),
           ),
     ];
     final years = {
@@ -1007,7 +1014,9 @@ class _RotationMapState extends State<RotationMapPage> {
               dense: true,
               leading: Icon(
                 Icons.square,
-                color: cropCatalog.containsKey(key) ? colour(key) : Colors.grey,
+                color: cropCatalog.containsKey(key)
+                    ? rotationColor(key)
+                    : Colors.grey,
               ),
               title: Text(cropCatalog.containsKey(key) ? t(key) : key),
             ),

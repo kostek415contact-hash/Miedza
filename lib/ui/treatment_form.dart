@@ -95,7 +95,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
         c,
   ];
   late final Map<String, String> _numbers = {
-    for (final p in widget.farm.parcels) p.id: p.number,
+    for (final p in widget.farm.allParcels) p.id: p.number,
   };
 
   /// The treatment the mix and reason come from.
@@ -153,7 +153,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
   String _cadastralId() {
     // older entries may hold the precinct only, so the number is added
     final ids = {
-      for (final p in widget.farm.parcels)
+      for (final p in widget.farm.allParcels)
         p.id: completeCadastralId(p.cadastralId, p.number),
     };
     for (final part in _crop?.parts ?? const <CropPart>[]) {
