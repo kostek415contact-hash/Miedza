@@ -70,3 +70,38 @@ systemctl start miedza; wait_up
 YES=1 "$BIN_DIR/miedza-restore" "$f" >/dev/null || fail "restore"
 [ "$(account)" = 200 ] || fail "account not restored"
 echo "backup and restore: OK"
+
+# the panel: kept copies, a new PocketBase, undo and the history
+sh "$here/tools/serwer-panel.sh" >/dev/null 2>&1
+ask() { printf '%s' "${2:-}" >"$MIEDZA_DIR/panel/do/$1"; "$BIN_DIR/miedza-panel"; }
+last() { tail -n 1 "$MIEDZA_DIR/panel/history" | cut -d' ' -f2,3; }
+status() { cat "$MIEDZA_DIR/panel/status.json"; }
+
+ask keep 14; status | grep -q '"keep":14' || fail "keep"
+ask keep '7; rm -rf /'; status | grep -q '"keep":14' || fail "keep took anything"
+status | grep -q '"second":"ok"' || fail "second copy not reported"
+status | python3 -I -c 'import json,sys; json.load(sys.stdin)' || fail "status is not JSON"
+
+ask restore "weekly/$(basename "$f")"; [ "$(last)" = "restore ok" ] || fail "panel restore"
+ask undo; [ "$(last)" = "undo ok" ] || fail "undo of a restore"
+ask restore '../../etc/passwd'; [ "$(last)" = "restore failed" ] || fail "path accepted"
+
+case "$(uname -m)" in x86_64) arch=amd64 ;; *) arch=arm64 ;; esac
+mkdir "$root/pb"
+(cd "$root/pb" && cp "$MIEDZA_DIR/pocketbase" . &&
+  python3 -I -m zipfile -c "pocketbase_9.9.9_linux_$arch.zip" pocketbase && rm pocketbase &&
+  sha256sum "pocketbase_9.9.9_linux_$arch.zip" >checksums.txt)
+echo 9.9.9 >"$MIEDZA_DIR/pocketbase.ver"
+export POCKETBASE_URL="file://$root/pb"
+ask pocketbase; [ "$(last)" = "pocketbase ok" ] || fail "new PocketBase"
+[ -f "$MIEDZA_DIR/pocketbase.old" ] || fail "old PocketBase not kept"
+ask undo; [ "$(last)" = "undo ok" ] || fail "undo of PocketBase"
+wait_up || fail "server not running after undo"
+[ "$(account)" = 200 ] || fail "account lost"
+status | python3 -I -c 'import json,sys; assert len(json.load(sys.stdin)["history"]) >= 5' || fail "history"
+ask snapshot; [ "$(last)" = "snapshot ok" ] || fail "snapshot"
+ls "$MIEDZA_DIR"/backups/wipe/miedza-*.tar.gz >/dev/null || fail "no copy before a wipe"
+status | grep -q '"file":"wipe/' || fail "copy before a wipe not listed"
+echo x >"$MIEDZA_DIR/panel/do/unknown"; "$BIN_DIR/miedza-panel"
+[ ! -e "$MIEDZA_DIR/panel/do/unknown" ] || fail "unknown request stays"
+echo "panel: OK"

@@ -336,6 +336,12 @@ class Farm extends ChangeNotifier {
   /// After data arrived from the server.
   void reload() => notifyListeners();
 
+  /// Empties this device; see [Store.wipe].
+  void wipe() {
+    store.wipe();
+    reload();
+  }
+
   /// Newest first.
   List<FieldPhoto> get photos => [
     for (final e in store.all('photo').entries)

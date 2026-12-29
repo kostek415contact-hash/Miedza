@@ -13,7 +13,7 @@ AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/
 BACKUP=${BACKUP_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-kopia.sh}
 HOOKS=${HOOKS_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_hooks}
 PANEL=${PANEL_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-panel.sh}
-MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js 1798600000_roles.js 1798700000_levels.js 1798800000_herd_rules.js"
+MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js 1798600000_roles.js 1798700000_levels.js 1798800000_herd_rules.js 1798900000_device_version.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 [ -e /etc/pve ] && fail "to jest host Proxmox. Wejdź do kontenera: pct enter NUMER"
@@ -38,6 +38,8 @@ if [ ! -x "$DIR/pocketbase" ]; then
   install -m 755 "$tmp/pocketbase" "$DIR/pocketbase"
   rm -rf "$tmp"
 fi
+
+echo "$VER" >"$DIR/pocketbase.ver"
 
 for m in $MIGRATIONS; do
   curl -fsSL -o "$DIR/pb_migrations/$m" "$SOURCE/$m"

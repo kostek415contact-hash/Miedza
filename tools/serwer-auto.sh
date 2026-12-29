@@ -26,6 +26,9 @@ curl -fsSL -o "$tmp/miedza-serwer.tar.gz" "$BASE/miedza-serwer.tar.gz"
 mkdir "$tmp/new"
 tar -xzf "$tmp/miedza-serwer.tar.gz" -C "$tmp/new"
 
+# którą wersję PocketBase sprawdziło wydanie; instaluje ją dopiero przycisk
+[ ! -f "$tmp/new/pocketbase.ver" ] || cp "$tmp/new/pocketbase.ver" "$DIR/pocketbase.ver"
+
 # tylko nowe pliki; już wykonanych nie zmieniamy
 new=""
 for f in "$tmp"/new/*.js; do

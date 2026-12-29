@@ -129,6 +129,8 @@ class FakeServer {
         added.forEach(_add);
         answer = [for (final _ in added) {}];
       }
+    } else if (q.uri.path.contains('/collections/wipes/')) {
+      answer = {'items': []};
     } else if (q.uri.path.contains('/collections/devices/')) {
       if (q.method == 'POST') {
         devices.add({...body, 'id': 'd${devices.length}'});
@@ -656,4 +658,32 @@ void main() {
     expect(normalizeServer('https://example.com/x'), 'https://example.com');
     expect(() => normalizeServer('example.com'), throwsFormatException);
   });
+
+  // empties the server, so it stays last
+  test('a wipe needs the password and empties the other device', () async {
+    // an earlier test changed the password, which ended the saved session
+    for (final sync in [onPhone, onComputer]) {
+      await sync.login(url, email, password);
+    }
+    put(phone, id('p'), '1');
+    await onPhone.run();
+    await onComputer.run();
+    expect(parcel(computer, id('p')), isNotNull);
+    Future<void> ask(String word) => callServer(
+      url,
+      'POST',
+      '/api/miedza/wipe',
+      token: onPhone.token,
+      body: {'password': word},
+    );
+    await expectLater(
+      ask('wrong password here'),
+      throwsA(isA<ServerException>()),
+    );
+    await ask(password);
+    await onComputer.run();
+    expect(parcel(computer, id('p')), isNull);
+    await onPhone.run();
+    expect(parcel(phone, id('p')), isNull);
+  }, skip: Platform.environment['MIEDZA_WIPE'] == null);
 }

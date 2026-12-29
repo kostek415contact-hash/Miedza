@@ -297,6 +297,30 @@ class Store {
     }
   }
 
+  /// Removes every record and picture of this device, keeping its settings.
+  /// The database and the pictures from before stay next to it.
+  void wipe() {
+    backup('before-wipe.db');
+    _transaction(() {
+      _db.execute(
+        'DELETE FROM records WHERE kind NOT IN '
+        '(${_localKinds.map((_) => '?').join(',')})',
+        _localKinds.toList(),
+      );
+      for (final table in ['changes', 'sync_base', 'refused']) {
+        _db.execute('DELETE FROM $table');
+      }
+      _db.execute("DELETE FROM local WHERE key IN ('cursor', 'imported')");
+    });
+    final dir = photoDir;
+    if (dir == null) return;
+    final photos = Directory(dir);
+    if (!photos.existsSync()) return;
+    final old = Directory('$dir-before-wipe');
+    if (old.existsSync()) old.deleteSync(recursive: true);
+    photos.renameSync(old.path);
+  }
+
   // what follows serves synchronisation
 
   String local(String key) =>

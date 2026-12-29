@@ -57,6 +57,20 @@ Daj mu prawa tylko do kontenera Miedzy (`/vms/NUMER`): `VM.Audit`,
 `VM.Config.Memory`. Przy
 pierwszym połączeniu porównaj odcisk certyfikatu z tym w Proxmoxie.
 
+Od 0.47.0 w panelu są też: liczba codziennych kopii (7, 14 lub 30), stan
+drugiej kopii, aktualizacja PocketBase do wersji sprawdzonej w wydaniu,
+poprawki systemu w nocy (domyślnie wyłączone), historia operacji i cofanie
+przywrócenia kopii lub aktualizacji PocketBase. Po przejściu na 0.47.0 uruchom
+jeszcze raz `serwer.sh`.
+
+**Czyszczenie bazy** (Ustawienia → Wyczyść bazę) wymaga hasła właściciela.
+Serwer robi najpierw kopię (`backups/wipe`, trzy ostatnie), potem usuwa wpisy,
+zdjęcia i faktury. Urządzenia usuwają swoje dane przy następnej synchronizacji.
+Po przywróceniu tej kopii pobiorą je z powrotem.
+
+**Poza domem**: w **Synchronizacji** dodaj adres przez VPN (np. z Tailscale).
+Aplikacja używa go, gdy nie widzi serwera pod adresem domowym.
+
 ## Zabezpieczenia
 - **Więcej → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
   minucie w tle. PIN nie szyfruje bazy. Zapomniany PIN usuwa hasło do serwera.

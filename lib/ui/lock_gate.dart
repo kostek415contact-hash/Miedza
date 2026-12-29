@@ -153,7 +153,7 @@ class _LockScreenState extends State<_LockScreen> {
     final sync = Sync(widget.farm, security: widget.security);
     setState(() => _busy = true);
     try {
-      await sync.login(sync.server, sync.email, _input.text);
+      await sync.renew(_input.text);
       widget.farm.store.setLocal('pin', '');
       widget.farm.store.setLocal('fingerprint', '');
       if (mounted) _open();

@@ -70,7 +70,9 @@ jobs:
           grep " $zip\$" checksums.txt | sha256sum -c -
           unzip -q "$zip" pocketbase
           ./pocketbase superuser upsert admin@example.com admin-password-123 --dir=data
-          nohup ./pocketbase serve --http=127.0.0.1:8095 --dir=data --migrationsDir=../server/pb_migrations > log.txt 2>&1 &
+          # stands in for the panel: a fresh copy, so that a wipe may be tried
+          mkdir panel && echo '{"backups":[{"file":"wipe/x","time":9999999999}]}' > panel/status.json
+          nohup ./pocketbase serve --http=127.0.0.1:8095 --dir=data --migrationsDir=../server/pb_migrations --hooksDir=../server/pb_hooks > log.txt 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8095/api/health && break; sleep 1; done
           first() {
             curl -fsS http://127.0.0.1:8095/api/collections/users/records \
@@ -84,6 +86,7 @@ jobs:
       - run: flutter test test/sync_test.dart
         env:
           MIEDZA_SERVER: http://127.0.0.1:8095
+          MIEDZA_WIPE: 1
 
   windows:
     runs-on: windows-latest

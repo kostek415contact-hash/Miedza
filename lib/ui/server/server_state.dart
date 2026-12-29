@@ -51,25 +51,26 @@ mixin ServerState<T extends StatefulWidget> on State<T> {
   });
 
   /// Sends a request and reads the state again once the server has done it.
-  Future<void> act(String name, {String? file}) => _guard(() async {
-    final before = state?['at'];
-    await sync.serverAction(name, file: file);
-    for (var i = 0; i < 40 && mounted; i++) {
-      await Future<void>.delayed(const Duration(seconds: 3));
-      try {
-        final now = await sync.serverStatus();
-        if (now['at'] != before) {
-          state = now;
-          final last = '${now['last']}';
-          if (last.contains('failed')) message = t('srv.failed');
-          return;
+  Future<void> act(String name, {String? file, String? value}) =>
+      _guard(() async {
+        final before = state?['at'];
+        await sync.serverAction(name, file: file, value: value);
+        for (var i = 0; i < 40 && mounted; i++) {
+          await Future<void>.delayed(const Duration(seconds: 3));
+          try {
+            final now = await sync.serverStatus();
+            if (now['at'] != before) {
+              state = now;
+              final last = '${now['last']}';
+              if (last.contains('failed')) message = t('srv.failed');
+              return;
+            }
+          } catch (_) {
+            // the server is restarting
+          }
         }
-      } catch (_) {
-        // the server is restarting
-      }
-    }
-    message = t('srv.still_working');
-  });
+        message = t('srv.still_working');
+      });
 
   Future<void> _restore(List<Map> backups) async {
     final file = await choose<String>(context, t('srv.restore.pick'), [
@@ -101,6 +102,23 @@ mixin ServerState<T extends StatefulWidget> on State<T> {
         Text(t(backups.isEmpty ? 'srv.no_backups' : 'srv.backups.about')),
         for (final b in backups.take(3))
           line(timeText(b['time'] as num), sizeText(b['size'] as num)),
+        // a server with the newer panel
+        if (s['history'] != null) ...[
+          line(t('srv.second'), t('srv.second.${s['second']}')),
+          if (s['second'] != 'ok') hint(context, t('srv.second.how')),
+          Text(t('srv.keep')),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final n in const [7, 14, 30])
+                ChoiceChip(
+                  label: Text('$n'),
+                  selected: s['keep'] == n,
+                  onSelected: busy ? null : (_) => act('keep', value: '$n'),
+                ),
+            ],
+          ),
+        ],
         side([
           FilledButton(
             onPressed: busy ? null : () => act('backup'),

@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.47.0
+
+- Wyczyść bazę (Ustawienia): z hasłem i potwierdzeniem, po kopii na serwerze; dane znikają też z innych urządzeń.
+- Serwer: liczba trzymanych kopii, stan drugiej kopii, aktualizacja PocketBase, poprawki systemu w nocy, historia operacji i cofanie.
+- Drugi adres przez VPN oraz zdjęcia i faktury tylko w domu.
+- Przy urządzeniach widać wersję aplikacji.
+- Żeby działały nowe funkcje serwera, uruchom w kontenerze jeszcze raz serwer.sh.
+
 ## 0.46.0
 
 - Nowy ekoschemat: materiał siewny elitarny lub kwalifikowany, z terminem na dokumenty.

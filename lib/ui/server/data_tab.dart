@@ -60,6 +60,44 @@ class _DataTabState extends State<DataTab> {
         if (mounted) setState(() {});
       });
 
+  Future<void> _away() async {
+    final input = TextEditingController(text: sync.away);
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(t('data.away')),
+        content: Column(
+          children: [
+            Text(t('data.away.about')),
+            TextField(
+              controller: input,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(labelText: t('sync.server')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t('action.cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, input.text),
+            child: Text(t('action.save')),
+          ),
+        ],
+      ),
+    );
+    if (typed == null || !mounted) return;
+    try {
+      setState(() => sync.setAway(typed));
+    } on FormatException catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t(e.message))));
+    }
+  }
+
   String _when(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
     if (d == null) return t('sync.never');
@@ -124,6 +162,23 @@ class _DataTabState extends State<DataTab> {
                       : t('role.about.custom', {'role': roleName(sync.role)}),
                 ),
               hint(context, t('data.live')),
+              OutlinedButton(
+                onPressed: _away,
+                child: Text(
+                  sync.away.isEmpty
+                      ? t('data.away')
+                      : t('data.away.set', {'address': sync.away}),
+                ),
+              ),
+              if (sync.away.isNotEmpty) ...[
+                if (sync.onTheWay) hint(context, t('data.away.now')),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('data.photos_home')),
+                  value: sync.photosAtHome,
+                  onChanged: (v) => setState(() => sync.photosAtHome = v),
+                ),
+              ],
             ],
           ),
         ],
@@ -137,7 +192,10 @@ class _DataTabState extends State<DataTab> {
                   children: [
                     Expanded(
                       child: Text(
-                        d.current ? '${d.name} (${t('data.this')})' : d.name,
+                        [
+                          d.current ? '${d.name} (${t('data.this')})' : d.name,
+                          if (d.version.isNotEmpty) d.version,
+                        ].join(' · '),
                       ),
                     ),
                     hint(context, _when(d.seen)),

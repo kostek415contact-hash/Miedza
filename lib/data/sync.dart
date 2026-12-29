@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../domain/crdt.dart';
+import '../version.dart';
 import 'device_security.dart';
 import 'farm.dart';
 import 'server_api.dart';
@@ -121,9 +122,16 @@ class Account {
 const minPassword = 15;
 
 class SyncDevice {
-  const SyncDevice(this.id, this.name, this.seen, this.current);
+  const SyncDevice(
+    this.id,
+    this.name,
+    this.seen,
+    this.current, {
+    this.version = '',
+  });
 
-  final String id, name, seen;
+  /// [version] of the app, empty from before 0.47.
+  final String id, name, seen, version;
   final bool current;
 }
 
@@ -153,7 +161,46 @@ class Sync {
   final Farm farm;
   Store get _store => farm.store;
 
-  String get server => _store.local('server');
+  /// The address at home.
+  String get home => _store.local('server');
+
+  /// The address used outside home, through a VPN. Empty when there is none.
+  String get away => _store.local('server_away');
+
+  /// The one in use: [away] when the last exchange did not reach [home].
+  String get server =>
+      _store.local('via') == 'away' && away.isNotEmpty ? away : home;
+
+  bool get onTheWay => server != home;
+
+  /// Throws FormatException like the address at login.
+  void setAway(String address) {
+    _store.setLocal(
+      'server_away',
+      address.trim().isEmpty ? '' : normalizeServer(address),
+    );
+    _store.setLocal('via', '');
+  }
+
+  /// Pictures and scans wait until the server is reached from home.
+  bool get photosAtHome => _store.local('photos_home') == '1';
+  set photosAtHome(bool value) =>
+      _store.setLocal('photos_home', value ? '1' : '');
+
+  Future<void> _chooseAddress() async {
+    if (away.isEmpty) return _store.setLocal('via', '');
+    try {
+      await callServer(
+        home,
+        'GET',
+        '/api/health',
+      ).timeout(const Duration(seconds: 4));
+      _store.setLocal('via', '');
+    } catch (_) {
+      _store.setLocal('via', 'away');
+    }
+  }
+
   String get email => _store.local('email');
 
   /// Empty or `owner` may do everything, `viewer` only reads, any other role
@@ -220,9 +267,12 @@ class Sync {
     if (_store.local('account') != account) {
       _store.forgetServer();
       _store.setLocal('account', account);
+      _store.setLocal('server_away', '');
+      _store.setLocal('wipe', '');
       _store.setLocal('last', '');
     }
     _store.setLocal('server', url);
+    _store.setLocal('via', '');
     _store.setLocal('email', email.trim());
     _keepRole(r);
     await _keep(r['token'] as String);
@@ -248,6 +298,18 @@ class Sync {
       },
     );
     await login(address, email, password);
+  }
+
+  /// Logs in again at the address in use, for the same account.
+  Future<void> renew(String password) async {
+    final r = await callServer(
+      server,
+      'POST',
+      '$_users/auth-with-password',
+      body: {'identity': email, 'password': password},
+    );
+    _keepRole(r);
+    await _keep(r['token'] as String);
   }
 
   void logout() {
@@ -281,7 +343,63 @@ class Sync {
         'passwordConfirm': password,
       },
     );
-    await login(server, email, password);
+    await renew(password);
+  }
+
+  /// Removes the data from the server and from every device, after a copy on
+  /// the server. Accounts, roles and devices stay.
+  Future<void> wipe(String password) async {
+    await unlock();
+    const path = '/api/miedza/wipe';
+    await _call('POST', path, body: {'password': password, 'check': true});
+    final before = (await serverStatus())['at'];
+    await serverAction('snapshot');
+    var copied = false;
+    for (var i = 0; i < 60 && !copied; i++) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      try {
+        final now = await serverStatus();
+        if (now['at'] == before) continue;
+        if ('${now['last']}'.contains('snapshot failed')) break;
+        copied = '${now['last']}'.contains('snapshot ok');
+      } on ServerException {
+        // the server stops for a moment to make the copy
+      } on IOException {
+        // as above
+      }
+    }
+    if (!copied) throw const FormatException('wipe.no_copy');
+    // an exchange under way would send the data again
+    try {
+      await _running;
+    } catch (_) {
+      // the next exchange tells what is wrong
+    }
+    await _call('POST', path, body: {'password': password});
+    await run();
+  }
+
+  /// Another device, or this one, emptied the server, or a copy from before
+  /// that came back: start again from what the server has.
+  Future<void> _followWipes() async {
+    String latest;
+    try {
+      final r = await _call(
+        'GET',
+        '/api/collections/wipes/records',
+        query: {'perPage': '1', 'sort': '-created', 'skipTotal': '1'},
+      );
+      final items = r['items'] as List;
+      latest = items.isEmpty ? 'none' : (items.first as Map)['id'] as String;
+    } on ServerException catch (e) {
+      if (e.status == 404) return;
+      rethrow;
+    }
+    var known = _store.local('wipe');
+    // a device which has not synchronised yet keeps what it has
+    if (known.isEmpty) known = lastSync.isEmpty ? latest : 'none';
+    if (known != latest) farm.wipe();
+    _store.setLocal('wipe', latest);
   }
 
   /// The devices of this account, the last seen first.
@@ -299,6 +417,7 @@ class Sync {
           x['name'] as String? ?? '',
           x['seen'] as String? ?? '',
           x['device'] == _store.device,
+          version: x['version'] as String? ?? '',
         ),
     ];
   }
@@ -310,6 +429,7 @@ class Sync {
       'device': _store.device,
       'name': '${Platform.operatingSystem} · ${_store.device.substring(0, 4)}',
       'seen': DateTime.now().toUtc().toIso8601String(),
+      'version': appVersion,
       'author': _userId,
     };
     try {
@@ -335,6 +455,7 @@ class Sync {
     try {
       await unlock();
       if (!loggedIn) return SyncResult();
+      await _chooseAddress();
       final auth = await _call('POST', '$_users/auth-refresh');
       _keepRole(auth);
       await _keep(auth['token'] as String);
@@ -346,13 +467,14 @@ class Sync {
         _store.setLocal('kinds', kinds);
       }
       try {
+        await _followWipes();
         await _rights();
         await _import(result);
         await _pull(result);
         // only the owner may bring a removed parcel or crop back
         if (isOwner) _keepReferenced();
         await _push(result);
-        await _syncPhotos(result);
+        if (!photosAtHome || !onTheWay) await _syncPhotos(result);
         await _announce();
         _store.setLocal('last', DateTime.now().toIso8601String());
       } finally {
@@ -381,10 +503,15 @@ class Sync {
   }
 
   /// Asks the server for one of: status, backup, restart, update, system,
-  /// restore (with [file] from the list of copies).
-  Future<void> serverAction(String name, {String? file}) async {
+  /// pocketbase, undo, snapshot, restore (with [file] from the list of copies),
+  /// keep and nightly (with [value]).
+  Future<void> serverAction(String name, {String? file, String? value}) async {
     await unlock();
-    await _call('POST', '/api/miedza/action/$name', body: {'file': ?file});
+    await _call(
+      'POST',
+      '/api/miedza/action/$name',
+      body: {'file': ?file, 'value': ?value},
+    );
   }
 
   static String _quoted(String s) => '"${s.replaceAll('"', '')}"';

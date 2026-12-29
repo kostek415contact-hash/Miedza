@@ -21,7 +21,7 @@ class SyncPage extends StatefulWidget {
 }
 
 class _SyncPageState extends State<SyncPage> {
-  late final _server = TextEditingController(text: widget.status.sync.server);
+  late final _server = TextEditingController(text: widget.status.sync.home);
   late final _email = TextEditingController(text: widget.status.sync.email);
   final _password = TextEditingController();
 

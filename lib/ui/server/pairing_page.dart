@@ -22,7 +22,7 @@ class PairingPage extends StatefulWidget {
 }
 
 class _PairingPageState extends State<PairingPage> {
-  late String _server = widget.sync.server;
+  late String _server = widget.sync.home;
 
   @override
   void initState() {

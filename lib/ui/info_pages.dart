@@ -16,6 +16,7 @@ import 'sync_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets.dart';
+import 'wipe_page.dart';
 
 class NormsPage extends StatelessWidget {
   const NormsPage({super.key});
@@ -140,6 +141,17 @@ class SettingsPage extends StatelessWidget {
           onPressed: () => checkForUpdate(context, farm, manual: true),
           child: Text(t('update.check')),
         ),
+        gap,
+        if (farm.isOwner)
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => WipePage(sync: sync.sync),
+              ),
+            ),
+            child: Text(t('wipe.title')),
+          ),
         gap,
         Text(t('settings.version', {'version': appVersion})),
       ],

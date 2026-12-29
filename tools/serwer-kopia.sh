@@ -17,11 +17,14 @@ DIR=${MIEDZA_DIR:-/opt/miedza}
 # albo inny komputer przez SSH z kluczem bez hasła:
 #   SECOND=uzytkownik@192.168.1.50:kopie/miedza
 SECOND=
+# Ile codziennych kopii trzymać (ustawiane też z aplikacji).
+KEEP_DAILY=7
 CONF
 
 cat > "$BIN/miedza-backup" <<'BACKUP'
 #!/bin/sh
 # miedza-backup               robi kopię, sprawdza ją i wysyła drugą
+# miedza-backup before        kopia przed operacją, żeby dało się ją cofnąć
 # miedza-backup check [PLIK]  sprawdza, czy z kopii wstaje serwer
 set -eu
 DIR=${MIEDZA_DIR:-/opt/miedza}
@@ -29,6 +32,7 @@ CHECK_PORT=${MIEDZA_CHECK_PORT:-8096}
 B=$DIR/backups
 umask 077
 SECOND=""
+KEEP_DAILY=7
 [ -f "$DIR/kopia.conf" ] && . "$DIR/kopia.conf"
 
 latest() { ls "$B"/daily/miedza-*.tar.gz 2>/dev/null | sort | tail -n 1; }
@@ -62,9 +66,10 @@ if [ "${1:-}" = check ]; then
   exit 0
 fi
 
-mkdir -p "$B/daily" "$B/weekly" "$B/monthly"
+mkdir -p "$B/daily" "$B/weekly" "$B/monthly" "$B/before"
 day=$(date +%F)
 out=$B/daily/miedza-$day.tar.gz
+[ "${1:-}" != before ] || out=$B/before/miedza-$(date +%Y-%m-%d-%H%M%S).tar.gz
 
 # na chwilę zatrzymujemy serwer, żeby baza była spójna
 stopped=""
@@ -78,16 +83,24 @@ stopped=""
 check "$out.tmp" || { echo "BŁĄD: z kopii nie wstaje serwer" >&2; exit 1; }
 mv "$out.tmp" "$out"
 
+prune() { ls "$1"/miedza-*.tar.gz 2>/dev/null | sort -r | tail -n +"$(($2 + 1))" | while read -r old; do rm -f -- "$old"; done; }
+if [ "${1:-}" = before ]; then
+  prune "$B/before" 3
+  echo "Kopia: $out"
+  exit 0
+fi
+
 # pierwsza kopia tygodnia i miesiąca zostaje dłużej
 for f in "$B/weekly/miedza-$(date +%G-W%V).tar.gz" "$B/monthly/miedza-$(date +%Y-%m).tar.gz"; do
   [ -e "$f" ] || cp "$out" "$f"
 done
-prune() { ls "$1"/miedza-*.tar.gz 2>/dev/null | sort -r | tail -n +"$(($2 + 1))" | while read -r old; do rm -f -- "$old"; done; }
-prune "$B/daily" 7
+prune "$B/daily" "$KEEP_DAILY"
 prune "$B/weekly" 4
 prune "$B/monthly" 3
 echo "Kopia: $out"
 
+# aplikacja pokazuje, czy druga kopia działa
+rm -f "$DIR/druga.ok"
 case "$SECOND" in
   "")
     echo "UWAGA: kopia jest tylko na tym serwerze. Ustaw SECOND w $DIR/kopia.conf" ;;
@@ -97,12 +110,14 @@ case "$SECOND" in
       { echo "BŁĄD: druga kopia się nie udała ($SECOND)" >&2; exit 1; }
     ssh -o BatchMode=yes "$host" "cd '$path' && ls miedza-*.tar.gz | sort -r | tail -n +15 | xargs -r rm -f --" ||
       echo "UWAGA: nie usunięto starych kopii na $host" >&2
+    : >"$DIR/druga.ok"
     echo "Druga kopia: $SECOND" ;;
   *)
     # bez znacznika udział może być odmontowany, a kopia trafiłaby na ten dysk
     [ -e "$SECOND/.miedza-kopie" ] && cp "$out" "$SECOND/" ||
       { echo "BŁĄD: druga kopia się nie udała. Czy jest plik $SECOND/.miedza-kopie?" >&2; exit 1; }
     prune "$SECOND" 14
+    : >"$DIR/druga.ok"
     echo "Druga kopia: $SECOND" ;;
 esac
 BACKUP
