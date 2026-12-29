@@ -15,6 +15,17 @@ Ares? parseHectares(String text) {
 String formatHectares(Ares ares) =>
     '${ares ~/ 100},${(ares % 100).toString().padLeft(2, '0')}';
 
+/// An area as a farmer says it: square metres for the smallest ones, ares with
+/// hectares beside them below a hectare, hectares above it.
+String formatArea(double squareMetres) {
+  final m2 = squareMetres.round();
+  if (m2 < 100) return '$m2 m²';
+  if (m2 >= 10000) return '${formatHectares((m2 / 100).round())} ha';
+  var ares = (m2 / 100).toStringAsFixed(1).replaceAll('.', ',');
+  if (ares.endsWith(',0')) ares = ares.substring(0, ares.length - 2);
+  return '$ares a (${formatHectares((m2 / 100).round())} ha)';
+}
+
 String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
 DateTime? _parseDate(Object? v) => v == null ? null : DateTime.parse('$v');
 

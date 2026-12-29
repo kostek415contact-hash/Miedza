@@ -145,13 +145,13 @@ class _CutState extends State<CutPage> {
                       else ...[
                         for (final p in parts)
                           Text(
-                            t('cut.from', {
+                            t('area.part', {
                               'number': numbers[p.parcelId]!,
-                              'area': formatHectares(p.area),
+                              'area': formatArea(p.area * 100),
                             }),
                           ),
                         Text(
-                          t('cut.total', {'area': formatHectares(total)}),
+                          t('area.marked', {'area': formatArea(total * 100)}),
                           style: theme.textTheme.titleMedium,
                         ),
                         if (total < minField)

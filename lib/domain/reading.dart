@@ -13,6 +13,9 @@ class Reading {
     this.party = '',
     this.total,
     this.lines = const [],
+    this.currency = '',
+    this.converted = false,
+    this.kind = '',
   });
 
   final DateTime? date;
@@ -21,6 +24,14 @@ class Reading {
   /// Gross, in złoty.
   final double? total;
   final List<ReadLine> lines;
+
+  /// Empty for złoty. Amounts of another currency are [converted] with the
+  /// rates of the invoice, or else left out.
+  final String currency;
+  final bool converted;
+
+  /// `RodzajFaktury` of KSeF: VAT, KOR, ZAL, ROZ, UPR…
+  final String kind;
 
   bool get empty =>
       date == null &&
@@ -73,29 +84,73 @@ Reading? parseKsef(String source) {
   final fa = root.childElements.where((e) => e.localName == 'Fa').firstOrNull;
   if (root.localName != 'Faktura' || fa == null) return null;
   final seller = all(root, 'Podmiot1').firstOrNull;
-  final lines = <ReadLine>[];
-  for (final row in all(fa, 'FaWiersz')) {
+  final kind = text(fa, 'RodzajFaktury');
+  var currency = text(fa, 'KodWaluty');
+  if (currency == 'PLN') currency = '';
+  final rows = [
+    for (final row in all(fa, 'FaWiersz'))
+      if (text(row, 'P_7').isNotEmpty) row,
+  ];
+  // the amounts stay in the foreign currency unless every row has its rate
+  final converted =
+      currency.isNotEmpty &&
+      rows.isNotEmpty &&
+      rows.every((row) => number(row, 'KursWaluty') != null);
+  final unknown = currency.isNotEmpty && !converted;
+
+  // A correction may give a row twice, before and after: only the difference
+  // counts. Other invoices keep every row.
+  final correction = kind.startsWith('KOR');
+  final found =
+      <Object, ({String name, double quantity, String unit, double value})>{};
+  for (final (i, row) in rows.indexed) {
     final name = text(row, 'P_7');
-    if (name.isEmpty) continue;
-    final quantity = number(row, 'P_8B') ?? 0;
+    final sign = text(row, 'StanPrzed') == '1' ? -1 : 1;
+    final unit = unitOf(text(row, 'P_8A')) ?? 'pcs';
     // gross when given, else net with the rate added
     final rate = double.tryParse(text(row, 'P_12')) ?? 0;
     final net = number(row, 'P_11');
-    final value =
+    var value =
         number(row, 'P_11A') ?? (net == null ? 0 : net * (1 + rate / 100));
-    lines.add((
+    if (converted) value *= number(row, 'KursWaluty')!;
+    if (unknown) value = 0;
+    final key = correction ? (name, unit) : i;
+    final before = found[key];
+    found[key] = (
       name: name,
-      quantity: quantity,
-      unit: unitOf(text(row, 'P_8A')) ?? 'pcs',
-      value: _round(value),
-    ));
+      quantity: (before?.quantity ?? 0) + sign * (number(row, 'P_8B') ?? 0),
+      unit: unit,
+      value: (before?.value ?? 0) + sign * value,
+    );
+  }
+  final lines = <ReadLine>[
+    for (final l in found.values)
+      // a row which the correction did not change
+      if (!correction || l.quantity != 0 || _round(l.value) != 0)
+        (
+          name: l.name,
+          quantity: l.quantity,
+          unit: l.unit,
+          value: _round(l.value),
+        ),
+  ];
+  double? total = number(fa, 'P_15');
+  if (unknown) total = null;
+  if (converted) total = _round(lines.fold(0, (sum, l) => sum + l.value));
+  // a simplified invoice may name the goods and give only the total
+  if (lines.length == 1 && lines.single.value == 0 && total != null) {
+    final l = lines.single;
+    lines[0] = (name: l.name, quantity: l.quantity, unit: l.unit, value: total);
   }
   return Reading(
     date: DateTime.tryParse(text(fa, 'P_1')),
     number: text(fa, 'P_2'),
     party: seller == null ? '' : text(seller, 'Nazwa'),
-    total: number(fa, 'P_15'),
+    total: total,
     lines: lines,
+    currency: currency,
+    converted: converted,
+    kind: kind,
   );
 }
 

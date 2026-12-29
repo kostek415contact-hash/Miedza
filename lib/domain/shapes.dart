@@ -29,10 +29,32 @@ List<List<_P>> _metres(Rings rings, Flat flat) => [
   for (final r in rings) [for (final p in r) flat.toMetres(p)],
 ];
 
+/// Whether the boxes around two shapes do not meet: a cheap answer for the
+/// many parcels which a drawing does not touch.
+bool _apart(Rings a, Rings b) {
+  (double, double, double, double) box(Rings rings) {
+    var s = 90.0, n = -90.0, w = 180.0, e = -180.0;
+    for (final r in rings) {
+      for (final p in r) {
+        s = min(s, p.lat);
+        n = max(n, p.lat);
+        w = min(w, p.lon);
+        e = max(e, p.lon);
+      }
+    }
+    return (s, n, w, e);
+  }
+
+  final (south, north, west, east) = box(a);
+  final (s, n, w, e) = box(b);
+  return north < s || n < south || east < w || e < west;
+}
+
 /// Square metres inside [shape], or inside both [shape] and [within]. Measured
 /// in thin horizontal strips; holes and several pieces are fine.
 double areaOf(Rings shape, [Rings? within]) {
   if (shape.isEmpty || (within != null && within.isEmpty)) return 0;
+  if (within != null && _apart(shape, within)) return 0;
   final flat = Flat(shape.first.first);
   final a = _metres(shape, flat);
   final b = within == null ? null : _metres(within, flat);

@@ -4,8 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/updater.dart';
+import '../data/tile_cache.dart';
 import '../domain/geo.dart';
+import '../domain/tiles.dart';
 import '../l10n/strings.dart';
 
 /// A map which can be zoomed with two fingers, the wheel or buttons and moved
@@ -52,28 +53,17 @@ class _ZoomMapState extends State<ZoomMap> {
   double _zoom = 1;
   GeoPoint? _centre;
 
-  /// The part whose detailed photo is shown; it follows when a gesture ends.
-  MapView? _settled;
-
   late MapView _base, _view;
 
   Offset _down = Offset.zero, _focal = Offset.zero;
   double _startZoom = 1;
-  var _dragging = false, _pinched = false;
+  var _dragging = false, _pinched = false, _moving = false;
   final _fingers = <int>{};
 
-  final _pictures = <String, Future<Uint8List>>{};
+  final _cache = TileCache.shared;
 
-  /// Fetched by the app's own downloader, which copes with the GUGiK servers
-  /// marking plain answers as packed.
-  Future<Uint8List> _picture(Uri uri) =>
-      _pictures['$uri'] ??= download(uri).then((bytes) {
-        final picture =
-            bytes.length > 2 &&
-            (bytes[0] == 255 && bytes[1] == 216 || bytes[0] == 137);
-        if (!picture) throw const FormatException('not a picture');
-        return Uint8List.fromList(bytes);
-      });
+  /// Not asked for again until the map is moved.
+  final _failed = <Tile>{};
 
   MapView _viewFor(double zoom, GeoPoint? centre) =>
       _base.zoomed(zoom, centre ?? _base.centre);
@@ -104,7 +94,12 @@ class _ZoomMapState extends State<ZoomMap> {
     });
   }
 
-  void _settle() => setState(() => _settled = _zoom > 1 ? _view : null);
+  /// The finger is up: fetch what is seen now.
+  void _settle() => setState(() {
+    _moving = false;
+    _failed.clear();
+    _cache.drop();
+  });
 
   void _step(double times) {
     final middle = Offset(_base.width / 2, _base.height / 2);
@@ -115,32 +110,55 @@ class _ZoomMapState extends State<ZoomMap> {
   void _fitAll() => setState(() {
     _zoom = 1;
     _centre = null;
-    _settled = null;
+    _failed.clear();
   });
 
-  Widget _photo(MapView of, {bool report = false}) {
-    final (left, top) = _view.toCanvas((lat: of.north, lon: of.west));
-    final (right, bottom) = _view.toCanvas((lat: of.south, lon: of.east));
+  void _arrived(Tile tile, Object? error) {
+    if (!mounted) return;
+    if (error != null) {
+      _failed.add(tile);
+      widget.onOrthoError?.call(error);
+    }
+    setState(() {});
+  }
+
+  final _callbacks = <Tile, void Function(Object?)>{};
+
+  /// The photo: what is already there from coarser levels below, the level of
+  /// this zoom on top.
+  List<Widget> _photo() {
+    final level = tileLevel(_view), first = tileLevel(_base);
+    if (!_moving) {
+      // the coarse picture of the whole comes first, it stays underneath
+      for (final z in {level, first}) {
+        for (final tile in tilesAt(z == first ? _base : _view, z)) {
+          if (_cache[tile] != null || _failed.contains(tile)) continue;
+          _cache.want(
+            tile,
+            _callbacks[tile] ??= (error) => _arrived(tile, error),
+          );
+        }
+      }
+    }
+    return [
+      for (var z = min(first, level) - 1; z <= level + 1; z++)
+        for (final tile in tilesAt(_view, z))
+          if (_cache[tile] case final bytes?) _tile(tile, bytes),
+    ];
+  }
+
+  Widget _tile(Tile tile, Uint8List bytes) {
+    final b = tileBounds(tile);
+    final (left, top) = _view.toCanvas((lat: b.north, lon: b.west));
+    final (right, bottom) = _view.toCanvas((lat: b.south, lon: b.east));
     return Positioned(
+      key: ValueKey(tile),
       left: left,
       top: top,
-      width: right - left,
-      height: bottom - top,
-      child: FutureBuilder<Uint8List>(
-        future: _picture(of.ortho(min(1600, (of.width * 2).round()))),
-        builder: (context, shot) {
-          if (shot.hasError && report) {
-            final error = shot.error!;
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => widget.onOrthoError?.call(error),
-            );
-          }
-          final bytes = shot.data;
-          return bytes == null
-              ? const SizedBox()
-              : Image.memory(bytes, fit: BoxFit.fill, gaplessPlayback: true);
-        },
-      ),
+      // a little over, so that no line shows between tiles
+      width: right - left + 0.5,
+      height: bottom - top + 0.5,
+      child: Image.memory(bytes, fit: BoxFit.fill, gaplessPlayback: true),
     );
   }
 
@@ -185,6 +203,7 @@ class _ZoomMapState extends State<ZoomMap> {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => widget.onTap?.call(d.localPosition, _view),
                 onScaleStart: (d) {
+                  _moving = true;
                   _focal = d.localFocalPoint;
                   _startZoom = _zoom;
                   if (d.pointerCount > 1) {
@@ -213,9 +232,7 @@ class _ZoomMapState extends State<ZoomMap> {
                   fit: StackFit.expand,
                   children: [
                     const ColoredBox(color: Color(0xFF56704A)),
-                    if (widget.ortho) _photo(_base, report: true),
-                    if (widget.ortho)
-                      if (_settled case final s?) _photo(s),
+                    if (widget.ortho) ..._photo(),
                     widget.overlay(_view),
                   ],
                 ),

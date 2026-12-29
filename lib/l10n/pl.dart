@@ -1255,8 +1255,6 @@ const polish = <String, String>{
   'cut.length': 'Długość m',
   'cut.angle': 'Obrót: {angle}°',
   'cut.none': 'Narysuj prostokąt na działce.',
-  'cut.from': 'działka {number}: {area} ha',
-  'cut.total': 'Razem {area} ha (pomiar z mapy, orientacyjny)',
   'cut.small': 'Mniej niż 0,10 ha: za mało na działkę rolną do płatności.',
   'cut.no_outline':
       'Ta działka nie ma granic. Pobierz je na mapie (Więcej → Mapa).',
@@ -1266,7 +1264,7 @@ const polish = <String, String>{
   'shape.open': 'Podziel lub scal na mapie',
   'shape.split': 'Podziel linią',
   'shape.split.hint': 'Stukaj po mapie, żeby rysować linię. Pierwszy i ostatni punkt muszą być poza uprawą. Punkt można przeciągnąć.',
-  'shape.split.areas': 'Części: {a} ha i {b} ha',
+  'shape.split.areas': 'Części: {a} i {b}',
   'shape.split.question': 'Obie części zostaną z rośliną „{name}”. Druga dostanie oznaczenie {label}.',
   'shape.finish': 'Zakończ podział',
   'shape.merge': 'Scal ze stykającą się',
@@ -1655,4 +1653,18 @@ const polish = <String, String>{
   'security.token.sealed': 'Zapisany w magazynie kluczy systemu.',
   'security.token.clear': 'Zapisany w bazie aplikacji bez szyfrowania.',
   'security.token.linux': 'Zainstaluj secret-tool (Fedora: libsecret, Debian: libsecret-tools) i włącz portfel KWallet albo GNOME Keyring.',
+  'paper.converted':
+      'Faktura w {currency}: kwoty przeliczone na złote kursem z faktury.',
+  'paper.foreign':
+      'Faktura w {currency} bez kursu przy pozycjach: wpisz kwoty w złotych.',
+  'paper.kind.kor': 'To korekta: pozycje pokazują różnicę, także na minus.',
+  'paper.kind.zal': 'To faktura zaliczkowa.',
+  'paper.kind.roz': 'To faktura końcowa: pozycje mają pełną cenę. Jeśli zaliczka jest już wpisana, usuń ją albo zmniejsz kwoty.',
+  'area.marked': 'Zaznaczone: {area}',
+  'area.part': 'z działki {number}: {area}',
+  'area.outside': 'Poza granicami działek: {area}',
+  'area.balance': 'Działka {area} ha · w uprawach {used} ha · wolne {free}',
+  'area.free': 'wolne {area}',
+  'map.crops': 'Uprawy',
+  'map.total': 'Działki {area} · w uprawach {used} · wolne {free}',
 };

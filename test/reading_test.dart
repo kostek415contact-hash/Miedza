@@ -31,6 +31,36 @@ void main() {
     expect(parseKsef('not xml <'), isNull);
   });
 
+  String invoice(String kind, String currency, String rows) =>
+      '<Faktura><Fa><KodWaluty>$currency</KodWaluty><P_15>-200</P_15>'
+      '<RodzajFaktury>$kind</RodzajFaktury>$rows</Fa></Faktura>';
+  String row(num net, {String extra = ''}) =>
+      '<FaWiersz><P_7>Lodówka</P_7><P_8A>szt.</P_8A><P_8B>1</P_8B>'
+      '<P_11>$net</P_11><P_12>23</P_12>$extra</FaWiersz>';
+
+  test('a correction gives the difference', () {
+    final r = parseKsef(
+      invoice(
+        'KOR',
+        'PLN',
+        row(1626.01, extra: '<StanPrzed>1</StanPrzed>') + row(1463.41),
+      ),
+    )!;
+    expect(r.lines.map((l) => (l.quantity, l.value)), [(0, -200)]);
+  });
+
+  test('a foreign currency is converted only with rates', () {
+    final rate = parseKsef(
+      invoice('VAT', 'EUR', row(100, extra: '<KursWaluty>4.5</KursWaluty>')),
+    )!;
+    expect(rate.total, 553.5);
+    expect(rate.converted, isTrue);
+    final none = parseKsef(invoice('VAT', 'EUR', row(100)))!;
+    expect(none.total, isNull);
+    expect(none.lines.single.value, 0);
+    expect(none.currency, 'EUR');
+  });
+
   test('rows of a printed invoice', () {
     final r = parseText([
       'Data sprzedaży: 01.03.2026',

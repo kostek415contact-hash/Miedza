@@ -1,5 +1,23 @@
 # Zmiany
 
+## 0.45.0
+
+Mapa i powierzchnie:
+
+- Ortofotomapa ładuje się kawałkami i zostaje w pamięci, więc przy przesuwaniu i przybliżaniu nie znika.
+- Mapa pokazuje uprawy w kolorach, z nazwą i powierzchnią, oraz sumę zajętej i wolnej ziemi.
+- Przy zaznaczaniu uprawy widać powierzchnię w arach i hektarach oraz ile wychodzi poza działki.
+- Ostrzeżenie, gdy uprawy zajmują więcej niż działka; w formularzu i przy działce widać wolne miejsce.
+
+## 0.44.0
+
+Faktury KSeF, sprawdzone na przykładowych plikach Ministerstwa Finansów:
+
+- Korekta pokazuje różnicę, a nie dwie pozycje (przed i po).
+- Faktura w obcej walucie jest przeliczana kursem z faktury; bez kursu kwoty zostają do wpisania.
+- Faktura uproszczona z jedną pozycją dostaje kwotę z podsumowania.
+- Informacja przy korekcie, zaliczce i fakturze końcowej.
+
 ## 0.43.0
 
 - Linux: token logowania i token Proxmoxa trafiają do pęku kluczy (KWallet, GNOME Keyring), w bazie zostaje tylko nazwa. Potrzebny program `secret-tool`.

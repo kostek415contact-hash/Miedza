@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import 'end_crop_page.dart';
 import 'shape_page.dart';
 import 'treatment_form.dart';
+import 'parcel_balance.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
 
@@ -261,6 +262,32 @@ class _CropFormState extends State<CropForm> {
     ),
   );
 
+  /// Whether this crop and the others still fit on the parcel of part [i].
+  Widget _balance(int i) {
+    final part = _parts[i];
+    final area = parseHectares(part.area.text);
+    final draft = Crop(
+      id: c?.id ?? '',
+      name: _name.text.trim(),
+      season: c?.season ?? widget.farm.season,
+      kind: _kind,
+      sownOn: _sownOn,
+      endedOn: c?.endedOn,
+      parts: [if (area != null) CropPart(part.parcelId, area)],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ParcelBalance(
+        parcel: _parcel(part.parcelId),
+        crops: [
+          for (final x in _season)
+            if (x.id != draft.id) x,
+          draft,
+        ],
+      ),
+    );
+  }
+
   Widget _partRow(int i) {
     final part = _parts[i];
     return Padding(
@@ -303,7 +330,15 @@ class _CropFormState extends State<CropForm> {
               controller: part.area,
               keyboardType: decimalKeyboard,
               inputFormatters: decimalInput,
-              decoration: InputDecoration(labelText: t('crop.part_area')),
+              // the same area in ares, readable for small ones
+              decoration: InputDecoration(
+                labelText: t('crop.part_area'),
+                helperText: switch (parseHectares(part.area.text)) {
+                  final a? when a < 100 => '= $a a',
+                  _ => null,
+                },
+              ),
+              onChanged: (_) => setState(() {}),
               validator: (v) {
                 final area = parseHectares(v!);
                 if (area == null) return t('error.area');
@@ -388,8 +423,10 @@ class _CropFormState extends State<CropForm> {
               ],
             ),
             gap,
-            for (var i = 0; i < _parts.length; i++)
+            for (var i = 0; i < _parts.length; i++) ...[
               KeyedSubtree(key: ObjectKey(_parts[i]), child: _partRow(i)),
+              _balance(i),
+            ],
             if (_parts.length < _parcels.length) ...[
               OutlinedButton(
                 onPressed: () => setState(

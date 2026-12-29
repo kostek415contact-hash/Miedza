@@ -334,6 +334,8 @@ class _ParcelRow extends StatelessWidget {
       parcel.name,
       parcel.precinct,
       parcel.commune,
+      if (used > 0 && used < parcel.area)
+        t('area.free', {'area': formatArea((parcel.area - used) * 100)}),
     ].where((s) => s.isNotEmpty).join(' · ');
     return Card(
       clipBehavior: Clip.antiAlias,

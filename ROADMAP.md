@@ -16,9 +16,11 @@ W tej kolejności:
 2. [x] Wygląd z makiet: Plan na dziś, kafle zwierząt, filtry terminów, normy prostym językiem, ekoschematy (0.41.0).
 3. [ ] Zwierzęta i integracje razem:
    - [x] kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy (0.42.0),
-   - [ ] plik GML, IRZplus, przykładowa faktura, wykaz nawozów (potrzebne pliki i konto).
+   - [x] faktury KSeF sprawdzone na przykładach FA(3) (0.44.0),
+   - [ ] IRZplus: najpierw tylko pobieranie zwierząt i zdarzeń (jest tylko serwer produkcyjny); potrzebny opis logowania i konto,
+   - [ ] plik GML z eWniosekPlus, sprawdzenie wykazu nawozów.
 4. [x] Token w magazynie kluczy na Linuksie i Windows (0.43.0). Do sprawdzenia na Fedorze z KWallet i na Windows.
-5. [ ] Mapa i powierzchnie:
+5. [x] Mapa i powierzchnie (0.45.0; płynność ortofotomapy do sprawdzenia na telefonie):
    - odświeżanie ortofotomapy bez przycinania,
    - po wejściu w mapę widać, gdzie są jakie uprawy,
    - przy zaznaczaniu uprawy powierzchnia w arach lub hektarach, czytelna także dla małych upraw,

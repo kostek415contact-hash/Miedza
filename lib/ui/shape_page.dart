@@ -105,10 +105,12 @@ class _ShapeState extends State<CropShapePage> {
                   Expanded(
                     child: PageBody(
                       children: [
-                        Text(
-                          '${formatHectares(crop.area)} ha',
-                          style: theme.textTheme.titleMedium,
-                        ),
+                        // a crop still in the form has no area yet
+                        if (widget.draft == null)
+                          Text(
+                            formatArea(crop.area * 100),
+                            style: theme.textTheme.titleMedium,
+                          ),
                         ..._controls(context, crop, shape),
                       ],
                     ),
@@ -136,9 +138,19 @@ class _ShapeState extends State<CropShapePage> {
       final parts = _points.length < 3
           ? const <CropPart>[]
           : _partsOf([_points]);
+      final drawn = _points.length < 3 ? 0.0 : areaOf([_points]);
+      final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
       return [
         Text(t(widget.draft == null ? 'shape.draw.hint' : 'shape.pick.hint')),
-        for (final p in parts) Text(_part(p)),
+        if (drawn > 0)
+          Text(
+            t('area.marked', {'area': formatArea(drawn)}),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        for (final p in parts) ...[Text(_part(p)), ?_tooMuch(context, crop, p)],
+        // more than the rounding of the parts
+        if (parts.isNotEmpty && outside > 200)
+          Text(t('area.outside', {'area': formatArea(outside)})),
         button(
           widget.draft == null ? 'shape.draw.save' : 'shape.use',
           parts.isEmpty
@@ -167,8 +179,8 @@ class _ShapeState extends State<CropShapePage> {
         if (pieces != null)
           Text(
             t('shape.split.areas', {
-              'a': (areaOf(pieces.$1) / 10000).toStringAsFixed(2),
-              'b': (areaOf(pieces.$2) / 10000).toStringAsFixed(2),
+              'a': formatArea(areaOf(pieces.$1)),
+              'b': formatArea(areaOf(pieces.$2)),
             }),
             style: Theme.of(context).textTheme.titleMedium,
           ),
@@ -199,9 +211,34 @@ class _ShapeState extends State<CropShapePage> {
     ];
   }
 
-  String _part(CropPart p) => t('cut.from', {
+  /// Said when the drawing and the other crops need more than the parcel has.
+  Widget? _tooMuch(BuildContext context, Crop crop, CropPart part) {
+    final parcel = farm.allParcels.firstWhere((x) => x.id == part.parcelId);
+    final used = peakUsage(parcel.id, [
+      for (final c in farm.crops)
+        if (c.id != crop.id && c.season == crop.season && !c.ended) c,
+      Crop(
+        id: crop.id,
+        name: crop.name,
+        season: crop.season,
+        kind: crop.kind,
+        sownOn: crop.sownOn,
+        parts: [part],
+      ),
+    ]);
+    if (used <= parcel.area) return null;
+    return Text(
+      t('parcel.over', {
+        'used': formatHectares(used),
+        'area': formatHectares(parcel.area),
+      }),
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    );
+  }
+
+  String _part(CropPart p) => t('area.part', {
     'number': farm.allParcels.firstWhere((x) => x.id == p.parcelId).number,
-    'area': formatHectares(p.area),
+    'area': formatArea(p.area * 100),
   });
 
   List<CropPart> _partsOf(Rings shape) => [

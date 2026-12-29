@@ -300,7 +300,16 @@ class _DocumentFormState extends State<DocumentForm> {
           );
         }
       }
-      _read = t('paper.check');
+      _read = [
+        t('paper.check'),
+        if (r.currency.isNotEmpty)
+          t(r.converted ? 'paper.converted' : 'paper.foreign', {
+            'currency': r.currency,
+          }),
+        if (r.kind.startsWith('KOR')) t('paper.kind.kor'),
+        if (r.kind == 'ZAL') t('paper.kind.zal'),
+        if (r.kind == 'ROZ') t('paper.kind.roz'),
+      ].join('\n');
     });
   }
 
@@ -583,7 +592,7 @@ class _DocumentFormState extends State<DocumentForm> {
                 subtitle: Text(
                   [
                     t('paper.category.${l.category.name}'),
-                    if (l.quantity > 0)
+                    if (l.quantity != 0)
                       '${formatQuantity(l.quantity)} ${t('unit.${l.unit}')}',
                   ].join(' · '),
                 ),

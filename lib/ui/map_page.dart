@@ -1,16 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/crop_shapes.dart';
 import '../data/farm.dart';
 import '../data/uldk.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/photo.dart';
+import '../domain/shapes.dart';
 import '../l10n/strings.dart';
+import 'parcel_balance.dart';
 import 'photo_pages.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
-/// Parcel borders and the places of photos, over the orthophoto when asked.
+/// One colour for each plant, clear over the photo and over a plain ground.
+const _cropColours = [
+  Color(0xFFE2B84F),
+  Color(0xFF4FA3E2),
+  Color(0xFFE2624F),
+  Color(0xFF8E5FD9),
+  Color(0xFF3FBF9A),
+  Color(0xFFE27FB4),
+  Color(0xFFA9C23F),
+  Color(0xFFB08968),
+];
+
+/// Parcel borders, what grows where and the places of photos, over the orthophoto when asked.
 class MapPage extends StatefulWidget {
   const MapPage({super.key, required this.farm});
 
@@ -21,7 +36,7 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  bool _ortho = false, _loading = false;
+  bool _ortho = false, _loading = false, _crops = true;
 
   Farm get farm => widget.farm;
 
@@ -83,14 +98,19 @@ class _MapPageState extends State<MapPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '${t('parcel.title', {'number': parcel.number})} · '
-                '${formatHectares(parcel.area)} ha',
+                t('parcel.title', {'number': parcel.number}),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               for (final c in farm.crops)
-                if (c.season == farm.season &&
-                    c.parts.any((part) => part.parcelId == id))
-                  Text(c.name),
+                if (c.season == farm.season && c.areaOn(id) > 0)
+                  Text(
+                    '${'${c.plotLabel} ${c.name}'.trim()}: '
+                    '${formatArea(c.areaOn(id) * 100)}',
+                  ),
+              ParcelBalance(
+                parcel: parcel,
+                crops: farm.crops.where((c) => c.season == farm.season),
+              ),
               gap,
               OutlinedButton(
                 onPressed: () {
@@ -128,6 +148,42 @@ class _MapPageState extends State<MapPage> {
           for (final ring in rings) ...ring,
         for (final x in photos) (lat: x.lat!, lon: x.lon!),
       ];
+      // what grows now; a crop which is over has left the field
+      final season = [
+        for (final c in farm.crops)
+          if (c.season == farm.season && !c.ended) c,
+      ];
+      final names = {for (final c in season) c.name}.toList()..sort();
+      Color colourOf(String name) =>
+          _cropColours[names.indexOf(name) % _cropColours.length];
+      // drawn where the crop lies; where nobody knows, only named
+      final drawn = <(Rings, Color, String)>[];
+      final somewhere = <String, List<String>>{};
+      for (final c in season) {
+        final shape = farm.geometryOf(c);
+        final label = '${c.name}\n${formatArea(c.area * 100)}';
+        if (shape != null) {
+          drawn.add((shape, colourOf(c.name), label));
+          continue;
+        }
+        for (final part in c.parts) {
+          final parcel = farm.parcels
+              .where((p) => p.id == part.parcelId)
+              .firstOrNull;
+          if (parcel == null) continue;
+          somewhere
+              .putIfAbsent(parcel.number, () => [])
+              .add('${c.name} ${formatArea(part.area * 100)}');
+        }
+      }
+      final whole = farm.parcels.fold(0, (sum, p) => sum + p.area);
+      var used = 0;
+      for (final p in farm.parcels) {
+        used += peakUsage(
+          p.id,
+          farm.crops.where((c) => c.season == farm.season),
+        );
+      }
       return Scaffold(
         appBar: AppBar(title: Text(t('map.title'))),
         // no scroll view: it would take the gestures of the map
@@ -162,6 +218,37 @@ class _MapPageState extends State<MapPage> {
                   _error = null;
                 }),
               ),
+              if (names.isNotEmpty)
+                SwitchListTile(
+                  title: Text(t('map.crops')),
+                  subtitle: Text(
+                    t('map.total', {
+                      'area': '${formatHectares(whole)} ha',
+                      'used': '${formatHectares(used)} ha',
+                      'free': formatArea(
+                        whole > used ? (whole - used) * 100 : 0,
+                      ),
+                    }),
+                  ),
+                  value: _crops,
+                  onChanged: (v) => setState(() => _crops = v),
+                ),
+              if (_crops && names.isNotEmpty)
+                SizedBox(
+                  height: 28,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final name in names) ...[
+                        Icon(Icons.square, color: colourOf(name), size: 18),
+                        const SizedBox(width: 4),
+                        Center(child: Text(name)),
+                        const SizedBox(width: 14),
+                      ],
+                    ],
+                  ),
+                ),
               if (_ortho && _error != null)
                 Text('${t('map.ortho_error')}: $_error'),
               Expanded(
@@ -179,6 +266,8 @@ class _MapPageState extends State<MapPage> {
                       view: view,
                       outlines: outlines,
                       photos: photos,
+                      crops: _crops ? drawn : const [],
+                      somewhere: _crops ? somewhere : const {},
                       colors: Theme.of(context).colorScheme,
                       ortho: _ortho,
                     ),
@@ -214,6 +303,8 @@ class _Painter extends CustomPainter {
     required this.view,
     required this.outlines,
     required this.photos,
+    required this.crops,
+    required this.somewhere,
     required this.colors,
     required this.ortho,
   });
@@ -221,6 +312,10 @@ class _Painter extends CustomPainter {
   final MapView view;
   final Map<String, List<List<GeoPoint>>> outlines;
   final List<FieldPhoto> photos;
+  final List<(Rings, Color, String)> crops;
+
+  /// Crops of a parcel whose place on it is not known.
+  final Map<String, List<String>> somewhere;
   final ColorScheme colors;
   final bool ortho;
 
@@ -233,7 +328,7 @@ class _Painter extends CustomPainter {
       ..color = ortho ? Colors.yellow : colors.primary;
     final fill = Paint()
       ..color = colors.primary.withValues(alpha: ortho ? 0.08 : 0.2);
-    for (final MapEntry(key: number, value: rings) in outlines.entries) {
+    Path pathOf(List<List<GeoPoint>> rings) {
       final path = Path()..fillType = PathFillType.evenOdd;
       for (final ring in rings) {
         path.addPolygon([
@@ -241,25 +336,57 @@ class _Painter extends CustomPainter {
             Offset(view.toCanvas(p).$1, view.toCanvas(p).$2),
         ], true);
       }
-      canvas
-        ..drawPath(path, fill)
-        ..drawPath(path, edge);
-      final text = TextPainter(
+      return path;
+    }
+
+    void label(String text, Offset middle, {bool small = false}) {
+      final painter = TextPainter(
         text: TextSpan(
-          text: number,
+          text: text,
           style: TextStyle(
             color: ortho ? Colors.white : colors.onSurface,
-            fontWeight: FontWeight.bold,
+            fontWeight: small ? FontWeight.w600 : FontWeight.bold,
+            fontSize: small ? 11 : 14,
             shadows: ortho ? const [Shadow(blurRadius: 3)] : null,
           ),
         ),
+        textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
       )..layout();
-      text.paint(
+      painter.paint(
         canvas,
-        path.getBounds().center - Offset(text.width / 2, text.height / 2),
+        middle - Offset(painter.width / 2, painter.height / 2),
       );
-      text.dispose();
+      painter.dispose();
+    }
+
+    for (final rings in outlines.values) {
+      canvas.drawPath(pathOf(rings), fill);
+    }
+    for (final (rings, colour, _) in crops) {
+      canvas.drawPath(
+        pathOf(rings),
+        Paint()..color = colour.withValues(alpha: ortho ? 0.45 : 0.65),
+      );
+    }
+    for (final rings in outlines.values) {
+      canvas.drawPath(pathOf(rings), edge);
+    }
+    for (final (rings, _, name) in crops) {
+      final box = pathOf(rings).getBounds();
+      // no room for words on a sliver; a tap still tells
+      if (box.width > 40 && box.height > 26) {
+        label(name, box.center, small: true);
+      }
+    }
+    for (final MapEntry(key: number, value: rings) in outlines.entries) {
+      final box = pathOf(rings).getBounds();
+      final here = somewhere[number];
+      final covered = crops.isNotEmpty;
+      label(
+        here == null || box.width < 60 ? number : '$number\n${here.join('\n')}',
+        covered ? box.topCenter + const Offset(0, 10) : box.center,
+      );
     }
     for (final x in photos) {
       final (px, py) = view.toCanvas((lat: x.lat!, lon: x.lon!));
