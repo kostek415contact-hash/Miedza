@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.31.0
+
+- Podział uprawy na mapie jak w eWniosekPlus: linia z załamaniami, obie części zachowują roślinę, zabiegi i karencja idą za obiema.
+- Scalanie stykających się upraw z wyborem rośliny dla całości.
+- Można też narysować granice uprawy na mapie.
+- Dotychczasowy podział i łączenie działek nazywa się teraz „po podziale/scaleniu geodezyjnym”.
+
 ## 0.30.0
 
 - Wytnij prostokąt (w edycji działki): narysuj kwadrat lub prostokąt w środku działki albo na styku kilku, przesuń i obróć. Aplikacja liczy hektary z każdej działki i dodaje na tym uprawę; uprawa, która tam rosła, jest pomniejszana po potwierdzeniu.

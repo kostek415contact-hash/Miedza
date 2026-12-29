@@ -25,7 +25,7 @@ typedef FieldStep = ({
 
 /// Everything done and planned on [crop], in the order of dates.
 List<FieldStep> cropSteps(Farm farm, Crop crop) {
-  final works = farm.worksOf(crop.id);
+  final works = [for (final id in farm.idsOf(crop.id)) ...farm.worksOf(id)];
   final harvestFrom = harvestAllowedFrom(farm.treatmentsOf(crop.id));
   final steps = <FieldStep>[
     if (crop.sownOn != null && !works.any((w) => w.kind == WorkKind.sowing))
@@ -78,7 +78,9 @@ List<FieldStep> cropSteps(Farm farm, Crop crop) {
         page: TreatmentForm(farm: farm, treatment: x),
         area: x.area,
       ),
-    for (final f in farm.fertilisations.where((f) => f.cropId == crop.id))
+    for (final f in farm.fertilisations.where(
+      (f) => farm.idsOf(crop.id).contains(f.cropId),
+    ))
       (
         date: f.date,
         title: t('work.fertilisation'),

@@ -139,7 +139,18 @@ List<Crop> makeRoom(Crop cut, List<Parcel> parcels, List<Crop> crops) {
             CropPart(parcel.id, has - take),
       ];
       if (parts.isEmpty) continue;
-      changed[c.id] = c.withParts(parts);
+      // a piece from the middle leaves a hole; otherwise the old drawing is
+      // no longer true
+      final rings = parseOutline(c.shape);
+      final hole = parseOutline(cut.shape);
+      final middle =
+          hole.isNotEmpty && hole.first.every((p) => insideOutline(p, rings));
+      changed[c.id] = Crop.fromJson(c.id, {
+        ...c.withParts(parts).toJson(),
+        'shape': middle
+            ? 'MULTIPOLYGON(${[...rings, ...hole].map((r) => '((${r.map((p) => '${p.lon} ${p.lat}').join(',')}))').join(',')})'
+            : '',
+      });
       over -= take;
     }
   }

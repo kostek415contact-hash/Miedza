@@ -93,7 +93,7 @@ Zasady:
 
 - [x] Płodozmian: tabela, warianty, wybór roślin.
 - [ ] Normy: karty prostym językiem i wyjaśnienie normy (treść do sprawdzenia w ARiMR).
-- [ ] Podział i łączenie: rysowanie linii i podgląd pól na mapie, uprawa dla każdej części.
+- [x] Podział i scalanie upraw linią na mapie jak w eWniosekPlus (0.31.0). Do zrobienia: podgląd linii przy geodezyjnym podziale działki.
 - [ ] Zwierzęta: duże kafle z liczbą sztuk.
 - [ ] Terminy: filtry Dopłaty, Zwierzęta, Sprzęt.
 - [ ] Ekoschematy: zestawienie według praktyk z tym, co trzeba zrobić.

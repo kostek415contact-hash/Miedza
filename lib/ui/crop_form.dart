@@ -8,6 +8,7 @@ import '../domain/crop_catalog.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'end_crop_page.dart';
+import 'shape_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
@@ -123,8 +124,17 @@ class _CropFormState extends State<CropForm> {
     endKind: c?.endKind,
     yieldPerHa: c?.yieldPerHa ?? '',
     residue: c?.residue ?? '',
-    shape: c?.shape ?? '',
+    // a typed area no longer matches the drawing
+    shape: _retyped ? '' : c?.shape ?? '',
+    origin: c?.origin ?? const [],
   );
+
+  bool get _retyped {
+    final old = c;
+    if (old == null) return false;
+    return old.parts.length != _parts.length ||
+        _parts.any((p) => old.areaOn(p.parcelId) != parseHectares(p.area.text));
+  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -346,6 +356,20 @@ class _CropFormState extends State<CropForm> {
                   ),
                 ),
                 child: Text(t('work.title')),
+              ),
+            ],
+            if (crop != null) ...[
+              gap,
+              OutlinedButton.icon(
+                icon: const Icon(Icons.map_outlined),
+                label: Text(t('shape.open')),
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        CropShapePage(farm: widget.farm, cropId: crop.id),
+                  ),
+                ),
               ),
             ],
             if (crop != null && !crop.ended) ...[

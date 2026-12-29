@@ -123,6 +123,7 @@ class Crop {
     this.yieldPerHa = '',
     this.residue = '',
     this.shape = '',
+    this.origin = const [],
   });
 
   factory Crop.fromJson(String id, Map<String, Object?> j) => Crop(
@@ -145,6 +146,7 @@ class Crop {
     yieldPerHa: j['yield_t_ha'] as String? ?? '',
     residue: j['residue'] as String? ?? '',
     shape: j['shape'] as String? ?? '',
+    origin: [...?(j['origin'] as List?)?.cast<String>()],
   );
 
   final String id;
@@ -163,6 +165,9 @@ class Crop {
 
   /// The outline drawn for a piece cut out of parcels, in WKT.
   final String shape;
+
+  /// Crops this one was split or merged from; their records cover it too.
+  final List<String> origin;
 
   bool get ended => endedOn != null;
   Ares get area => parts.fold(0, (sum, p) => sum + p.area);
@@ -208,6 +213,7 @@ class Crop {
     yieldPerHa: y,
     residue: r,
     shape: shape,
+    origin: origin,
   );
 
   Map<String, Object?> toJson() => {
@@ -224,6 +230,7 @@ class Crop {
     'yield_t_ha': yieldPerHa,
     'residue': residue,
     'shape': shape,
+    'origin': origin,
   };
 }
 

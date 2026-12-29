@@ -114,8 +114,16 @@ class Farm extends ChangeNotifier {
       Treatment.fromJson(e.key, e.value),
   ]..sort((a, b) => b.date.compareTo(a.date));
 
-  List<Treatment> treatmentsOf(String cropId) =>
-      treatments.where((x) => x.cropId == cropId).toList();
+  /// A crop and the crops it was split or merged from.
+  Set<String> idsOf(String cropId) => {
+    cropId,
+    ...?crops.where((c) => c.id == cropId).firstOrNull?.origin,
+  };
+
+  List<Treatment> treatmentsOf(String cropId) {
+    final ids = idsOf(cropId);
+    return treatments.where((x) => ids.contains(x.cropId)).toList();
+  }
 
   void saveTreatment(Treatment x) => _put('treatment', x.id, x.toJson());
 
@@ -518,7 +526,9 @@ class Farm extends ChangeNotifier {
       dates: [
         ...dueDates,
         for (final c in crops.where((c) => !c.ended))
-          if (harvestAllowedFrom(sprayed.where((x) => x.cropId == c.id))
+          if (harvestAllowedFrom(
+                sprayed.where((x) => idsOf(c.id).contains(x.cropId)),
+              )
               case final from?)
             Deadline(from, 'due.harvest', {
               'name': [
@@ -546,6 +556,16 @@ class Farm extends ChangeNotifier {
   }
 
   /// Finished crops are history; anything done on a crop is part of the records.
+  /// Drops a crop which has become a part of another one. Its records stay and
+  /// are reached through [Crop.origin]; planned works go.
+  void removeMerged(Crop c) {
+    for (final w in worksOf(c.id)) {
+      if (!w.done) store.delete('work', w.id);
+    }
+    store.delete('crop', c.id);
+    notifyListeners();
+  }
+
   bool canDeleteCrop(Crop c) =>
       !c.ended &&
       treatmentsOf(c.id).isEmpty &&
