@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.50.0
+
+- Rysowanie uprawy na mapie: punkty przyciągają się do narożników i boków sąsiednich upraw i działek, a bok biegnie po łagodnie wygiętej granicy. Można to wyłączyć.
+- Komputer: otwieranie PDF-ów etykiet, zdjęć faktur i nagrań działa na Linuksie i Windowsie.
+
 ## 0.49.1
 
 - Paragony: odczyt pozycji bez jednostki („2 x3,49”, „1.000*4,99”) i w kolumnach; nazwa sklepu z góry paragonu.

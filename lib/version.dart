@@ -1,3 +1,3 @@
 /// Must match pubspec.yaml (test/version_test.dart checks it).
-const appVersion = '0.49.1';
+const appVersion = '0.50.0';
 const repository = 'kostek415contact-hash/Miedza';

@@ -236,3 +236,101 @@ String wktOf(Rings rings) =>
       final closed = r.first == r.last ? r : [...r, r.first];
       return '((${closed.map((p) => '${p.lon.toStringAsFixed(7)} ${p.lat.toStringAsFixed(7)}').join(',')}))';
     }).join(',')})';
+
+/// Where a point lands when pulled to a border: onto a corner when one is
+/// within [reach] metres, else onto the nearest side. Null when nothing is.
+GeoPoint? snapToBorders(GeoPoint p, Iterable<Rings> borders, double reach) {
+  final flat = Flat(p);
+  final at = flat.toMetres(p);
+  _P? corner, side;
+  var toCorner = reach, toSide = reach;
+  for (final rings in borders) {
+    for (final r in _metres(rings, flat)) {
+      for (var i = 0; i < r.length; i++) {
+        final a = r[i], b = r[(i + 1) % r.length];
+        final far = _length(a, at);
+        if (far <= toCorner) {
+          corner = a;
+          toCorner = far;
+        }
+        final on = _along(at, a, b);
+        final foot = (a.$1 + (b.$1 - a.$1) * on, a.$2 + (b.$2 - a.$2) * on);
+        final off = _length(foot, at);
+        if (off <= toSide) {
+          side = foot;
+          toSide = off;
+        }
+      }
+    }
+  }
+  final found = corner ?? side;
+  return found == null ? null : flat.toGeo(found.$1, found.$2);
+}
+
+/// The corners of a border lying between two points pulled onto it, so that a
+/// side of a drawing follows a bent border. Empty when they are not on the same
+/// ring, or the way along it is much longer than the straight one.
+List<GeoPoint> borderBetween(
+  GeoPoint from,
+  GeoPoint to,
+  Iterable<Rings> borders,
+) {
+  final flat = Flat(from);
+  final a = flat.toMetres(from), b = flat.toMetres(to);
+  final straight = _length(a, b);
+  List<_P> best = const [];
+  var shortest = straight * 1.15;
+  for (final rings in borders) {
+    for (final ring in _metres(rings, flat)) {
+      final r = [...ring];
+      if (r.length > 3 && r.first == r.last) r.removeLast();
+      int? sideOf(_P p) {
+        for (var i = 0; i < r.length; i++) {
+          if (_distance(p, r[i], r[(i + 1) % r.length]) < 0.5) return i;
+        }
+        return null;
+      }
+
+      final i = sideOf(a), j = sideOf(b);
+      if (i == null || j == null || i == j) continue;
+      // both ways round the ring
+      for (final forward in const [true, false]) {
+        final way = <_P>[];
+        // from the end of its side to the start of the other one
+        var k = forward ? (i + 1) % r.length : i;
+        final stop = forward ? j : (j + 1) % r.length;
+        for (var n = 0; n < r.length; n++) {
+          way.add(r[k]);
+          if (k == stop) break;
+          k = (k + (forward ? 1 : r.length - 1)) % r.length;
+        }
+        var length = 0.0;
+        var last = a;
+        for (final p in [...way, b]) {
+          length += _length(last, p);
+          last = p;
+        }
+        if (length <= shortest) {
+          shortest = length;
+          best = [
+            for (final p in way)
+              if (_length(p, a) > 0.5 && _length(p, b) > 0.5) p,
+          ];
+        }
+      }
+    }
+  }
+  return [for (final p in best) flat.toGeo(p.$1, p.$2)];
+}
+
+double _length(_P a, _P b) =>
+    sqrt((a.$1 - b.$1) * (a.$1 - b.$1) + (a.$2 - b.$2) * (a.$2 - b.$2));
+
+/// How far along ab the point nearest to p lies, from 0 to 1.
+double _along(_P p, _P a, _P b) {
+  final dx = b.$1 - a.$1, dy = b.$2 - a.$2;
+  final len = dx * dx + dy * dy;
+  return len == 0
+      ? 0.0
+      : (((p.$1 - a.$1) * dx + (p.$2 - a.$2) * dy) / len).clamp(0.0, 1.0);
+}

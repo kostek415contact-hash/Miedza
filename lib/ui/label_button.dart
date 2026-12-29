@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/open_file.dart';
 import '../data/labels.dart';
 import '../domain/register.dart';
 import '../l10n/strings.dart';
@@ -30,10 +30,8 @@ class _LabelButtonState extends State<LabelButton> {
       if (file == null) {
         say(t('label.none'));
       } else {
-        final result = await OpenFilex.open(file.path, type: 'application/pdf');
-        if (result.type != ResultType.done) {
-          say(t('file.error', {'error': result.message}));
-        }
+        final error = await openFile(file.path, type: 'application/pdf');
+        if (error != null) say(t('file.error', {'error': error}));
       }
     } catch (_) {
       say(t('label.offline'));

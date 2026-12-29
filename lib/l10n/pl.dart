@@ -1755,4 +1755,5 @@ const polish = <String, String>{
   'multi.area':
       '{count} uprawy, razem {area} ha. Powstanie osobny wpis dla każdej.',
   'record.preset': 'Zestaw',
+  'shape.snap': 'Przyciągaj do granic działek i upraw',
 };

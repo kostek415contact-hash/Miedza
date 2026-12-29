@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:open_filex/open_filex.dart';
 
+import '../data/open_file.dart';
 import '../data/farm.dart';
 import '../data/ocr.dart';
 import '../data/photo_source.dart';
@@ -485,7 +485,15 @@ class _DocumentFormState extends State<DocumentForm> {
           if (_picked == null && saved != null && saved.existsSync()) ...[
             gap,
             OutlinedButton.icon(
-              onPressed: () => OpenFilex.open(saved.path),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await openFile(saved.path);
+                if (error != null) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(t('file.error', {'error': error}))),
+                  );
+                }
+              },
               icon: const Icon(Icons.open_in_new),
               label: Text(t('paper.open_file')),
             ),

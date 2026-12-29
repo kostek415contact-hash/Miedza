@@ -42,6 +42,9 @@ class _ShapeState extends State<CropShapePage> {
   final _points = <GeoPoint>[];
   int? _held;
 
+  /// Whether a drawing is pulled to the borders around it.
+  var _snap = true;
+
   Farm get farm => widget.farm;
 
   Crop? get _crop =>
@@ -57,6 +60,24 @@ class _ShapeState extends State<CropShapePage> {
           !c.ended)
         if (farm.geometryOf(c) case final other? when touching(shape, other)) c,
   ];
+
+  /// The borders a drawing is pulled to: of the parcels and the other crops.
+  List<Rings> _borders(Crop crop) => [
+    for (final p in farm.parcels)
+      if (p.outline.isNotEmpty) parseOutline(p.outline),
+    for (final c in farm.crops)
+      if (c.season == crop.season && !c.ended && c.id != crop.id)
+        ?farm.geometryOf(c),
+  ];
+
+  /// The point under the finger, on a border when one is close on the screen.
+  GeoPoint _placed(Offset at, MapView view, List<Rings> borders) {
+    final p = view.fromCanvas(at.dx, at.dy);
+    // a split line has to start and end outside the field
+    if (!_snap || _mode != _Mode.draw) return p;
+    final (x, y) = Flat(p).toMetres(view.fromCanvas(at.dx + 18, at.dy));
+    return snapToBorders(p, borders, sqrt(x * x + y * y)) ?? p;
+  }
 
   void _switch(_Mode mode) => setState(() {
     _mode = mode;
@@ -142,6 +163,12 @@ class _ShapeState extends State<CropShapePage> {
       final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
       return [
         Text(t(widget.draft == null ? 'shape.draw.hint' : 'shape.pick.hint')),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t('shape.snap')),
+          value: _snap,
+          onChanged: (v) => setState(() => _snap = v),
+        ),
         if (drawn > 0)
           Text(
             t('area.marked', {'area': formatArea(drawn)}),
@@ -270,7 +297,14 @@ class _ShapeState extends State<CropShapePage> {
       onTap: (at, view) {
         final p = view.fromCanvas(at.dx, at.dy);
         if (drawing) {
-          setState(() => _points.add(p));
+          final borders = _borders(crop);
+          final placed = _placed(at, view, borders);
+          setState(() {
+            if (_snap && _mode == _Mode.draw && _points.isNotEmpty) {
+              _points.addAll(borderBetween(_points.last, placed, borders));
+            }
+            _points.add(placed);
+          });
         } else if (_mode == _Mode.merge) {
           final hit = near
               .where((c) => insideOutline(p, farm.geometryOf(c)!))
@@ -290,7 +324,8 @@ class _ShapeState extends State<CropShapePage> {
       },
       onDrag: (at, view) {
         if (_held case final i?) {
-          setState(() => _points[i] = view.fromCanvas(at.dx, at.dy));
+          final placed = _placed(at, view, _borders(crop));
+          setState(() => _points[i] = placed);
         }
       },
       overlay: (view) => CustomPaint(

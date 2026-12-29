@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:open_filex/open_filex.dart';
 
+import '../data/open_file.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../data/voice.dart';
@@ -180,7 +180,15 @@ class _NoteFormState extends State<NoteForm> {
           if (!_recording && file != null && file.existsSync()) ...[
             gap,
             OutlinedButton.icon(
-              onPressed: () => OpenFilex.open(file.path),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await openFile(file.path);
+                if (error != null) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(t('file.error', {'error': error}))),
+                  );
+                }
+              },
               icon: const Icon(Icons.play_arrow),
               label: Text(t('note.play')),
             ),
