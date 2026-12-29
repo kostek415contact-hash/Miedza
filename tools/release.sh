@@ -11,7 +11,7 @@ if gh release view "$tag" >/dev/null 2>&1; then
 fi
 
 # server collections and rules: tools/serwer-auto.sh takes them from here
-tar -czf dist/miedza-serwer.tar.gz -C server/pb_migrations .
+tar -czf dist/miedza-serwer.tar.gz -C server/pb_migrations . -C ../pb_hooks miedza.pb.js
 # Linux can update file by file: a list of the files and every file packed
 # under its checksum, so that the app fetches only what it does not have
 work=$(mktemp -d)

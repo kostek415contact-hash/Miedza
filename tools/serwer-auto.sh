@@ -30,9 +30,22 @@ tar -xzf "$tmp/miedza-serwer.tar.gz" -C "$tmp/new"
 new=""
 for f in "$tmp"/new/*.js; do
   name=$(basename "$f")
+  [ "$name" = miedza.pb.js ] && continue
   [ -e "$DIR/pb_migrations/$name" ] || new="$new $name"
 done
-[ -n "$new" ] || { echo "Serwer jest aktualny."; exit 0; }
+hook=""
+if [ -f "$tmp/new/miedza.pb.js" ] && [ -d "$DIR/pb_hooks" ] &&
+  ! cmp -s "$tmp/new/miedza.pb.js" "$DIR/pb_hooks/miedza.pb.js"; then
+  hook=1
+  cp "$tmp/new/miedza.pb.js" "$DIR/pb_hooks/miedza.pb.js"
+  chmod 644 "$DIR/pb_hooks/miedza.pb.js"
+fi
+rm -f "$tmp/new/miedza.pb.js"
+if [ -z "$new" ]; then
+  [ -z "$hook" ] || systemctl restart miedza
+  echo "Serwer jest aktualny."
+  exit 0
+fi
 # nieudanej aktualizacji nie powtarzamy co 10 minut: każda próba zatrzymuje serwer
 failed="$DIR/nieudana-aktualizacja"
 sum=$(sha256sum "$tmp/miedza-serwer.tar.gz" | cut -d' ' -f1)

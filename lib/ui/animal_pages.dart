@@ -4,6 +4,7 @@ import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/animals.dart';
 import '../l10n/strings.dart';
+import 'animal_tiles.dart';
 import 'herd_plan.dart';
 import 'widgets.dart';
 
@@ -55,6 +56,8 @@ class AnimalsPage extends StatelessWidget {
               }),
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            gap,
+            AnimalTiles(farm: farm),
             gap,
             FilledButton.icon(
               onPressed: () => _open(context, HerdPlanPage(farm: farm)),

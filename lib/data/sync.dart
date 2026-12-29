@@ -348,6 +348,20 @@ class Sync {
   }) =>
       callServer(server, method, path, token: token, query: query, body: body);
 
+  /// State of the server and of its copies; only for the owner. "panel" is
+  /// false on a server without the panel service.
+  Future<Map<String, Object?>> serverStatus() async {
+    await unlock();
+    return _call('GET', '/api/miedza/status');
+  }
+
+  /// Asks the server for one of: status, backup, restart, update, system,
+  /// restore (with [file] from the list of copies).
+  Future<void> serverAction(String name, {String? file}) async {
+    await unlock();
+    await _call('POST', '/api/miedza/action/$name', body: {'file': ?file});
+  }
+
   static String _quoted(String s) => '"${s.replaceAll('"', '')}"';
 
   /// Records which older versions left on the server become changes, the same

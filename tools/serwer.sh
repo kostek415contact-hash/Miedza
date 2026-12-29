@@ -11,6 +11,8 @@ BASE=https://ganigeorgiev.com/meta/pocketbase/pocketbase/download/v$VER
 SOURCE=${MIGRATION_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_migrations}
 AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-auto.sh}
 BACKUP=${BACKUP_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-kopia.sh}
+HOOKS=${HOOKS_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_hooks}
+PANEL=${PANEL_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-panel.sh}
 MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js 1798600000_roles.js 1798700000_levels.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
@@ -20,7 +22,7 @@ command -v curl >/dev/null && command -v unzip >/dev/null ||
   { apt-get update && apt-get install -y curl unzip ca-certificates; }
 id miedza >/dev/null 2>&1 ||
   useradd --system --home "$DIR" --shell /usr/sbin/nologin miedza
-install -d -o miedza -g miedza -m 750 "$DIR" "$DIR/pb_data" "$DIR/pb_migrations"
+install -d -o miedza -g miedza -m 750 "$DIR" "$DIR/pb_data" "$DIR/pb_migrations" "$DIR/pb_hooks"
 
 if [ ! -x "$DIR/pocketbase" ]; then
   case "$(uname -m)" in
@@ -42,6 +44,9 @@ for m in $MIGRATIONS; do
   chmod 644 "$DIR/pb_migrations/$m"
 done
 
+curl -fsSL -o "$DIR/pb_hooks/miedza.pb.js" "$HOOKS/miedza.pb.js"
+chmod 644 "$DIR/pb_hooks/miedza.pb.js"
+
 cat > /etc/systemd/system/miedza.service <<UNIT
 [Unit]
 Description=Serwer Miedzy (PocketBase)
@@ -51,7 +56,7 @@ Wants=network-online.target
 [Service]
 User=miedza
 WorkingDirectory=$DIR
-ExecStart=$DIR/pocketbase serve --http=0.0.0.0:$PORT --dir=$DIR/pb_data --migrationsDir=$DIR/pb_migrations
+ExecStart=$DIR/pocketbase serve --http=0.0.0.0:$PORT --dir=$DIR/pb_data --migrationsDir=$DIR/pb_migrations --hooksDir=$DIR/pb_hooks
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
@@ -98,6 +103,7 @@ curl -fsSL "$AUTO" | MIEDZA_DIR="$DIR" sh
 curl -fsSL "$BACKUP" | MIEDZA_DIR="$DIR" sh
 [ "$PORT" = 8095 ] ||
   sed -i "s/MIEDZA_PORT:-8095/MIEDZA_PORT:-$PORT/" /usr/local/sbin/miedza-restore
+curl -fsSL "$PANEL" | MIEDZA_DIR="$DIR" sh
 
 ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo

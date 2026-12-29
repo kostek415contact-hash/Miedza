@@ -36,7 +36,22 @@ class NormsPage extends StatelessWidget {
       children: [
         for (final e in _acts.entries)
           Card(
-            child: ListTile(title: Text(t(e.key)), subtitle: Text(e.value)),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  Text(
+                    t(e.key),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(t('${e.key}.plain')),
+                  Text(e.value, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
           ),
         Text(t('norms.checked')),
         if (register.date != null)

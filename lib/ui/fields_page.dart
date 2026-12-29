@@ -10,10 +10,10 @@ import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'crop_form.dart';
-import 'deadline_pages.dart';
 import 'map_page.dart';
 import 'parcel_form.dart';
 import 'treatment_form.dart';
+import 'today_card.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
 
@@ -61,15 +61,6 @@ class FieldsPage extends StatelessWidget {
         .toList();
     final theme = Theme.of(context);
     final today = farm.today;
-    final limit = DateTime(today.year, today.month, today.day + 7);
-    // overdue reports come first, as the list is in the order of dates
-    final urgent = farm.dueDates
-        .where(
-          (d) =>
-              !d.date.isAfter(limit) &&
-              (d.key == 'due.report' || !d.date.isBefore(today)),
-        )
-        .firstOrNull;
     final area = formatHectares(parcels.fold(0, (sum, p) => sum + p.area));
     return Scaffold(
       appBar: AppBar(
@@ -103,36 +94,7 @@ class FieldsPage extends StatelessWidget {
       body: PageBody(
         children: [
           SeasonPicker(farm: farm),
-          if (urgent != null)
-            Card(
-              color: theme.colorScheme.tertiaryContainer,
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: Icon(
-                  Icons.notifications_active_outlined,
-                  color: theme.colorScheme.tertiary,
-                ),
-                title: Text(
-                  t(urgent.key, urgent.args),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(formatDate(urgent.date)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _open(context, DeadlinesPage(farm: farm)),
-              ),
-            )
-          else ...[
-            OutlinedButton.icon(
-              onPressed: () => _open(context, DeadlinesPage(farm: farm)),
-              icon: const Icon(Icons.event),
-              label: Text(
-                soon(farm) == 0
-                    ? t('due.title')
-                    : '${t('due.title')} (${soon(farm)})',
-              ),
-            ),
-            gap,
-          ],
+          TodayCard(farm: farm),
           if (parcels.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),

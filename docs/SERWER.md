@@ -1,5 +1,8 @@
 # Serwer synchronizacji
 
+Od 0.41.0 panel serwera jest w aplikacji. Na serwerze zainstalowanym wcześniej
+uruchom raz jeszcze polecenie z punktu 2 i przy pytaniu o e-mail naciśnij Enter.
+
 Telefon i komputer wymieniają dane przez Twój własny serwer (PocketBase).
 Może stać w tym samym kontenerze co serwer Obwodu: ma osobny katalog
 (`/opt/miedza`), usługę (`miedza`) i port **8095**, więc go nie rusza.
@@ -20,6 +23,16 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Mied
 Skrypt zapyta o e-mail konta. Możesz nacisnąć sam Enter i utworzyć pierwsze konto
 w aplikacji. Na koniec pokaże adres.
 
+### Nowy kontener jednym poleceniem
+Zamiast punktów 1 i 2, na **hoście** Proxmox jako root:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/proxmox-miedza.sh -o proxmox-miedza.sh && sh proxmox-miedza.sh
+```
+
+To samo polecenie pokazuje aplikacja w **Nowy serwer**. Na komputerze z Linuksem
+serwer można też postawić prosto z aplikacji, bez Proxmoxa.
+
 ## 3. Zaloguj się w aplikacji
 **Więcej → Synchronizacja z serwerem**: adres (np. `192.168.1.101:8095`),
 e-mail, hasło. Na nowym serwerze bez konta naciśnij **Utwórz pierwsze konto**
@@ -28,6 +41,21 @@ Nie wpisuj tych samych działek osobno na obu przed pierwszą synchronizacją, b
 pojawią się dwa razy.
 
 Poza domem użyj VPN (np. Back To Home). Nie przekierowuj portu na routerze.
+
+Telefon można sparować kodem QR: **Serwer → Sparuj telefon kodem QR**. Kod
+przenosi adres i e-mail, hasło wpisujesz sam.
+
+## Panel w aplikacji
+W **Więcej → Synchronizacja** właściciel ma karty **Serwer** (stan, dysk, kopie,
+przywracanie, dziennik, ponowne uruchomienie) i **Wersje** (aplikacja, pliki
+serwera, poprawki systemu). Aplikacja wysyła tylko prośbę, a wykonuje ją osobna
+usługa `miedza-panel` na serwerze.
+
+Karta **Proxmox** wymaga tokenu API (Centrum danych → Uprawnienia → Tokeny API).
+Daj mu prawa tylko do kontenera Miedzy (`/vms/NUMER`): `VM.Audit`,
+`VM.PowerMgmt`, `VM.Snapshot`, `VM.Snapshot.Rollback`, `VM.Config.Disk`, a do
+powiększania dysku także `Datastore.AllocateSpace` na magazynie. Przy
+pierwszym połączeniu porównaj odcisk certyfikatu z tym w Proxmoxie.
 
 ## Zabezpieczenia
 - **Więcej → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
@@ -49,8 +77,8 @@ ukrywa, ale serwer chroni w ten sposób tylko skany faktur.
 Skrypt instalacyjny włącza je sam: co 10 minut serwer sprawdza ostatnie wydanie i
 pobiera nowe uprawnienia i kolekcje. Jeśli po zmianie nie wstanie, cofa ją.
 Sprawdzenie od ręki: `miedza-update`. Wyłączenie:
-`systemctl disable --now miedza-update.timer`. PocketBase i system nie są
-aktualizowane.
+`systemctl disable --now miedza-update.timer`. PocketBase nie jest aktualizowany.
+System aktualizujesz przyciskiem w karcie **Wersje**.
 
 Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod na
 serwerze. Włącz logowanie dwuskładnikowe.

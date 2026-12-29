@@ -12,13 +12,23 @@
 
 W tej kolejności:
 
+1. [x] Serwer w aplikacji: panel, aktualizacje, Proxmox, serwer na komputerze, parowanie QR (0.41.0). Do sprawdzenia na prawdziwym Proxmoxie, komputerze i telefonie.
+2. [x] Wygląd z makiet: Plan na dziś, kafle zwierząt, filtry terminów, normy prostym językiem, ekoschematy (0.41.0).
+3. [ ] Zwierzęta i integracje razem: kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy, plik GML, IRZplus, przykładowa faktura, wykaz nawozów.
+4. [ ] Token w magazynie kluczy na Linuksie i Windows.
+5. [ ] Przebudowa, przegląd modułowości i wydajności.
+
+Poza tą kolejnością: zasady na 2027 i asystent AI.
+
+### Lista szczegółowa
+
 - [ ] Integracje, które nie wymagają konta: działki i uprawy z pliku GML z eWniosekPlus (import napisany w 0.22.0, do sprawdzenia na prawdziwym pliku: nazwa rośliny i kody ekoschematów).
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [x] Synchronizacja po polach (CRDT), historia zmian i przywracanie, limit prób logowania (0.36.0). Do sprawdzenia na prawdziwych urządzeniach.
 - [x] Bezpieczeństwo: blokada PIN-em i odciskiem, token w magazynie kluczy (Android), hasła 15 znaków, lista urządzeń, Tailscale (0.38.0). Do sprawdzenia na telefonie.
 - [ ] Token w magazynie kluczy także na Linuksie i Windows.
 - [x] Konta pracowników i własne role (0.39.0). Do sprawdzenia na prawdziwych urządzeniach.
-- [ ] Role: ukrywanie przycisków, których konto nie może użyć.
+- [x] Role: poziomy dostępu na dział i ukryte przyciski (0.40.0).
 - [x] Codzienna kopia na serwerze i druga w innym miejscu, przywracanie, bez kopii systemowej Androida (0.37.0). Do sprawdzenia na serwerze.
 - [x] Opryski: eksport PDF, zaprawianie nasion, pomieszczenia zamknięte (0.11).
 - [x] Ewidencja wszystkich prac na polach w jednym miejscu: filtr po działce, uprawie i datach, eksport do PDF (0.13).

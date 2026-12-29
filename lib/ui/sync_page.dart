@@ -4,6 +4,10 @@ import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'changes_page.dart';
 import 'role_names.dart';
+import 'server/pairing_page.dart';
+import 'server/proxmox_tab.dart';
+import 'server/server_tab.dart';
+import 'server/versions_tab.dart';
 import 'widgets.dart';
 
 class SyncPage extends StatefulWidget {
@@ -80,73 +84,119 @@ class _SyncPageState extends State<SyncPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('sync.title'))),
-    body: ListenableBuilder(
-      listenable: widget.status,
-      builder: (context, _) {
-        final status = widget.status, sync = status.sync;
-        final last = DateTime.tryParse(sync.lastSync);
-        final message = status.message;
-        return PageBody(
-          children: [
-            Text(t('sync.about')),
-            gap,
-            if (sync.loggedIn) ...[
-              Text(
-                t('sync.account', {'email': sync.email, 'server': sync.server}),
-              ),
-              if (!sync.isOwner)
-                Text(
-                  ['viewer', 'blocked'].contains(sync.role)
-                      ? t('role.about.${sync.role}')
-                      : t('role.about.custom', {'role': roleName(sync.role)}),
-                ),
-              Text(
-                last == null
-                    ? t('sync.never')
-                    : t('sync.last', {
-                        'date': formatDate(last),
-                        'time':
-                            '${last.hour}:'
-                            '${last.minute.toString().padLeft(2, '0')}',
-                      }),
-              ),
-              gap,
-              FilledButton(
-                onPressed: status.busy ? null : status.now,
-                child: Text(t('sync.now')),
-              ),
-              gap,
-              OutlinedButton(
-                onPressed: status.busy ? null : status.logout,
-                child: Text(t('sync.logout')),
-              ),
-            ] else ...[
-              _field(_server, 'sync.server', keyboard: TextInputType.url),
-              _field(
-                _email,
-                'sync.email',
-                keyboard: TextInputType.emailAddress,
-              ),
-              _field(_password, 'sync.password', hidden: true),
-              FilledButton(
-                onPressed: status.busy ? null : _login,
-                child: Text(t('sync.login')),
-              ),
-              gap,
-              OutlinedButton(
-                onPressed: status.busy ? null : _create,
-                child: Text(t('sync.create')),
-              ),
-            ],
-            if (status.busy) ...[gap, const LinearProgressIndicator()],
-            if (message != null) ...[gap, Text(t(message.key, message.args))],
-            gap,
-            _changes(context),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 4,
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(t('sync.title')),
+        bottom: TabBar(
+          tabs: [
+            for (final key in ['data', 'server', 'proxmox', 'versions'])
+              Tab(text: t('hub.$key')),
           ],
-        );
-      },
+        ),
+      ),
+      body: ListenableBuilder(
+        listenable: widget.status,
+        builder: (context, _) => TabBarView(
+          children: [
+            _data(),
+            // a new account means a new server to ask
+            ServerTab(
+              key: ValueKey('s${widget.status.sync.email}'),
+              sync: widget.status.sync,
+            ),
+            ProxmoxTab(sync: widget.status.sync),
+            VersionsTab(
+              key: ValueKey('v${widget.status.sync.email}'),
+              sync: widget.status.sync,
+            ),
+          ],
+        ),
+      ),
     ),
+  );
+
+  Future<void> _scan() async {
+    final found = await scanPairing();
+    if (!mounted) return;
+    if (found == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t('pair.nothing'))));
+      return;
+    }
+    _server.text = found.server;
+    _email.text = found.email;
+  }
+
+  Widget _data() => ListenableBuilder(
+    listenable: widget.status,
+    builder: (context, _) {
+      final status = widget.status, sync = status.sync;
+      final last = DateTime.tryParse(sync.lastSync);
+      final message = status.message;
+      return PageBody(
+        children: [
+          Text(t('sync.about')),
+          gap,
+          if (sync.loggedIn) ...[
+            Text(
+              t('sync.account', {'email': sync.email, 'server': sync.server}),
+            ),
+            if (!sync.isOwner)
+              Text(
+                ['viewer', 'blocked'].contains(sync.role)
+                    ? t('role.about.${sync.role}')
+                    : t('role.about.custom', {'role': roleName(sync.role)}),
+              ),
+            Text(
+              last == null
+                  ? t('sync.never')
+                  : t('sync.last', {
+                      'date': formatDate(last),
+                      'time':
+                          '${last.hour}:'
+                          '${last.minute.toString().padLeft(2, '0')}',
+                    }),
+            ),
+            gap,
+            FilledButton(
+              onPressed: status.busy ? null : status.now,
+              child: Text(t('sync.now')),
+            ),
+            gap,
+            OutlinedButton(
+              onPressed: status.busy ? null : status.logout,
+              child: Text(t('sync.logout')),
+            ),
+          ] else ...[
+            if (canScan) ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(t('pair.scan')),
+                onPressed: status.busy ? null : _scan,
+              ),
+              gap,
+            ],
+            _field(_server, 'sync.server', keyboard: TextInputType.url),
+            _field(_email, 'sync.email', keyboard: TextInputType.emailAddress),
+            _field(_password, 'sync.password', hidden: true),
+            FilledButton(
+              onPressed: status.busy ? null : _login,
+              child: Text(t('sync.login')),
+            ),
+            gap,
+            OutlinedButton(
+              onPressed: status.busy ? null : _create,
+              child: Text(t('sync.create')),
+            ),
+          ],
+          if (status.busy) ...[gap, const LinearProgressIndicator()],
+          if (message != null) ...[gap, Text(t(message.key, message.args))],
+          gap,
+          _changes(context),
+        ],
+      );
+    },
   );
 }

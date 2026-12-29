@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.41.0
+
+- Panel serwera w aplikacji: stan, dysk, kopie i przywracanie, dziennik, ponowne uruchomienie, poprawki systemu. Na starszym serwerze trzeba raz uruchomić `serwer.sh`.
+- Karta Proxmox: stan kontenera, włączanie i wyłączanie, migawki, powiększanie dysku.
+- Nowy serwer: polecenie dla Proxmoxa, instalacja na komputerze z Linuksem, szukanie w sieci domowej.
+- Parowanie telefonu kodem QR.
+- „Plan na dziś” na pierwszym ekranie, kafle ze zwierzętami do sprawdzenia, filtry terminów.
+- Normy opisane prostym językiem, podsumowanie zadeklarowanych ekoschematów.
+
 ## 0.40.0
 
 - Role: dla każdego działu Brak, Podgląd, Edycja albo Edycja i usuwanie.

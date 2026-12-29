@@ -1,0 +1,367 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/device_security.dart';
+import '../../data/proxmox.dart';
+import '../../data/sync.dart';
+import '../../l10n/strings.dart';
+import '../widgets.dart';
+import 'server_common.dart';
+
+/// Start, stop, resources and snapshots of the container on Proxmox. The API
+/// token stays on this device.
+class ProxmoxTab extends StatefulWidget {
+  const ProxmoxTab({super.key, required this.sync});
+
+  final Sync sync;
+
+  @override
+  State<ProxmoxTab> createState() => _ProxmoxTabState();
+}
+
+class _ProxmoxTabState extends State<ProxmoxTab> {
+  final _host = TextEditingController();
+  final _token = TextEditingController();
+  final _security = DeviceSecurity();
+  Proxmox? _api;
+  List<PveContainer> _all = const [];
+  PveContainer? _chosen;
+  Map<String, Object?> _status = const {};
+  List<({String name, int time})> _snapshots = const [];
+  String? _message;
+  bool _busy = false;
+
+  Sync get sync => widget.sync;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restore());
+  }
+
+  @override
+  void dispose() {
+    _host.dispose();
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restore() async {
+    final saved = sync.farm.store.local('proxmox');
+    if (saved.isEmpty) return;
+    final j = jsonDecode(saved) as Map;
+    final token = await _security.open('${j['token']}');
+    if (token.isEmpty || !mounted) return;
+    _api = Proxmox(
+      host: '${j['host']}',
+      token: token,
+      fingerprint: '${j['fingerprint']}',
+    );
+    _host.text = '${j['host']}';
+    await _run(() => _load(j['id'] as int?));
+  }
+
+  Future<void> _keep() async {
+    final api = _api!;
+    sync.farm.store.setLocal(
+      'proxmox',
+      jsonEncode({
+        'host': api.host,
+        'token': await _security.seal(api.token),
+        'fingerprint': api.fingerprint,
+        'id': _chosen?.id,
+      }),
+    );
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await action();
+    } on ProxmoxException catch (e) {
+      _message = '${t(e.key)} ${e.detail}';
+    } on UnknownCertificate catch (e) {
+      if (mounted && await _accept(e.fingerprint)) {
+        _api = Proxmox(
+          host: _api!.host,
+          token: _api!.token,
+          fingerprint: e.fingerprint,
+        );
+        return _run(action);
+      }
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<bool> _accept(String fingerprint) => sure(
+    context,
+    t(
+      _api!.fingerprint.isEmpty ? 'pve.certificate' : 'pve.certificate.changed',
+      {'fingerprint': fingerprint},
+    ),
+    t('pve.trust'),
+  );
+
+  Future<void> _load([int? id]) async {
+    _all = await _api!.containers();
+    if (_all.isEmpty) throw ProxmoxException('pve.error.none');
+    final wanted = id ?? _chosen?.id;
+    _chosen =
+        _all.where((c) => c.id == wanted).firstOrNull ??
+        _all.where((c) => c.name == 'miedza').firstOrNull ??
+        _all.first;
+    _status = await _api!.status(_chosen!);
+    _snapshots = await _api!.snapshots(_chosen!);
+    await _keep();
+  }
+
+  Future<void> _connect() {
+    _api = Proxmox(host: _host.text.trim(), token: _token.text.trim());
+    return _run(() async {
+      await _load();
+      _token.clear();
+    });
+  }
+
+  /// A task of Proxmox runs on after the answer; give it a moment.
+  Future<void> _change(Future<void> Function() action) => _run(() async {
+    await action();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await _load();
+  });
+
+  Future<void> _ask(
+    String question,
+    String label,
+    Future<void> Function() action,
+  ) async {
+    if (await sure(context, question, label)) await _change(action);
+  }
+
+  Future<void> _resources() async {
+    var cores = (_status['cpus'] as num? ?? 1).toInt();
+    var memory = (_status['maxmem'] as num? ?? 0) ~/ (1024 * 1024);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          title: Text(t('pve.resize')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: cores,
+                decoration: InputDecoration(labelText: t('pve.cores')),
+                items: [
+                  for (final n in {1, 2, 4, cores}.toList()..sort())
+                    DropdownMenuItem(value: n, child: Text('$n')),
+                ],
+                onChanged: (v) => set(() => cores = v!),
+              ),
+              DropdownButtonFormField<int>(
+                initialValue: memory,
+                decoration: InputDecoration(labelText: t('pve.memory_mb')),
+                items: [
+                  for (final n in {
+                    256,
+                    512,
+                    1024,
+                    2048,
+                    memory,
+                  }.toList()..sort())
+                    DropdownMenuItem(value: n, child: Text('$n')),
+                ],
+                onChanged: (v) => set(() => memory = v!),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(t('action.cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(t('action.save')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      await _change(() => _api!.resize(_chosen!, cores: cores, memory: memory));
+    }
+  }
+
+  Widget _meter(String label, num used, num all, String text) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      line(label, text),
+      LinearProgressIndicator(value: all > 0 ? used / all : 0),
+    ],
+  );
+
+  List<Widget> _container(PveContainer c) {
+    num n(String key) => _status[key] as num? ?? 0;
+    final running = _status['status'] == 'running';
+    return [
+      Panel(
+        title: t('pve.container', {'id': c.id, 'name': c.name}),
+        children: [
+          if (_all.length > 1)
+            DropdownButtonFormField<int>(
+              key: ValueKey(c.id),
+              initialValue: c.id,
+              items: [
+                for (final x in _all)
+                  DropdownMenuItem(
+                    value: x.id,
+                    child: Text('${x.id} · ${x.name}'),
+                  ),
+              ],
+              onChanged: _busy ? null : (v) => _run(() => _load(v)),
+            ),
+          Text('${t(running ? 'pve.running' : 'pve.stopped')} · ${c.node}'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: _busy || running
+                    ? null
+                    : () => _change(() => _api!.power(c, 'start')),
+                child: Text(t('pve.start')),
+              ),
+              OutlinedButton(
+                onPressed: _busy || !running
+                    ? null
+                    : () => _ask(
+                        t('pve.reboot.question'),
+                        t('pve.reboot'),
+                        () => _api!.power(c, 'reboot'),
+                      ),
+                child: Text(t('pve.reboot')),
+              ),
+              OutlinedButton(
+                onPressed: _busy || !running
+                    ? null
+                    : () => _ask(
+                        t('pve.shutdown.question'),
+                        t('pve.shutdown'),
+                        () => _api!.power(c, 'shutdown'),
+                      ),
+                child: Text(t('pve.shutdown')),
+              ),
+            ],
+          ),
+          _meter(
+            t('pve.cpu'),
+            n('cpu'),
+            1,
+            '${(n('cpu') * 100).round()}% · ${n('cpus').toInt()}',
+          ),
+          _meter(
+            t('pve.memory'),
+            n('mem'),
+            n('maxmem'),
+            '${sizeText(n('mem'))} / ${sizeText(n('maxmem'))}',
+          ),
+          _meter(
+            t('srv.disk'),
+            n('disk'),
+            n('maxdisk'),
+            '${sizeText(n('disk'))} / ${sizeText(n('maxdisk'))}',
+          ),
+          TextButton(
+            onPressed: _busy ? null : _resources,
+            child: Text(t('pve.resize')),
+          ),
+        ],
+      ),
+      Panel(
+        title: t('pve.snapshots'),
+        children: [
+          for (final s in _snapshots)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(s.name),
+              subtitle: s.time == 0 ? null : Text(timeText(s.time)),
+              trailing: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _ask(
+                        t('pve.rollback.question', {'name': s.name}),
+                        t('pve.rollback'),
+                        () => _api!.rollback(c, s.name),
+                      ),
+                child: Text(t('pve.rollback')),
+              ),
+            ),
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () {
+                    final now = DateTime.now();
+                    String two(int v) => '$v'.padLeft(2, '0');
+                    final name =
+                        'miedza-${now.year}${two(now.month)}${two(now.day)}-'
+                        '${two(now.hour)}${two(now.minute)}${two(now.second)}';
+                    _change(() => _api!.snapshot(c, name));
+                  },
+            child: Text(t('pve.snapshot')),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => PageBody(
+    children: [
+      if (_chosen != null) ..._container(_chosen!),
+      if (_chosen == null)
+        Panel(
+          title: t('pve.connect'),
+          children: [
+            Text(t('pve.about')),
+            TextField(
+              controller: _host,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: t('pve.host')),
+            ),
+            TextField(
+              controller: _token,
+              obscureText: true,
+              autocorrect: false,
+              decoration: InputDecoration(labelText: t('pve.token')),
+            ),
+            FilledButton(
+              onPressed: _busy ? null : _connect,
+              child: Text(t('pve.connect')),
+            ),
+          ],
+        ),
+      if (_busy) ...[const LinearProgressIndicator(), gap],
+      if (_message != null) ...[Text(_message!), gap],
+      if (_chosen != null)
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  sync.farm.store.setLocal('proxmox', '');
+                  _chosen = null;
+                  _api = null;
+                }),
+          child: Text(t('pve.forget')),
+        ),
+    ],
+  );
+}

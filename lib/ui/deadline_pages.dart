@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/models.dart';
 import '../domain/deadlines.dart';
 import '../domain/schemes.dart';
 import '../l10n/strings.dart';
@@ -60,6 +61,7 @@ class DeadlinesPage extends StatelessWidget {
     listenable: farm,
     builder: (context, _) {
       final all = farm.dueDates;
+      var filter = 'all';
       return Scaffold(
         appBar: AppBar(title: Text(t('due.title'))),
         body: PageBody(
@@ -110,12 +112,69 @@ class DeadlinesPage extends StatelessWidget {
               ),
             ),
             gap,
-            for (final d in all) _card(context, d),
+            StatefulBuilder(
+              builder: (context, set) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final f in [
+                        'all',
+                        'soon',
+                        'fields',
+                        'animals',
+                        'machines',
+                        'passed',
+                      ])
+                        ChoiceChip(
+                          label: Text(t('due.filter.$f')),
+                          selected: filter == f,
+                          onSelected: (_) => set(() => filter = f),
+                        ),
+                    ],
+                  ),
+                  gap,
+                  if (!all.any((d) => inFilter(d, filter, farm.today)))
+                    Text(t('due.filter.empty'), textAlign: TextAlign.center),
+                  for (final d in all)
+                    if (inFilter(d, filter, farm.today)) _card(context, d),
+                ],
+              ),
+            ),
           ],
         ),
       );
     },
   );
+}
+
+/// The filters of the list of deadlines, by the keys of their texts.
+bool inFilter(Deadline d, String filter, DateTime today) {
+  final days = DateTime.utc(
+    d.date.year,
+    d.date.month,
+    d.date.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  bool starts(List<String> prefixes) => prefixes.any(d.key.startsWith);
+  final animals = starts(['due.herd_', 'due.report', 'due.census', 'due.dose']);
+  final machines = starts([
+    'due.sprayer',
+    'due.newSprayer',
+    'due.training',
+    'due.inspection',
+    'due.insurance',
+    'due.service',
+  ]);
+  return switch (filter) {
+    'soon' => days >= 0 && days <= 14,
+    'passed' => days < 0,
+    'animals' => animals,
+    'machines' => machines,
+    'fields' => !animals && !machines,
+    _ => true,
+  };
 }
 
 /// What each parcel is declared for in the chosen season.
@@ -139,6 +198,7 @@ class SchemesPage extends StatelessWidget {
             SeasonPicker(farm: farm),
             Text(t('scheme.note')),
             gap,
+            _SchemeSummary(farm: farm, declared: declared),
             if (farm.parcels.isEmpty)
               Text(t('fields.empty'), textAlign: TextAlign.center),
             for (final p in farm.parcels)
@@ -348,4 +408,48 @@ class _CertificateFormState extends State<CertificateForm> {
       ],
     ),
   );
+}
+
+/// How much of the land is declared for each eco-scheme this season.
+class _SchemeSummary extends StatelessWidget {
+  const _SchemeSummary({required this.farm, required this.declared});
+
+  final Farm farm;
+  final Map<String, Set<EcoScheme>> declared;
+
+  @override
+  Widget build(BuildContext context) {
+    final totals = <EcoScheme, (int, int)>{}; // parcels and ares
+    for (final p in farm.parcels) {
+      for (final s in declared[p.id] ?? const <EcoScheme>{}) {
+        final (count, area) = totals[s] ?? (0, 0);
+        totals[s] = (count + 1, area + p.area);
+      }
+    }
+    if (totals.isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            Text(
+              t('scheme.summary'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final e in totals.entries)
+              Text(
+                t('scheme.summary.line', {
+                  'name': t('scheme.${e.key.name}'),
+                  'count': e.value.$1,
+                  'area': formatHectares(e.value.$2),
+                }),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
