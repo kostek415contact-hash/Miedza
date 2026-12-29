@@ -2,7 +2,15 @@
 /// built from the events: nothing else is stored.
 library;
 
-enum Species { cattle, pigs }
+enum Species {
+  cattle,
+  pigs,
+  sheep,
+  goats;
+
+  /// Sheep and goats follow the same rules of the register.
+  bool get small => this == sheep || this == goats;
+}
 
 /// [opening] is what the herd held when the register was started here; it is
 /// already known to ARiMR. [census] is the pig count made twice a year.
@@ -31,6 +39,7 @@ class AnimalEvent {
     this.mother = '',
     this.note = '',
     this.restricted = false,
+    this.welfare = false,
     this.reported,
   });
 
@@ -46,6 +55,7 @@ class AnimalEvent {
         mother: j['mother'] as String? ?? '',
         note: j['note'] as String? ?? '',
         restricted: j['restricted'] as bool? ?? false,
+        welfare: j['welfare'] as bool? ?? false,
         reported: DateTime.tryParse(j['reported'] as String? ?? ''),
       );
 
@@ -68,6 +78,9 @@ class AnimalEvent {
   /// Pigs kept in an ASF restricted zone.
   final bool restricted;
 
+  /// The mother of a lamb or kid is covered by the welfare or aid payment.
+  final bool welfare;
+
   /// When the farmer marked it as sent to IRZplus.
   final DateTime? reported;
 
@@ -82,6 +95,7 @@ class AnimalEvent {
     mother: mother,
     note: note,
     restricted: restricted,
+    welfare: welfare,
     reported: when,
   );
 
@@ -95,16 +109,20 @@ class AnimalEvent {
     'mother': mother,
     'note': note,
     'restricted': restricted,
+    'welfare': welfare,
     'reported': reported == null ? null : _day(reported!),
   };
 
   /// The last day for the report, or null when there is nothing to send.
   /// Seven days; a calf from birth; piglets 37 days (and before they leave);
-  /// two days for pigs in a restricted zone, except births.
+  /// two days for pigs in a restricted zone, except births. A lamb or kid born
+  /// here has 180 days, 30 with the welfare payment; in both cases it has to be
+  /// reported before it leaves the holding, which the app cannot know ahead.
   DateTime? get reportBy {
     if (kind == AnimalKind.opening) return null;
     final days = switch ((species, kind)) {
       (Species.pigs, AnimalKind.birth) => 37,
+      (Species.sheep || Species.goats, AnimalKind.birth) => welfare ? 30 : 180,
       (Species.pigs, AnimalKind.census) => 7,
       (Species.pigs, _) when restricted => 2,
       _ => 7,
@@ -159,17 +177,20 @@ Map<String, AnimalEvent> cattlePresent(Iterable<AnimalEvent> events) {
   return out;
 }
 
-/// Heads of pigs now. A census sets the number.
-int pigsPresent(Iterable<AnimalEvent> events) {
+/// Heads of [species] now, for those counted by number. A census sets it.
+int headsPresent(Iterable<AnimalEvent> events, Species species) {
   var total = 0;
   for (final e in inOrder(events)) {
-    if (e.species != Species.pigs) continue;
+    if (e.species != species) continue;
     if (e.kind == AnimalKind.census) total = e.count;
     if (e.kind.adds) total += e.count;
     if (e.kind.removes) total -= e.count;
   }
   return total;
 }
+
+int pigsPresent(Iterable<AnimalEvent> events) =>
+    headsPresent(events, Species.pigs);
 
 /// The days by which the pig census of [year] has to be made and is not yet.
 List<DateTime> censusDue(Iterable<AnimalEvent> events, int year) {

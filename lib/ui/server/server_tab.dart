@@ -5,15 +5,17 @@ import '../../l10n/strings.dart';
 import '../security_page.dart';
 import '../widgets.dart';
 import 'new_server_page.dart';
-import 'pairing_page.dart';
 import 'server_common.dart';
 import 'server_state.dart';
 
 /// The server itself: does it run, how full it is, its copies and its log.
 class ServerTab extends StatefulWidget {
-  const ServerTab({super.key, required this.sync});
+  const ServerTab({super.key, required this.sync, this.wide = false});
 
   final Sync sync;
+
+  /// On a wide screen the copies are shown with the versions.
+  final bool wide;
 
   @override
   State<ServerTab> createState() => _ServerTabState();
@@ -23,26 +25,47 @@ class _ServerTabState extends State<ServerTab> with ServerState {
   @override
   Sync get sync => widget.sync;
 
-  Future<void> _restore(String file) async {
-    if (await sure(
-      context,
-      t('srv.restore.question', {'file': file}),
-      t('srv.restore'),
-    )) {
-      await act('restore', file: file);
-    }
-  }
+  void _log(List<Object?> lines) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => FractionallySizedBox(
+      heightFactor: 0.8,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: SelectableText(
+          lines.join('\n'),
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+        ),
+      ),
+    ),
+  );
 
   List<Widget> _state(Map<String, Object?> s) {
     num n(String key) => s[key] as num? ?? 0;
-    final backups = [
-      for (final b in s['backups'] as List? ?? const []) b as Map,
-    ];
+    final days = DateTime.now()
+        .difference(
+          DateTime.fromMillisecondsSinceEpoch(n('since').toInt() * 1000),
+        )
+        .inDays;
+    void open(Widget page) =>
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
     return [
       Panel(
-        title: t('srv.running', {'time': timeText(n('since'))}),
+        good: true,
+        title: t('srv.works'),
+        trailing: hint(
+          context,
+          days > 0
+              ? t('srv.for_days', {'days': days})
+              : t('srv.running', {'time': timeText(n('since'))}),
+        ),
         children: [
-          Text('${sync.server} · PocketBase ${s['pocketbase']}'),
+          hint(context, '${sync.server} · PocketBase ${s['pocketbase']}'),
+        ],
+      ),
+      Panel(
+        children: [
           line(t('srv.data'), sizeText(n('data') - n('files'))),
           line(t('srv.files'), sizeText(n('files'))),
           if (n('disk') > 0) ...[
@@ -55,57 +78,36 @@ class _ServerTabState extends State<ServerTab> with ServerState {
             ),
             LinearProgressIndicator(value: 1 - n('diskFree') / n('disk')),
           ],
-          Text(t('srv.as_of', {'time': timeText(n('at'))})),
+          hint(context, t('srv.as_of', {'time': timeText(n('at'))})),
         ],
       ),
+      if (!widget.wide) backupsPanel(s),
       Panel(
-        title: t('srv.backups'),
-        warn: backups.isEmpty,
+        title: t('srv.accounts.title'),
         children: [
-          Text(t(backups.isEmpty ? 'srv.no_backups' : 'srv.backups.about')),
-          for (final b in backups.take(14))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(timeText(b['time'] as num)),
-              subtitle: Text('${b['file']} · ${sizeText(b['size'] as num)}'),
-              trailing: TextButton(
-                onPressed: busy ? null : () => _restore('${b['file']}'),
-                child: Text(t('srv.restore')),
-              ),
-            ),
-          FilledButton(
-            onPressed: busy ? null : () => act('backup'),
-            child: Text(t('srv.backup_now')),
-          ),
-        ],
-      ),
-      Panel(
-        title: t('srv.log'),
-        children: [
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text(t('srv.log.show')),
-            children: [
-              SelectableText(
-                (s['log'] as List? ?? const []).join('\n'),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-              ),
-            ],
-          ),
+          line(sync.email, t('srv.owner')),
           OutlinedButton(
-            onPressed: busy ? null : () => act('restart'),
-            child: Text(t('srv.restart')),
+            onPressed: () => open(SecurityPage(sync: sync)),
+            child: Text(t('srv.accounts')),
           ),
         ],
       ),
+      side([
+        OutlinedButton(
+          onPressed: () => _log(s['log'] as List? ?? const []),
+          child: Text(t('srv.log')),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : () => act('restart'),
+          child: Text(t('srv.restart')),
+        ),
+      ]),
+      gap,
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    void open(Widget page) =>
-        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
     final s = state;
     return PageBody(
       children: [
@@ -127,23 +129,18 @@ class _ServerTabState extends State<ServerTab> with ServerState {
             child: Text(t('srv.refresh')),
           ),
           gap,
-          OutlinedButton(
-            onPressed: () => open(SecurityPage(sync: sync)),
-            child: Text(t('srv.accounts')),
-          ),
-          gap,
-          OutlinedButton.icon(
-            icon: const Icon(Icons.qr_code),
-            label: Text(t('pair.show')),
-            onPressed: () => open(PairingPage(sync: sync)),
-          ),
-          gap,
         ],
-        OutlinedButton.icon(
-          icon: const Icon(Icons.add),
-          label: Text(t('new.title')),
-          onPressed: () => open(NewServerPage(sync: sync)),
-        ),
+        // the wide layout has it in the menu
+        if (!widget.wide)
+          OutlinedButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => NewServerPage(sync: sync),
+              ),
+            ),
+            child: Text(t('new.open')),
+          ),
       ],
     );
   }

@@ -14,11 +14,19 @@ W tej kolejności:
 
 1. [x] Serwer w aplikacji: panel, aktualizacje, Proxmox, serwer na komputerze, parowanie QR (0.41.0). Do sprawdzenia na prawdziwym Proxmoxie, komputerze i telefonie.
 2. [x] Wygląd z makiet: Plan na dziś, kafle zwierząt, filtry terminów, normy prostym językiem, ekoschematy (0.41.0).
-3. [ ] Zwierzęta i integracje razem: kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy, plik GML, IRZplus, przykładowa faktura, wykaz nawozów.
+3. [ ] Zwierzęta i integracje razem:
+   - [x] kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy (0.42.0),
+   - [ ] plik GML, IRZplus, przykładowa faktura, wykaz nawozów (potrzebne pliki i konto).
 4. [ ] Token w magazynie kluczy na Linuksie i Windows.
-5. [ ] Przebudowa, przegląd modułowości i wydajności.
+5. [ ] Mapa i powierzchnie:
+   - odświeżanie ortofotomapy bez przycinania,
+   - po wejściu w mapę widać, gdzie są jakie uprawy,
+   - przy zaznaczaniu uprawy powierzchnia w arach lub hektarach, czytelna także dla małych upraw,
+   - sprawdzenie, czy uprawy zgadzają się z całą powierzchnią działki.
+6. [ ] Zasady na 2027, przebudowa, przegląd modułowości i wydajności oraz przegląd testów (braki i zaległości).
+7. [ ] Reszta z makiet serwera: zdjęcia tylko w sieci domowej, VPN, sprawdzanie aktualizacji przy starcie, aktualizacja PocketBase i poprawki w nocy, liczba trzymanych kopii, druga kopia poza serwerem, historia i cofanie operacji, wersja przy urządzeniu.
 
-Poza tą kolejnością: zasady na 2027 i asystent AI.
+Poza tą kolejnością: asystent AI.
 
 ### Lista szczegółowa
 

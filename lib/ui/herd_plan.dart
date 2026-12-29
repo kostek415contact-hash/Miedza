@@ -17,7 +17,20 @@ String animalLabel(Animal a) => a.name.isNotEmpty
     ? a.name
     : '${t('herd.kind.${a.kind.name}')} ${shortTag(a.tag)}';
 
-String speciesIcon(Species s) => s == Species.pigs ? 'pig' : 'cow';
+String speciesIcon(Species s) => switch (s) {
+  Species.cattle => 'cow',
+  Species.pigs => 'pig',
+  Species.sheep => 'sheep',
+  Species.goats => 'goat',
+};
+
+/// The name a new building gets, by who lives in it.
+String buildingKind(Species s) => switch (s) {
+  Species.cattle => 'herd.barn',
+  Species.pigs => 'herd.piggery',
+  Species.sheep => 'herd.sheepfold',
+  Species.goats => 'herd.goathouse',
+};
 
 String shortTag(String tag) =>
     tag.length > 6 ? tag.substring(tag.length - 4) : tag;
@@ -225,23 +238,16 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     final b =
         buildings.where((x) => x.id == _current).firstOrNull ??
         buildings.firstOrNull;
-    final add = Row(
+    final add = Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        for (final (species, key) in [
-          (Species.cattle, 'herd.add.barn'),
-          (Species.pigs, 'herd.add.piggery'),
-        ])
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: !(widget.farm.can('building'))
-                  ? const SizedBox()
-                  : OutlinedButton(
-                      onPressed: () => _edit(null, species),
-                      child: Text(t(key)),
-                    ),
+        if (widget.farm.can('building'))
+          for (final species in Species.values)
+            OutlinedButton(
+              onPressed: () => _edit(null, species),
+              child: Text('+ ${t(buildingKind(species))}'),
             ),
-          ),
       ],
     );
     if (b == null) {
@@ -507,7 +513,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
               'p$i',
               '${placeLabel('p$i')} · '
                   '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
-                  '/${b.penSize}',
+                  '/${b.capacity('p$i')}',
             ),
         ]),
       if (unplaced.isNotEmpty)
@@ -695,13 +701,14 @@ class _BuildingFormState extends State<BuildingForm> {
   Building? get old => widget.building;
   late final bool _cattle = widget.species == Species.cattle;
   late final _name = TextEditingController(
-    text: old?.name ?? t(_cattle ? 'herd.barn' : 'herd.piggery'),
+    text: old?.name ?? t(buildingKind(widget.species)),
   );
   late int _rows = old?.rows ?? (_cattle ? 1 : 0);
   late int _perRow = old?.perRow ?? 4;
   late int _crates = old?.crates ?? 0;
   late int _pens = old?.pens ?? 2;
   late int _penSize = old?.penSize ?? (_cattle ? 4 : 10);
+  late final Map<int, int> _penSizes = {...?old?.penSizes};
 
   @override
   void dispose() {
@@ -749,10 +756,34 @@ class _BuildingFormState extends State<BuildingForm> {
         if (_cattle) ...[
           _count('herd.building.rows', _rows, 0, 6, (v) => _rows = v),
           _count('herd.building.per_row', _perRow, 1, 40, (v) => _perRow = v),
-        ] else
+        ] else if (widget.species == Species.pigs)
           _count('herd.building.crates', _crates, 0, 40, (v) => _crates = v),
         _count('herd.building.pens', _pens, 0, 40, (v) => _pens = v),
         _count('herd.building.pen_size', _penSize, 1, 200, (v) => _penSize = v),
+        if (_pens > 0)
+          ExpansionTile(
+            title: Text(t('herd.building.own_sizes')),
+            children: [
+              for (var i = 0; i < _pens; i++)
+                ListTile(
+                  title: Text(placeLabel('p$i')),
+                  trailing: SizedBox(
+                    width: 90,
+                    child: TextFormField(
+                      key: ValueKey('pen $i'),
+                      initialValue: '${_penSizes[i] ?? ''}',
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(hintText: '$_penSize'),
+                      onChanged: (v) {
+                        final n = int.tryParse(v.trim()) ?? 0;
+                        n > 0 ? _penSizes[i] = n : _penSizes.remove(i);
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
         gap,
         if (widget.farm.can('building'))
           FilledButton(
@@ -760,15 +791,17 @@ class _BuildingFormState extends State<BuildingForm> {
               final name = _name.text.trim();
               final b = Building(
                 id: old?.id ?? Store.newId(),
-                name: name.isEmpty
-                    ? t(_cattle ? 'herd.barn' : 'herd.piggery')
-                    : name,
+                name: name.isEmpty ? t(buildingKind(widget.species)) : name,
                 species: widget.species,
                 rows: _rows,
                 perRow: _perRow,
                 crates: _crates,
                 pens: _pens,
                 penSize: _penSize,
+                penSizes: {
+                  for (final e in _penSizes.entries)
+                    if (e.key < _pens) e.key: e.value,
+                },
               );
               widget.farm.saveBuilding(b);
               Navigator.pop(context, b.id);

@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
-import 'changes_page.dart';
-import 'role_names.dart';
+import 'server/data_tab.dart';
+import 'server/new_server_page.dart';
 import 'server/pairing_page.dart';
+import 'server/pill_tabs.dart';
+import 'server/server_common.dart';
 import 'server/proxmox_tab.dart';
 import 'server/server_tab.dart';
 import 'server/versions_tab.dart';
-import 'widgets.dart';
 
 class SyncPage extends StatefulWidget {
   const SyncPage({super.key, required this.status});
@@ -52,7 +53,7 @@ class _SyncPageState extends State<SyncPage> {
     TextInputType? keyboard,
     bool hidden = false,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 4),
     child: TextField(
       controller: controller,
       keyboardType: keyboard,
@@ -63,57 +64,146 @@ class _SyncPageState extends State<SyncPage> {
     ),
   );
 
-  Widget _changes(BuildContext context) {
-    final farm = widget.status.sync.farm;
-    final count = farm.store.conflicts().length;
-    return OutlinedButton.icon(
-      icon: Icon(count > 0 ? Icons.warning_amber : Icons.history),
-      label: Text(
-        count > 0
-            ? t('changes.open_check', {'count': count})
-            : t('changes.open'),
-      ),
-      onPressed: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => ChangesPage(farm: farm)),
-        );
-        if (mounted) setState(() {});
-      },
-    );
-  }
+  static const _tabs = ['data', 'server', 'proxmox', 'versions'];
+
+  static const _sections = ['data', 'server', 'new', 'versions'];
+  int _section = 0;
+
+  /// The wide layout: the sections in a menu at the side.
+  Widget _wide(BuildContext context) => ListenableBuilder(
+    listenable: widget.status,
+    builder: (context, _) {
+      final colors = Theme.of(context).colorScheme;
+      final sync = widget.status.sync;
+      final key = _sections[_section];
+      return Scaffold(
+        body: Row(
+          children: [
+            Container(
+              width: 220,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow,
+                border: Border(right: BorderSide(color: colors.outlineVariant)),
+              ),
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 4,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                    child: Text(
+                      'Miedza',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                  for (var i = 0; i < _sections.length; i++)
+                    Material(
+                      color: i == _section
+                          ? colors.primary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        title: Text(
+                          t('side.${_sections[i]}'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: i == _section
+                                ? colors.onPrimary
+                                : colors.onSurface,
+                          ),
+                        ),
+                        onTap: () => setState(() => _section = i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Scaffold(
+                appBar: AppBar(title: Text(t('side.$key'))),
+                body: switch (key) {
+                  'data' => DataTab(
+                    status: widget.status,
+                    login: _loginForm,
+                    wide: true,
+                  ),
+                  'server' => Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: ServerTab(
+                          key: ValueKey('s${sync.email}'),
+                          sync: sync,
+                          wide: true,
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: ProxmoxTab(sync: sync, wide: true),
+                      ),
+                    ],
+                  ),
+                  'new' => NewServerPage(sync: sync, embedded: true),
+                  _ => VersionsTab(
+                    key: ValueKey('v${sync.email}'),
+                    sync: sync,
+                    wide: true,
+                  ),
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(t('sync.title')),
-        bottom: TabBar(
-          tabs: [
-            for (final key in ['data', 'server', 'proxmox', 'versions'])
-              Tab(text: t('hub.$key')),
-          ],
-        ),
-      ),
-      body: ListenableBuilder(
-        listenable: widget.status,
-        builder: (context, _) => TabBarView(
-          children: [
-            _data(),
-            // a new account means a new server to ask
-            ServerTab(
-              key: ValueKey('s${widget.status.sync.email}'),
-              sync: widget.status.sync,
+  Widget build(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= wideLayout
+      ? _wide(context)
+      : _narrow(context);
+
+  Widget _narrow(BuildContext context) => DefaultTabController(
+    length: _tabs.length,
+    child: Builder(
+      builder: (context) {
+        final controller = DefaultTabController.of(context);
+        return ListenableBuilder(
+          listenable: Listenable.merge([controller, widget.status]),
+          builder: (context, _) => Scaffold(
+            appBar: AppBar(
+              title: Text(t('hub.title.${_tabs[controller.index]}')),
+              bottom: PillTabs(
+                labels: [for (final key in _tabs) t('hub.$key')],
+                selected: controller.index,
+                onSelected: controller.animateTo,
+              ),
             ),
-            ProxmoxTab(sync: widget.status.sync),
-            VersionsTab(
-              key: ValueKey('v${widget.status.sync.email}'),
-              sync: widget.status.sync,
+            body: TabBarView(
+              children: [
+                DataTab(status: widget.status, login: _loginForm),
+                // a new account means a new server to ask
+                ServerTab(
+                  key: ValueKey('s${widget.status.sync.email}'),
+                  sync: widget.status.sync,
+                ),
+                ProxmoxTab(sync: widget.status.sync),
+                VersionsTab(
+                  key: ValueKey('v${widget.status.sync.email}'),
+                  sync: widget.status.sync,
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     ),
   );
 
@@ -129,74 +219,29 @@ class _SyncPageState extends State<SyncPage> {
     _email.text = found.email;
   }
 
-  Widget _data() => ListenableBuilder(
-    listenable: widget.status,
-    builder: (context, _) {
-      final status = widget.status, sync = status.sync;
-      final last = DateTime.tryParse(sync.lastSync);
-      final message = status.message;
-      return PageBody(
-        children: [
-          Text(t('sync.about')),
-          gap,
-          if (sync.loggedIn) ...[
-            Text(
-              t('sync.account', {'email': sync.email, 'server': sync.server}),
-            ),
-            if (!sync.isOwner)
-              Text(
-                ['viewer', 'blocked'].contains(sync.role)
-                    ? t('role.about.${sync.role}')
-                    : t('role.about.custom', {'role': roleName(sync.role)}),
-              ),
-            Text(
-              last == null
-                  ? t('sync.never')
-                  : t('sync.last', {
-                      'date': formatDate(last),
-                      'time':
-                          '${last.hour}:'
-                          '${last.minute.toString().padLeft(2, '0')}',
-                    }),
-            ),
-            gap,
-            FilledButton(
-              onPressed: status.busy ? null : status.now,
-              child: Text(t('sync.now')),
-            ),
-            gap,
-            OutlinedButton(
-              onPressed: status.busy ? null : status.logout,
-              child: Text(t('sync.logout')),
-            ),
-          ] else ...[
-            if (canScan) ...[
-              OutlinedButton.icon(
-                icon: const Icon(Icons.qr_code_scanner),
-                label: Text(t('pair.scan')),
-                onPressed: status.busy ? null : _scan,
-              ),
-              gap,
-            ],
-            _field(_server, 'sync.server', keyboard: TextInputType.url),
-            _field(_email, 'sync.email', keyboard: TextInputType.emailAddress),
-            _field(_password, 'sync.password', hidden: true),
-            FilledButton(
-              onPressed: status.busy ? null : _login,
-              child: Text(t('sync.login')),
-            ),
-            gap,
-            OutlinedButton(
-              onPressed: status.busy ? null : _create,
-              child: Text(t('sync.create')),
-            ),
-          ],
-          if (status.busy) ...[gap, const LinearProgressIndicator()],
-          if (message != null) ...[gap, Text(t(message.key, message.args))],
-          gap,
-          _changes(context),
-        ],
-      );
-    },
-  );
+  List<Widget> _loginForm() => [
+    Panel(
+      title: t('sync.title'),
+      children: [
+        Text(t('sync.about')),
+        if (canScan)
+          OutlinedButton.icon(
+            icon: const Icon(Icons.qr_code_scanner),
+            label: Text(t('pair.scan')),
+            onPressed: widget.status.busy ? null : _scan,
+          ),
+        _field(_server, 'sync.server', keyboard: TextInputType.url),
+        _field(_email, 'sync.email', keyboard: TextInputType.emailAddress),
+        _field(_password, 'sync.password', hidden: true),
+        FilledButton(
+          onPressed: widget.status.busy ? null : _login,
+          child: Text(t('sync.login')),
+        ),
+        OutlinedButton(
+          onPressed: widget.status.busy ? null : _create,
+          child: Text(t('sync.create')),
+        ),
+      ],
+    ),
+  ];
 }

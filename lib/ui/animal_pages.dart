@@ -1,11 +1,16 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/animals.dart';
+import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
+import 'herd_extras.dart';
 import 'herd_plan.dart';
+import 'records_page.dart';
 import 'widgets.dart';
 
 void _open(BuildContext context, Widget page) =>
@@ -13,7 +18,8 @@ void _open(BuildContext context, Widget page) =>
 
 /// One line that names an event.
 String animalTitle(AnimalEvent e) =>
-    '${t('animal.kind.${e.kind.name}')} · ${e.species == Species.cattle ? e.tag : t('animal.heads', {'count': e.count})}';
+    '${t('animal.kind.${e.kind.name}')} · '
+    '${e.species == Species.cattle ? e.tag : '${t('animal.${e.species.name}')}, ${t('animal.heads', {'count': e.count})}'}';
 
 class AnimalsPage extends StatelessWidget {
   const AnimalsPage({super.key, required this.farm});
@@ -50,10 +56,15 @@ class AnimalsPage extends StatelessWidget {
         body: PageBody(
           children: [
             Text(
-              t('animal.summary', {
-                'cattle': cattle.length,
-                'pigs': pigsPresent(events),
-              }),
+              [
+                t('animal.summary', {
+                  'cattle': cattle.length,
+                  'pigs': pigsPresent(events),
+                }),
+                for (final s in [Species.sheep, Species.goats])
+                  if (headsPresent(events, s) > 0)
+                    '${t('animal.${s.name}')}: ${headsPresent(events, s)}',
+              ].join(' · '),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             gap,
@@ -70,6 +81,47 @@ class AnimalsPage extends StatelessWidget {
                 onPressed: () => _open(context, AnimalForm(farm: farm)),
                 child: Text(t('animal.add')),
               ),
+            gap,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (farm.sees('feeding'))
+                  OutlinedButton(
+                    onPressed: () => _open(context, FeedingPage(farm: farm)),
+                    child: Text(t('feed.title')),
+                  ),
+                OutlinedButton(
+                  onPressed: () => _open(context, HerdDaysPage(farm: farm)),
+                  child: Text(t('herd.days.title')),
+                ),
+                OutlinedButton(
+                  onPressed: () => saveToFile(
+                    context,
+                    'zdarzenia-zwierzat.csv',
+                    utf8.encode(
+                      animalEventsCsv(events, t('csv.events').split('|'), t),
+                    ),
+                  ),
+                  child: Text(t('herd.export.events')),
+                ),
+                OutlinedButton(
+                  onPressed: () => saveToFile(
+                    context,
+                    'zwierzeta.csv',
+                    utf8.encode(
+                      animalsCsv(
+                        farm.animals,
+                        farm.buildings,
+                        t('csv.animals').split('|'),
+                        t,
+                      ),
+                    ),
+                  ),
+                  child: Text(t('herd.export.animals')),
+                ),
+              ],
+            ),
             gap,
             Text(t('animal.note')),
             if (waiting.isNotEmpty) head(t('animal.waiting')),
@@ -145,6 +197,7 @@ class _AnimalFormState extends State<AnimalForm> {
   late Species _species =
       old?.species ??
       (_all.isEmpty ? Species.cattle : inOrder(_all).last.species);
+  late bool _welfare = old?.welfare ?? false;
   late AnimalKind _kind = old?.kind ?? AnimalKind.birth;
   late DateTime _date = old?.date ?? widget.farm.today;
   late bool? _female = old?.female;
@@ -174,6 +227,7 @@ class _AnimalFormState extends State<AnimalForm> {
     final cattle = _species == Species.cattle;
     final tag = cattle ? cleanTag(_tag.text) : '';
     final count = cattle ? 1 : int.tryParse(_count.text.trim()) ?? -1;
+    final pig = _species == Species.pigs;
     final others = _all.where((e) => e.id != old?.id);
     final here = cattlePresent(others);
     setState(() {
@@ -191,7 +245,7 @@ class _AnimalFormState extends State<AnimalForm> {
     if (_tagError != null || _countError != null) return;
     final missing = cattle
         ? _kind.removes && !here.containsKey(tag)
-        : _kind.removes && count > pigsPresent(others);
+        : _kind.removes && count > headsPresent(others, _species);
     if (missing &&
         !await confirm(
           context,
@@ -215,7 +269,8 @@ class _AnimalFormState extends State<AnimalForm> {
             ? cleanTag(_mother.text)
             : '',
         note: _note.text.trim(),
-        restricted: !cattle && _restricted,
+        restricted: pig && _restricted,
+        welfare: _species.small && _kind == AnimalKind.birth && _welfare,
         reported: old?.reported,
       ),
     );
@@ -230,15 +285,11 @@ class _AnimalFormState extends State<AnimalForm> {
       appBar: AppBar(title: Text(t('animal.add'))),
       body: PageBody(
         children: [
-          SegmentedButton<Species>(
-            segments: [
-              for (final s in Species.values)
-                ButtonSegment(value: s, label: Text(t('animal.${s.name}'))),
-            ],
-            selected: {_species},
-            onSelectionChanged: (v) => setState(() {
-              _species = v.first;
-              if (cattle == false && _kind == AnimalKind.census) {
+          SpeciesPicker(
+            value: _species,
+            onChanged: (s) => setState(() {
+              _species = s;
+              if (s != Species.pigs && _kind == AnimalKind.census) {
                 _kind = AnimalKind.birth;
               }
             }),
@@ -251,7 +302,7 @@ class _AnimalFormState extends State<AnimalForm> {
             decoration: InputDecoration(labelText: t('animal.kind')),
             items: [
               for (final k in AnimalKind.values)
-                if (!cattle || k != AnimalKind.census)
+                if (_species == Species.pigs || k != AnimalKind.census)
                   DropdownMenuItem(
                     value: k,
                     child: Text(t('animal.kind.${k.name}')),
@@ -313,12 +364,22 @@ class _AnimalFormState extends State<AnimalForm> {
                 errorText: _countError,
               ),
             ),
-            SwitchListTile(
-              title: Text(t('animal.restricted')),
-              subtitle: Text(t('animal.restricted_note')),
-              value: _restricted,
-              onChanged: (v) => setState(() => _restricted = v),
-            ),
+            if (_species == Species.pigs)
+              SwitchListTile(
+                title: Text(t('animal.restricted')),
+                subtitle: Text(t('animal.restricted_note')),
+                value: _restricted,
+                onChanged: (v) => setState(() => _restricted = v),
+              ),
+            if (_species.small && _kind == AnimalKind.birth) ...[
+              SwitchListTile(
+                title: Text(t('animal.welfare')),
+                subtitle: Text(t('animal.welfare_note')),
+                value: _welfare,
+                onChanged: (v) => setState(() => _welfare = v),
+              ),
+              Text(t('animal.small_birth_note')),
+            ],
           ],
           gap,
           TextField(

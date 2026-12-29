@@ -24,6 +24,8 @@ const syncedKinds = {
   'building',
   'animal',
   'vet_treatment',
+  'herd_rule',
+  'feeding',
   'document',
   'machine',
   'note',
@@ -84,7 +86,13 @@ Map<String, String> _grantRow(String role, String kind) => {
 
 const roleAreas = <String, List<String>>{
   'field': ['treatment', 'fertilisation', 'work', 'other_use'],
-  'animals': ['animal', 'animal_event', 'vet_treatment'],
+  'animals': [
+    'animal',
+    'animal_event',
+    'vet_treatment',
+    'herd_rule',
+    'feeding',
+  ],
   'buildings': ['building'],
   'parcels': ['parcel', 'crop'],
   'plans': ['fert_plan', 'rotation_rule', 'soil_test'],

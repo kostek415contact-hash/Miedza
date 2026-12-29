@@ -3,6 +3,7 @@
 library;
 
 import 'business.dart';
+import 'herd.dart';
 import 'export.dart';
 import 'field_work.dart';
 import 'models.dart';
@@ -20,6 +21,8 @@ List<Use> uses({
   required Iterable<OtherUse> otherUses,
   required Iterable<Work> works,
   required Iterable<Crop> crops,
+  Iterable<Treating> treatings = const [],
+  Iterable<Feeding> feedings = const [],
 }) {
   final out = <Use>[];
   void add(
@@ -63,6 +66,12 @@ List<Use> uses({
     );
   }
 
+  for (final x in treatings) {
+    add(Category.medicine, x.drug, x.amount, x.unit, x.date, '');
+  }
+  for (final f in feedings) {
+    add(Category.feed, f.name, f.quantity, f.unit, f.date, '');
+  }
   for (final t in treatments) {
     for (final p in t.products) {
       perHectare(

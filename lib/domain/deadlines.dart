@@ -1,3 +1,4 @@
+import '../l10n/strings.dart';
 import 'animals.dart';
 import 'calls.dart';
 import 'field_work.dart';
@@ -155,7 +156,10 @@ List<Deadline> deadlines({
     for (final e in animals)
       if (e.reported == null && e.reportBy != null)
         Deadline(e.reportBy!, 'due.report', {
-          'name': e.species == Species.cattle ? e.tag : '${e.count} szt. świń',
+          'name': e.species == Species.cattle
+              ? e.tag
+              : '${t('animal.${e.species.name}')}, '
+                    '${t('animal.heads', {'count': e.count})}',
         }),
   ]..sort((a, b) => a.date.compareTo(b.date));
 }

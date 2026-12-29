@@ -150,6 +150,38 @@ class Paper {
   };
 }
 
+/// Feed taken from the warehouse.
+class Feeding {
+  const Feeding({
+    required this.id,
+    required this.date,
+    required this.name,
+    required this.quantity,
+    this.unit = 'kg',
+  });
+
+  factory Feeding.fromJson(String id, Map<String, Object?> j) => Feeding(
+    id: id,
+    date: DateTime.parse(j['date'] as String),
+    name: j['name'] as String? ?? '',
+    quantity: (j['quantity'] as num?)?.toDouble() ?? 0,
+    unit: j['unit'] as String? ?? 'kg',
+  );
+
+  final String id;
+  final DateTime date;
+  final String name;
+  final double quantity;
+  final String unit;
+
+  Map<String, Object?> toJson() => {
+    'date': _day(date),
+    'name': name,
+    'quantity': quantity,
+    'unit': unit,
+  };
+}
+
 typedef ServiceEntry = ({DateTime date, String text});
 
 class Machine {

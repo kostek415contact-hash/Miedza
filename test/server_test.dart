@@ -9,6 +9,7 @@ import 'package:miedza/data/sync.dart';
 import 'package:miedza/data/sync_status.dart';
 import 'package:miedza/ui/server/new_server_page.dart';
 import 'package:miedza/ui/server/pairing_page.dart';
+import 'package:miedza/ui/server/pill_tabs.dart';
 import 'package:miedza/ui/sync_page.dart';
 
 void main() {
@@ -43,7 +44,9 @@ void main() {
     final status = SyncStatus(Sync(farm), idle: () => true);
     await tester.pumpWidget(MaterialApp(home: SyncPage(status: status)));
     for (final tab in ['Serwer', 'Proxmox', 'Wersje', 'Dane']) {
-      await tester.tap(find.widgetWithText(Tab, tab));
+      await tester.tap(
+        find.descendant(of: find.byType(PillTabs), matching: find.text(tab)),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }

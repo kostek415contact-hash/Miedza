@@ -76,6 +76,8 @@ Set<Species> speciesOf(String animal) {
     if (RegExp('bydł|bydl|krow|cielę|cielet|jałów').hasMatch(a)) Species.cattle,
     if (RegExp('świni|świń|prosi|tucznik|locha|lochy').hasMatch(a))
       Species.pigs,
+    if (RegExp('owc|owiec|jagni|jagnię').hasMatch(a)) Species.sheep,
+    if (RegExp('koz[aąyom]|kóz|koźl|koziol|kozioł').hasMatch(a)) Species.goats,
   };
 }
 

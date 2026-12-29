@@ -7,15 +7,16 @@ import '../../data/device_security.dart';
 import '../../data/proxmox.dart';
 import '../../data/sync.dart';
 import '../../l10n/strings.dart';
-import '../widgets.dart';
+import '../widgets.dart' show gap;
 import 'server_common.dart';
 
 /// Start, stop, resources and snapshots of the container on Proxmox. The API
 /// token stays on this device.
 class ProxmoxTab extends StatefulWidget {
-  const ProxmoxTab({super.key, required this.sync});
+  const ProxmoxTab({super.key, required this.sync, this.wide = false});
 
   final Sync sync;
+  final bool wide;
 
   @override
   State<ProxmoxTab> createState() => _ProxmoxTabState();
@@ -211,9 +212,21 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
   List<Widget> _container(PveContainer c) {
     num n(String key) => _status[key] as num? ?? 0;
     final running = _status['status'] == 'running';
+    Widget power(String key, VoidCallback? onPressed) => OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      onPressed: onPressed,
+      child: Text(t(key), maxLines: 1),
+    );
     return [
       Panel(
+        good: true,
         title: t('pve.container', {'id': c.id, 'name': c.name}),
+        trailing: Text(
+          t(running ? 'pve.running' : 'pve.stopped'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         children: [
           if (_all.length > 1)
             DropdownButtonFormField<int>(
@@ -228,39 +241,39 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
               ],
               onChanged: _busy ? null : (v) => _run(() => _load(v)),
             ),
-          Text('${t(running ? 'pve.running' : 'pve.stopped')} · ${c.node}'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: _busy || running
-                    ? null
-                    : () => _change(() => _api!.power(c, 'start')),
-                child: Text(t('pve.start')),
-              ),
-              OutlinedButton(
-                onPressed: _busy || !running
-                    ? null
-                    : () => _ask(
-                        t('pve.reboot.question'),
-                        t('pve.reboot'),
-                        () => _api!.power(c, 'reboot'),
-                      ),
-                child: Text(t('pve.reboot')),
-              ),
-              OutlinedButton(
-                onPressed: _busy || !running
-                    ? null
-                    : () => _ask(
-                        t('pve.shutdown.question'),
-                        t('pve.shutdown'),
-                        () => _api!.power(c, 'shutdown'),
-                      ),
-                child: Text(t('pve.shutdown')),
-              ),
-            ],
-          ),
+          hint(context, c.node),
+          side([
+            power(
+              'pve.start',
+              _busy || running
+                  ? null
+                  : () => _change(() => _api!.power(c, 'start')),
+            ),
+            power(
+              'pve.reboot',
+              _busy || !running
+                  ? null
+                  : () => _ask(
+                      t('pve.reboot.question'),
+                      t('pve.reboot'),
+                      () => _api!.power(c, 'reboot'),
+                    ),
+            ),
+            power(
+              'pve.shutdown',
+              _busy || !running
+                  ? null
+                  : () => _ask(
+                      t('pve.shutdown.question'),
+                      t('pve.shutdown'),
+                      () => _api!.power(c, 'shutdown'),
+                    ),
+            ),
+          ]),
+        ],
+      ),
+      Panel(
+        children: [
           _meter(
             t('pve.cpu'),
             n('cpu'),
@@ -279,7 +292,7 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
             n('maxdisk'),
             '${sizeText(n('disk'))} / ${sizeText(n('maxdisk'))}',
           ),
-          TextButton(
+          OutlinedButton(
             onPressed: _busy ? null : _resources,
             child: Text(t('pve.resize')),
           ),
@@ -288,80 +301,112 @@ class _ProxmoxTabState extends State<ProxmoxTab> {
       Panel(
         title: t('pve.snapshots'),
         children: [
-          for (final s in _snapshots)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: Text(s.name),
-              subtitle: s.time == 0 ? null : Text(timeText(s.time)),
-              trailing: TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => _ask(
-                        t('pve.rollback.question', {'name': s.name}),
-                        t('pve.rollback'),
-                        () => _api!.rollback(c, s.name),
-                      ),
-                child: Text(t('pve.rollback')),
-              ),
+          for (final s in _snapshots.take(5))
+            line(s.name, s.time == 0 ? '' : timeText(s.time)),
+          side([
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () {
+                      final now = DateTime.now();
+                      String two(int v) => '$v'.padLeft(2, '0');
+                      final name =
+                          'miedza-${now.year}${two(now.month)}'
+                          '${two(now.day)}-${two(now.hour)}'
+                          '${two(now.minute)}${two(now.second)}';
+                      _change(() => _api!.snapshot(c, name));
+                    },
+              child: Text(t('pve.snapshot')),
             ),
-          FilledButton(
-            onPressed: _busy
-                ? null
-                : () {
-                    final now = DateTime.now();
-                    String two(int v) => '$v'.padLeft(2, '0');
-                    final name =
-                        'miedza-${now.year}${two(now.month)}${two(now.day)}-'
-                        '${two(now.hour)}${two(now.minute)}${two(now.second)}';
-                    _change(() => _api!.snapshot(c, name));
-                  },
-            child: Text(t('pve.snapshot')),
-          ),
+            OutlinedButton(
+              onPressed: _busy || _snapshots.isEmpty
+                  ? null
+                  : () async {
+                      final name = await choose<String>(
+                        context,
+                        t('pve.rollback.pick'),
+                        [
+                          for (final s in _snapshots)
+                            (
+                              value: s.name,
+                              label: s.name,
+                              detail: s.time == 0 ? null : timeText(s.time),
+                            ),
+                        ],
+                      );
+                      if (name == null || !mounted) return;
+                      await _ask(
+                        t('pve.rollback.question', {'name': name}),
+                        t('pve.rollback'),
+                        () => _api!.rollback(c, name),
+                      );
+                    },
+              child: Text(t('pve.rollback.more')),
+            ),
+          ]),
+          hint(context, t('pve.rollback.note')),
         ],
       ),
     ];
   }
 
   @override
-  Widget build(BuildContext context) => PageBody(
-    children: [
-      if (_chosen != null) ..._container(_chosen!),
-      if (_chosen == null)
-        Panel(
-          title: t('pve.connect'),
-          children: [
-            Text(t('pve.about')),
-            TextField(
-              controller: _host,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: t('pve.host')),
-            ),
-            TextField(
-              controller: _token,
-              obscureText: true,
-              autocorrect: false,
-              decoration: InputDecoration(labelText: t('pve.token')),
-            ),
-            FilledButton(
-              onPressed: _busy ? null : _connect,
-              child: Text(t('pve.connect')),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) {
+    final cards = _chosen == null ? const <Widget>[] : _container(_chosen!);
+    final below = [
       if (_busy) ...[const LinearProgressIndicator(), gap],
       if (_message != null) ...[Text(_message!), gap],
       if (_chosen != null)
-        TextButton(
-          onPressed: _busy
-              ? null
-              : () => setState(() {
-                  sync.farm.store.setLocal('proxmox', '');
-                  _chosen = null;
-                  _api = null;
-                }),
-          child: Text(t('pve.forget')),
+        Panel(
+          warn: true,
+          title: t('pve.access'),
+          children: [
+            Text(t('pve.access.about')),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      sync.farm.store.setLocal('proxmox', '');
+                      _chosen = null;
+                      _api = null;
+                    }),
+              child: Text(t('pve.forget')),
+            ),
+          ],
         ),
-    ],
-  );
+    ];
+    return Columns(
+      wide: widget.wide,
+      columns: [
+        [
+          // the snapshots are the last card: a column of their own when wide
+          ...cards.take(cards.isEmpty ? 0 : cards.length - 1),
+          if (_chosen == null)
+            Panel(
+              title: t('pve.connect'),
+              children: [
+                Text(t('pve.about')),
+                TextField(
+                  controller: _host,
+                  autocorrect: false,
+                  decoration: InputDecoration(labelText: t('pve.host')),
+                ),
+                TextField(
+                  controller: _token,
+                  obscureText: true,
+                  autocorrect: false,
+                  decoration: InputDecoration(labelText: t('pve.token')),
+                ),
+                FilledButton(
+                  onPressed: _busy ? null : _connect,
+                  child: Text(t('pve.connect')),
+                ),
+              ],
+            ),
+          if (widget.wide) ...below,
+        ],
+        [if (cards.isNotEmpty) cards.last, if (!widget.wide) ...below],
+      ],
+    );
+  }
 }

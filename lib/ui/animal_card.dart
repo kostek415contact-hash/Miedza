@@ -6,6 +6,8 @@ import '../data/store.dart';
 import '../data/vet_register.dart';
 import '../domain/animals.dart';
 import '../domain/autofill.dart';
+import '../domain/business.dart';
+import '../domain/field_work.dart';
 import '../domain/herd.dart';
 import '../domain/vet.dart';
 import '../l10n/strings.dart';
@@ -100,7 +102,7 @@ class AnimalCardPage extends StatelessWidget {
     );
     Widget head(String key) =>
         Text(t(key), style: Theme.of(context).textTheme.titleMedium);
-    final plan = breedingPlan(a, farm.today);
+    final plan = breedingPlan(a, farm.today, farm.herdDays(a.kind.species));
     return [
       box([
         row('herd.field.kind', t('herd.kind.${a.kind.name}')),
@@ -144,10 +146,7 @@ class AnimalCardPage extends StatelessWidget {
           if (a.heat case final d?) row('herd.field.heat', formatDate(d)),
           if (a.bred case final d?) row('herd.field.bred', formatDate(d)),
           if (a.calved case final d?)
-            row(
-              pig ? 'herd.field.farrowed' : 'herd.field.calved',
-              formatDate(d),
-            ),
+            row('herd.field.gave_birth.${a.kind.species.name}', formatDate(d)),
           for (final e in plan) row('herd.next.${e.what}', formatDate(e.date)),
           Text(t('herd.estimate')),
           gap,
@@ -159,7 +158,7 @@ class AnimalCardPage extends StatelessWidget {
                 for (final (label, field) in [
                   ('herd.field.heat', 'heat'),
                   ('herd.field.bred', 'bred'),
-                  (pig ? 'herd.farrowed' : 'herd.calved', 'calved'),
+                  ('herd.gave_birth.${a.kind.species.name}', 'calved'),
                 ])
                   OutlinedButton(
                     onPressed: () async {
@@ -173,7 +172,7 @@ class AnimalCardPage extends StatelessWidget {
                           'calved': null,
                           field: iso,
                           if (field == 'calved')
-                            'kind': (pig ? HerdKind.sow : HerdKind.cow).name,
+                            'kind': HerdKind.mother(a.kind.species).name,
                         }),
                       );
                     },
@@ -318,11 +317,7 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
     if (_cattle && old == null && widget.farm.animals.any((a) => a.id == tag)) {
       return setState(() => _error = t('herd.tag.taken'));
     }
-    final female = switch (_kind) {
-      HerdKind.cow || HerdKind.heifer || HerdKind.sow || HerdKind.gilt => true,
-      HerdKind.bull || HerdKind.boar => false,
-      _ => _female,
-    };
+    final female = _kind.female ?? _female;
     final base = old ?? Animal(id: _cattle ? tag : Store.newId(), kind: _kind);
     widget.farm.saveAnimal(
       base.change({
@@ -359,7 +354,11 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
           enabled: !(_cattle && old != null),
           textCapitalization: TextCapitalization.characters,
           decoration: InputDecoration(
-            labelText: t(_cattle ? 'animal.tag' : 'herd.field.own_number'),
+            labelText: t(
+              widget.species == Species.pigs
+                  ? 'herd.field.own_number'
+                  : 'animal.tag',
+            ),
             errorText: _error,
           ),
         ),
@@ -378,7 +377,7 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
           ),
           gap,
         ],
-        if (_kind == HerdKind.calf) ...[
+        if (_kind.young) ...[
           SegmentedButton<bool>(
             emptySelectionAllowed: true,
             segments: [
@@ -436,7 +435,9 @@ class TreatingForm extends StatefulWidget {
 
 class _TreatingFormState extends State<TreatingForm> {
   Animal get animal => widget.animal;
-  late final bool _cattle = animal.kind.species == Species.cattle;
+  late final bool _milked = animal.kind.species != Species.pigs;
+  final _amount = TextEditingController();
+  String _unit = 'ml';
   late final List<Treating> _earlier = widget.farm.treatings;
   late final List<Animal> _mates = [
     if (animal.place.startsWith('p'))
@@ -470,12 +471,12 @@ class _TreatingFormState extends State<TreatingForm> {
   /// Common ailments of the species, after the ones written before.
   List<String> get _ailments => {
     ...suggestions(_earlier.map((x) => x.what)),
-    ...t(_cattle ? 'herd.ailments.cattle' : 'herd.ailments.pigs').split('|'),
+    ...t('herd.ailments.${animal.kind.species.name}').split('|'),
   }.toList();
 
   @override
   void dispose() {
-    for (final c in [_what, _drug, _days, _meat, _milk, _vet]) {
+    for (final c in [_what, _drug, _days, _meat, _milk, _vet, _amount]) {
       c.dispose();
     }
     super.dispose();
@@ -541,8 +542,10 @@ class _TreatingFormState extends State<TreatingForm> {
     drug: _drug.text.trim(),
     days: _int(_days) < 1 ? 1 : _int(_days),
     meatDays: _int(_meat),
-    milkHours: _cattle ? _int(_milk) : 0,
+    milkHours: _milked ? _int(_milk) : 0,
     vet: _vet.text.trim(),
+    amount: positive(_amount.text) ?? 0,
+    unit: _unit,
   );
 
   void _save() {
@@ -607,7 +610,10 @@ class _TreatingFormState extends State<TreatingForm> {
           SuggestField(
             controller: _drug,
             label: t('herd.health.drug'),
-            options: suggestions(_earlier.map((x) => x.drug)),
+            options: {
+              ...suggestions(_earlier.map((x) => x.drug)),
+              ...widget.farm.stockNames(Category.medicine),
+            }.toList(),
             search: (typed) => typed.length < 2
                 ? const []
                 : [
@@ -660,7 +666,34 @@ class _TreatingFormState extends State<TreatingForm> {
           gap,
           _numberField(_meat, 'herd.health.meat'),
           gap,
-          if (_cattle) ...[_numberField(_milk, 'herd.health.milk'), gap],
+          if (_milked) ...[_numberField(_milk, 'herd.health.milk'), gap],
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: t('herd.health.amount'),
+                    helperText: t('herd.health.amount_hint'),
+                    helperMaxLines: 2,
+                  ),
+                ),
+              ),
+              DropdownButton<String>(
+                value: _unit,
+                items: [
+                  for (final u in ['ml', 'l', 'g', 'kg', 'pcs'])
+                    DropdownMenuItem(value: u, child: Text(t('unit.$u'))),
+                ],
+                onChanged: (v) => setState(() => _unit = v!),
+              ),
+            ],
+          ),
+          gap,
           SuggestField(
             controller: _vet,
             label: t('herd.health.vet'),
@@ -717,7 +750,8 @@ class _LeaveFormState extends State<LeaveForm> {
   }
 
   void _save() {
-    final cattle = animal.kind.species == Species.cattle;
+    // pigs are counted by number, the others are known by their ear tags
+    final tagged = animal.kind.species != Species.pigs;
     final typed = int.tryParse(_count.text.trim()) ?? animal.count;
     widget.farm.removeAnimal(
       animal,
@@ -726,7 +760,7 @@ class _LeaveFormState extends State<LeaveForm> {
         species: animal.kind.species,
         kind: widget.kind,
         date: _date,
-        tag: cattle ? animal.tag : '',
+        tag: tagged ? animal.tag : '',
         count: animal.kind.group ? typed.clamp(1, animal.count) : 1,
         note: _note.text.trim(),
       ),

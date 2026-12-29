@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.42.0
+
+- Ekrany synchronizacji i serwera wyglądają jak na makietach: zakładki jako przyciski, kolorowe karty, a na komputerze menu z boku i kolumny.
+- Nowy serwer: konto właściciela zakładasz na tym samym ekranie.
+- Owce i kozy obok bydła i świń, z własnymi terminami zgłoszeń.
+- Własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie) i pojemność kojców.
+- Leki z ilością oraz zużycie paszy schodzą z magazynu.
+- Eksport zwierząt i zdarzeń do CSV.
+- Poprawione normy: spis dotyczy świń, nie owiec.
+
 ## 0.41.0
 
 - Panel serwera w aplikacji: stan, dysk, kopie i przywracanie, dziennik, ponowne uruchomienie, poprawki systemu. Na starszym serwerze trzeba raz uruchomić `serwer.sh`.

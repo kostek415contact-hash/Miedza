@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 import '../domain/accounts.dart';
 import '../domain/animals.dart';
@@ -299,6 +299,8 @@ class Farm extends ChangeNotifier {
     treatments: treatments,
     fertilisations: fertilisations,
     otherUses: otherUses,
+    treatings: treatings,
+    feedings: feedings,
     works: [
       for (final e in store.all('work').entries) Work.fromJson(e.key, e.value),
     ],
@@ -587,6 +589,42 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
+  HerdDays herdDays(Species s) =>
+      HerdDays.of(s, store.all('herd_rule')[s.name] ?? const {});
+
+  /// Keeps what differs from the typical days.
+  void saveHerdDays(Species s, HerdDays days) {
+    final typical = HerdDays.typical(s).toJson();
+    final changed = {
+      for (final e in days.toJson().entries)
+        if (e.value > 0 && e.value != typical[e.key]) e.key: e.value,
+    };
+    // an empty rule is stored too, so that a reset reaches the other devices
+    _put('herd_rule', s.name, {
+      for (final key in typical.keys) key: changed[key] ?? 0,
+    });
+  }
+
+  /// Newest first.
+  List<Feeding> get feedings => [
+    for (final e in store.all('feeding').entries)
+      Feeding.fromJson(e.key, e.value),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveFeeding(Feeding x) => _put('feeding', x.id, x.toJson());
+
+  void deleteFeeding(String id) {
+    store.delete('feeding', id);
+    notifyListeners();
+  }
+
+  /// Names of what of [category] has been bought or counted.
+  List<String> stockNames(Category category) => {
+    for (final p in papers)
+      for (final l in p.lines)
+        if (l.category == category) l.name,
+  }.toList()..sort();
+
   /// Heats, births and further doses, as dates to be reminded of.
   List<Deadline> get herdDates {
     final here = [
@@ -598,7 +636,7 @@ class Farm extends ChangeNotifier {
     final byId = {for (final a in here) a.id: a};
     return [
       for (final a in here)
-        for (final e in breedingPlan(a, today))
+        for (final e in breedingPlan(a, today, herdDays(a.kind.species)))
           if (!e.date.isAfter(until))
             Deadline(e.date, 'due.herd_${e.what}', {'name': label(a)}),
       for (final x in treatings)

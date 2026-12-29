@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/server_api.dart';
 import '../../data/sync.dart';
 import '../../l10n/strings.dart';
+import 'server_common.dart';
 
 /// Reads the state of the server and passes requests to it; shared by the tabs
 /// "Serwer" and "Wersje".
@@ -65,4 +66,48 @@ mixin ServerState<T extends StatefulWidget> on State<T> {
     }
     message = t('srv.still_working');
   });
+
+  Future<void> _restore(List<Map> backups) async {
+    final file = await choose<String>(context, t('srv.restore.pick'), [
+      for (final b in backups)
+        (
+          value: '${b['file']}',
+          label: timeText(b['time'] as num),
+          detail: '${b['file']} · ${sizeText(b['size'] as num)}',
+        ),
+    ]);
+    if (file == null || !mounted) return;
+    if (await sure(
+      context,
+      t('srv.restore.question', {'file': file}),
+      t('srv.restore'),
+    )) {
+      await act('restore', file: file);
+    }
+  }
+
+  Widget backupsPanel(Map<String, Object?> s) {
+    final backups = [
+      for (final b in s['backups'] as List? ?? const []) b as Map,
+    ];
+    return Panel(
+      title: t('srv.backups'),
+      warn: backups.isEmpty,
+      children: [
+        Text(t(backups.isEmpty ? 'srv.no_backups' : 'srv.backups.about')),
+        for (final b in backups.take(3))
+          line(timeText(b['time'] as num), sizeText(b['size'] as num)),
+        side([
+          FilledButton(
+            onPressed: busy ? null : () => act('backup'),
+            child: Text(t('srv.backup_now')),
+          ),
+          OutlinedButton(
+            onPressed: busy || backups.isEmpty ? null : () => _restore(backups),
+            child: Text(t('srv.restore.more')),
+          ),
+        ]),
+      ],
+    );
+  }
 }

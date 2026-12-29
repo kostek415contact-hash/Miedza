@@ -41,7 +41,7 @@ Podstawa: rozp. MRiRW, Dz.U. 2023 poz. 493 ze zm.
 
 ## 5. Zwierzęta
 
-- Ustawa o IRZ, Dz.U. 2026 poz. 591. Bydło: zdarzenia w 7 dni. Prosięta: 37 dni. Spis świń i owiec do 31.12, zgłoszenie w 7 dni.
+- Ustawa o IRZ, Dz.U. 2026 poz. 591. Bydło: zdarzenia w 7 dni. Prosięta: 37 dni. Spis świń na 30.06 i 31.12, zgłoszenie w 7 dni. Owce i kozy: urodzenie w 180 dni, ale przed opuszczeniem gospodarstwa urodzenia (30 dni przy dobrostanie i pomocy), pozostałe zdarzenia w 7 dni.
 
 ## 6. Integracje
 

@@ -18,6 +18,7 @@ List<Group> animalGroups(Farm farm) {
   bool within(Animal a, Set<String> what, int days) => breedingPlan(
     a,
     today,
+    farm.herdDays(a.kind.species),
   ).any((e) => what.contains(e.what) && !e.date.isAfter(addDays(today, days)));
   final treated = {
     for (final x in farm.treatings)
