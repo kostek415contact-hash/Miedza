@@ -9,6 +9,7 @@ import '../domain/autofill.dart';
 import '../domain/herd.dart';
 import '../domain/vet.dart';
 import '../l10n/strings.dart';
+import '../data/updater.dart';
 import 'herd_plan.dart';
 import 'widgets.dart';
 
@@ -447,6 +448,20 @@ class _TreatingFormState extends State<TreatingForm> {
   );
   VetProduct? _product;
   bool _pen = false, _loading = false;
+  String? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    // the names of medicines come from the register, so it is fetched at once
+    if (vetRegister.isEmpty && fetchVetRegisterAtOnce) _download();
+  }
+
+  /// Common ailments of the species, after the ones written before.
+  List<String> get _ailments => {
+    ...suggestions(_earlier.map((x) => x.what)),
+    ...t(_cattle ? 'herd.ailments.cattle' : 'herd.ailments.pigs').split('|'),
+  }.toList();
 
   @override
   void dispose() {
@@ -492,18 +507,18 @@ class _TreatingFormState extends State<TreatingForm> {
   }
 
   Future<void> _download() async {
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _loading = true);
-    String message;
+    _loading = true;
+    _failure = null;
+    if (mounted) setState(() {});
     try {
       final dir = await getApplicationSupportDirectory();
       await updateVetRegister(dir.path);
-      message = t('herd.register.done', {'count': vetRegister.length});
     } catch (e) {
-      message = t('herd.register.failed', {'error': e});
+      _failure = t('herd.register.failed', {
+        'error': e is UpdateException ? t(e.key, e.args) : e,
+      });
     }
     if (mounted) setState(() => _loading = false);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   int _int(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
@@ -576,31 +591,32 @@ class _TreatingFormState extends State<TreatingForm> {
           SuggestField(
             controller: _what,
             label: t('herd.health.what'),
-            options: suggestions(_earlier.map((x) => x.what)),
+            options: _ailments,
           ),
           gap,
           SuggestField(
             controller: _drug,
             label: t('herd.health.drug'),
             options: suggestions(_earlier.map((x) => x.drug)),
-            search: (typed) => typed.length < 3
+            search: (typed) => typed.length < 2
                 ? const []
                 : [
                     for (final p
                         in vetRegister
                             .where(
                               (p) =>
-                                  p.title.toLowerCase().contains(typed) &&
+                                  p.matches(typed) &&
                                   p.linesFor(animal.kind.species).isNotEmpty,
                             )
-                            .take(20))
+                            .take(30))
                       p.title,
                   ],
             onChanged: _pick,
           ),
-          if (_loading)
-            const LinearProgressIndicator()
-          else
+          if (_loading) ...[
+            const LinearProgressIndicator(),
+            Text(t('herd.register.loading')),
+          ] else
             TextButton.icon(
               onPressed: _download,
               icon: const Icon(Icons.download),
@@ -612,6 +628,9 @@ class _TreatingFormState extends State<TreatingForm> {
                       }),
               ),
             ),
+          if (!_loading && vetRegister.isNotEmpty)
+            Text(t('herd.register.hint')),
+          if (_failure case final message?) Text(message),
           if (_product case final product?)
             Card(
               child: Padding(

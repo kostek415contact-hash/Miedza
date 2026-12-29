@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/store.dart';
+import 'package:miedza/data/vet_register.dart';
 import 'package:miedza/domain/animals.dart';
 import 'package:miedza/domain/herd.dart';
 import 'package:miedza/domain/vet.dart';
@@ -45,6 +46,8 @@ Farm _farm() {
 }
 
 void main() {
+  setUp(() => fetchVetRegisterAtOnce = false);
+
   const csv =
       '"Nazwa Produktu Leczniczego"|"Rodzaj preparatu"|"Droga podania - Gatunek - Tkanka - Okres karencji"|"Moc"|"Postać farmaceutyczna"\n'
       '"Lek ""A"""|"Weterynaryjny"|"domięśniowo - bydło - tkanki jadalne - 35 dni; domięśniowo - bydło - mleko - 60 godzin; domięśniowo - świnia - tkanki jadalne - 27 dni"|"150 mg/ml"|"zawiesina"\n'
@@ -140,6 +143,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dodaj leczenie'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextFormField, 'Co dolega'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zapalenie wymienia'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Co dolega'),
       'kulawizna',

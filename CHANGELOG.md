@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.22.2
+
+- Leczenie: lista typowych dolegliwości krów i świń w polu „Co dolega”.
+- Rejestr leków pobiera się sam przy pierwszym wpisie; podpowiedzi także po nazwie substancji (po ponownym pobraniu rejestru), a błąd pobierania widać w formularzu.
+
 ## 0.22.1
 
 - Plan budynków: na komputerze zwierzę przeciąga się od razu myszą; kursor i podświetlenie pokazują, co można zrobić.

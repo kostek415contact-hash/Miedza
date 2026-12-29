@@ -9,16 +9,31 @@ typedef Withdrawal = ({
 });
 
 class VetProduct {
-  const VetProduct(this.name, this.strength, this.form, this.withdrawals);
+  const VetProduct(
+    this.name,
+    this.strength,
+    this.form,
+    this.withdrawals, [
+    this.common = '',
+  ]);
 
   factory VetProduct.fromJson(Map<String, Object?> j) => VetProduct(
     j['name'] as String,
     j['strength'] as String? ?? '',
     j['form'] as String? ?? '',
     parseWithdrawals(j['periods'] as String? ?? ''),
+    j['common'] as String? ?? '',
   );
 
   final String name, strength, form;
+
+  /// The common name, often that of the active substance.
+  final String common;
+
+  /// Whether the typed text, in small letters, is in one of the names.
+  bool matches(String typed) =>
+      title.toLowerCase().contains(typed) ||
+      common.toLowerCase().contains(typed);
   final List<Withdrawal> withdrawals;
 
   String get title => [name, strength].where((s) => s.isNotEmpty).join(' ');
@@ -133,6 +148,9 @@ List<Map<String, String>> vetProducts(String csv, {int atLeast = 100}) {
   final name = column('nazwa produktu leczniczego');
   final kind = column('rodzaj preparatu');
   final periods = column('karencji');
+  final common = rows.first.indexWhere(
+    (h) => h.toLowerCase().contains('powszechnie'),
+  );
   final strength = column('moc');
   final form = column('postać');
   String at(List<String> r, int i) => i < r.length ? r[i].trim() : '';
@@ -146,6 +164,7 @@ List<Map<String, String>> vetProducts(String csv, {int atLeast = 100}) {
           'strength': at(r, strength),
           'form': at(r, form),
           'periods': at(r, periods),
+          if (common >= 0) 'common': at(r, common),
         },
   ];
   if (out.length < atLeast) {

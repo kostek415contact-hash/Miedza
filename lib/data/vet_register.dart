@@ -16,6 +16,9 @@ const _sources = [
 
 const _file = 'vet.json.gz';
 
+/// Off in tests, which have no network.
+bool fetchVetRegisterAtOnce = true;
+
 /// Empty until downloaded.
 List<VetProduct> vetRegister = const [];
 DateTime? vetRegisterDate;
