@@ -5,9 +5,13 @@ import 'farm.dart';
 import 'store.dart';
 
 /// Draws the crops of the season where the application file says they lie: the
-/// same letter on the same parcel. A drawing already there is left alone.
-/// Returns how many crops were placed.
-int placeCrops(Farm farm, List<DeclaredParcel> declared) {
+/// same letter on the same parcel. A drawing already there is left alone
+/// unless [replace] is set. Returns how many crops were placed.
+int placeCrops(
+  Farm farm,
+  List<DeclaredParcel> declared, {
+  bool replace = false,
+}) {
   var placed = 0;
   for (final d in declared) {
     final centre = d.centre;
@@ -29,7 +33,9 @@ int placeCrops(Farm farm, List<DeclaredParcel> declared) {
     // a main crop and a catch crop share the ground; two alike are a guess
     for (final kind in CropKind.values) {
       final alike = matching.where((c) => c.kind == kind).toList();
-      if (alike.length != 1 || alike.single.shape.isNotEmpty) continue;
+      if (alike.length != 1 || (!replace && alike.single.shape.isNotEmpty)) {
+        continue;
+      }
       farm.saveCrop(
         Crop.fromJson(alike.single.id, {
           ...alike.single.toJson(),

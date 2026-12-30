@@ -77,34 +77,40 @@ Future<PdfApplication> readApplicationPdfFile(
       rings[row.number] = parseOutline(wkt);
     }
     final drawn = <String, List<GeoPoint>>{};
-    for (final sheet in application.sheets) {
-      final border = rings[sheet.number] ?? const [];
-      if (border.isEmpty || sheet.page >= document.pages.length) continue;
-      final page = document.pages[sheet.page];
-      const scale = _width / _shown;
-      final image = await page.render(
-        x: (_left * scale).round(),
-        y: (_top * scale).round(),
-        width: _width,
-        height: _height,
-        fullWidth: _pageWidth * scale,
-        fullHeight: _pageWidth * scale * page.height / page.width,
-      );
-      if (image == null) continue;
-      final pixels = Uint8List.fromList(image.pixels);
-      image.dispose();
-      drawn.addAll(
-        await compute(_read, (
+    const scale = _width / _shown;
+    for (final MapEntry(key: number, value: border) in rings.entries) {
+      if (border.isEmpty) continue;
+      final areas = {
+        for (final r in application.rows)
+          if (r.number == number) r.label: r.area,
+      };
+      // every map of the parcel is tried; crops of one map do not overlap
+      (Map<String, List<GeoPoint>>, double)? best;
+      for (final sheet in application.sheets) {
+        if (sheet.number != number || sheet.page >= document.pages.length) {
+          continue;
+        }
+        final page = document.pages[sheet.page];
+        final image = await page.render(
+          x: (_left * scale).round(),
+          y: (_top * scale).round(),
+          width: _width,
+          height: _height,
+          fullWidth: _pageWidth * scale,
+          fullHeight: _pageWidth * scale * page.height / page.width,
+        );
+        if (image == null) continue;
+        final pixels = Uint8List.fromList(image.pixels);
+        image.dispose();
+        final read = await compute(_read, (
           pixels,
-          {
-            for (final r in application.rows)
-              if (sheet.labels.contains(r.label) && r.number == sheet.number)
-                r.label: r.area,
-          },
+          areas,
+          sheet.labels.toSet(),
           border,
-          drawn.values.toList(),
-        )),
-      );
+        ));
+        if (read != null && (best == null || read.$2 < best.$2)) best = read;
+      }
+      drawn.addAll(best?.$1 ?? const {});
     }
     return PdfApplication(
       application.season,
@@ -152,31 +158,9 @@ Ares overlapArea(List<List<GeoPoint>> rings) {
   return (overlap(box, rings) / 100).round();
 }
 
-/// The likeliest reading of one map which fits the parcel and does not lie on
-/// a crop already placed.
-Map<String, List<GeoPoint>> _read(
-  (Uint8List, Map<String, int>, List<List<GeoPoint>>, List<List<GeoPoint>>)
-  work,
+(Map<String, List<GeoPoint>>, double)? _read(
+  (Uint8List, Map<String, int>, Set<String>, List<List<GeoPoint>>) work,
 ) {
-  final (pixels, areas, border, taken) = work;
-  final sheet = traceSheet(pixels, _width, _height);
-  for (final fields in matchFields(sheet, areas).take(4)) {
-    final placed = placeFields(sheet, fields, areas, border);
-    if (placed != null && !placed.values.any((r) => _lies(r, taken))) {
-      return placed;
-    }
-  }
-  return const {};
-}
-
-/// Whether most of [ring] is inside one of [others].
-bool _lies(List<GeoPoint> ring, List<List<GeoPoint>> others) {
-  for (final other in others) {
-    final middle = (
-      lat: ring.fold(0.0, (s, p) => s + p.lat) / ring.length,
-      lon: ring.fold(0.0, (s, p) => s + p.lon) / ring.length,
-    );
-    if (insideOutline(middle, [other])) return true;
-  }
-  return false;
+  final (pixels, areas, centred, border) = work;
+  return readSheet(pixels, _width, _height, areas, centred, border);
 }

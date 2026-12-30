@@ -1236,6 +1236,7 @@ const polish = <String, String>{
   'import.pdf.reading': 'Czytam wniosek i mapki…',
   'import.not_pdf': 'To nie jest wniosek o płatności w PDF.',
   'import.pdf.undrawn': 'Bez rysunku na mapie (narysuj ręcznie): {list}',
+  'import.replace': 'Zastąp wcześniejsze rysunki tymi z wniosku',
   'import.new_numbered': 'Nowa działka {number}',
   'import.not_gml': 'To nie jest plik GML z działkami rolnymi z eWniosekPlus.',
   'import.scheme': 'Kod „{code}” oznacza ekoschemat',

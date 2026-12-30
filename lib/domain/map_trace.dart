@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'cut.dart';
 import 'geo.dart';
+import 'shapes.dart';
 
 /// A closed field on the picture, in its pixels.
 class Traced {
@@ -38,9 +39,73 @@ class Sheet {
   final List<Point<double>> lines;
 }
 
-/// Finds the fields of a map given as BGRA bytes. A field is a patch of the
-/// blue tint the map lays over declared crops, closed in by dark lines.
-Sheet traceSheet(Uint8List bgra, int width, int height) {
+/// Finds the fields of a map given as BGRA bytes: what the drawn lines close
+/// in and the blue tint of declared crops covers. [walls] are borders known
+/// from elsewhere, in pixels, which close a field where no line was found.
+Sheet traceSheet(
+  Uint8List bgra,
+  int width,
+  int height, [
+  List<List<Point<double>>> walls = const [],
+]) {
+  final size = width * height;
+  final line = _lines(bgra, width, height);
+  final found = [
+    for (var i = 0; i < size; i++)
+      if (line[i] != 0) Point((i % width).toDouble(), (i ~/ width).toDouble()),
+  ];
+  final wall = _filter(_bridged(line, width, height), width, height, 1, max);
+  for (final ring in walls) {
+    for (var i = 0; i + 1 < ring.length; i++) {
+      final a = ring[i], b = ring[i + 1];
+      final steps = max(1, a.distanceTo(b).ceil());
+      for (var k = 0; k <= steps; k++) {
+        final p = a + (b - a) * (k / steps);
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            final x = p.x.round() + dx, y = p.y.round() + dy;
+            if (x >= 0 && y >= 0 && x < width && y < height) {
+              wall[y * width + x] = 1;
+            }
+          }
+        }
+      }
+    }
+  }
+  final open = Uint8List(size);
+  for (var i = 0; i < size; i++) {
+    if (wall[i] == 0) open[i] = 1;
+  }
+  final fields = <Traced>[];
+  for (final part in _parts(open, width)) {
+    if (part.length < 900) continue;
+    var tinted = 0;
+    for (final i in part) {
+      final b = bgra[i * 4], g = bgra[i * 4 + 1], r = bgra[i * 4 + 2];
+      if (b - r >= 8 && b - g >= 1) tinted++;
+    }
+    if (tinted < part.length * 0.4) continue;
+    // what runs out of the picture on two sides is the land around
+    var west = false, east = false, north = false, south = false;
+    for (final i in part) {
+      west |= i % width == 0;
+      east |= i % width == width - 1;
+      north |= i < width;
+      south |= i >= size - width;
+    }
+    if ([west, east, north, south].where((side) => side).length > 1) continue;
+    final field = _whole(part, width, height);
+    if (field != null) fields.add(field);
+  }
+  final step = max(1, found.length ~/ 700);
+  return Sheet(width, height, fields, [
+    for (var i = 0; i < found.length; i += step) found[i],
+  ]);
+}
+
+/// The pixels of thin lines: the blue borders of crops and the dark ones of
+/// parcels, without the specks of the photograph.
+Uint8List _lines(Uint8List bgra, int width, int height) {
   final size = width * height;
   final red = Uint8List(size);
   for (var i = 0; i < size; i++) {
@@ -57,45 +122,73 @@ Sheet traceSheet(Uint8List bgra, int width, int height) {
   final line = Uint8List(size);
   for (var i = 0; i < size; i++) {
     final b = bgra[i * 4], g = bgra[i * 4 + 1], r = bgra[i * 4 + 2];
-    final thin = closed[i] - r > 28 && b - r >= 8 && r < 140;
-    final navy = b > 50 && b - r > 30 && b - g > 15 && r < 90 && g < 110;
-    if (thin || navy) line[i] = 1;
+    final thin = closed[i] - r;
+    final navy =
+        (b > 50 && b - r > 30 && b - g > 15 && r < 90 && g < 110) ||
+        (thin > 28 && b - r >= 18 && r < 140);
+    final dark = thin > 25 && r < 100 && b - r >= -5;
+    if (navy || dark) line[i] = 1;
   }
-  final found = <Point<double>>[];
-  for (final part in _parts(line, width)) {
-    if (part.length <= 40) {
+  final seen = Uint8List(size);
+  for (var start = 0; start < size; start++) {
+    if (line[start] == 0 || seen[start] != 0) continue;
+    seen[start] = 1;
+    final part = [start];
+    var west = width, east = 0, north = height, south = 0;
+    for (var head = 0; head < part.length; head++) {
+      final x = part[head] % width, y = part[head] ~/ width;
+      west = min(west, x);
+      east = max(east, x);
+      north = min(north, y);
+      south = max(south, y);
+      for (var v = max(0, y - 1); v <= min(height - 1, y + 1); v++) {
+        for (var u = max(0, x - 1); u <= min(width - 1, x + 1); u++) {
+          final j = v * width + u;
+          if (line[j] != 0 && seen[j] == 0) {
+            seen[j] = 1;
+            part.add(j);
+          }
+        }
+      }
+    }
+    if (max(east - west, south - north) < 29) {
       for (final i in part) {
         line[i] = 0;
       }
-    } else {
-      for (final i in part) {
-        found.add(Point((i % width).toDouble(), (i ~/ width).toDouble()));
+    }
+  }
+  return line;
+}
+
+/// Closes the short breaks of a line, whichever way it runs: letters written
+/// across it and shadows of trees.
+Uint8List _bridged(Uint8List line, int width, int height) {
+  const reach = 22;
+  final thick = _filter(line, width, height, 1, max);
+  final out = Uint8List.fromList(thick);
+  final set = [
+    for (var i = 0; i < thick.length; i++)
+      if (thick[i] != 0) i,
+  ];
+  for (var degrees = 0; degrees < 360; degrees += 3) {
+    final dx = cos(degrees * pi / 180), dy = sin(degrees * pi / 180);
+    final path = [
+      for (var k = 1; k <= reach; k++) ((dx * k).round(), (dy * k).round()),
+    ];
+    for (final i in set) {
+      final x = i % width, y = i ~/ width;
+      for (var k = 0; k < reach; k++) {
+        final u = x + path[k].$1, v = y + path[k].$2;
+        if (u < 0 || v < 0 || u >= width || v >= height) break;
+        if (thick[v * width + u] == 0) continue;
+        for (var j = 0; j < k; j++) {
+          out[(y + path[j].$2) * width + x + path[j].$1] = 1;
+        }
+        break;
       }
     }
   }
-  final wall = _filter(line, width, height, 2, max);
-  final tint = Uint8List(size);
-  for (var i = 0; i < size; i++) {
-    final b = bgra[i * 4], g = bgra[i * 4 + 1], r = bgra[i * 4 + 2];
-    if (b - r >= 12 && b - g >= 3 && r > 60 && wall[i] == 0) tint[i] = 1;
-  }
-  final opened = _filter(
-    _filter(tint, width, height, 1, min),
-    width,
-    height,
-    1,
-    max,
-  );
-  final fields = <Traced>[];
-  for (final part in _parts(opened, width)) {
-    if (part.length < 900) continue;
-    final field = _whole(part, wall, width, height);
-    if (field != null) fields.add(field);
-  }
-  final step = max(1, found.length ~/ 700);
-  return Sheet(width, height, fields, [
-    for (var i = 0; i < found.length; i += step) found[i],
-  ]);
+  return out;
 }
 
 /// The smallest or the largest value within [reach] pixels, in a square.
@@ -154,9 +247,10 @@ Iterable<List<int>> _parts(Uint8List mask, int width) sync* {
   }
 }
 
-/// Fills the places where the tint does not show, without going over a line.
-Traced? _whole(List<int> part, Uint8List wall, int width, int height) {
-  const reach = 24, margin = reach + 2;
+/// The outline of a closed patch, without its holes and out to the middle of
+/// the lines around it.
+Traced? _whole(List<int> part, int width, int height) {
+  const margin = 5;
   var west = width, east = 0, north = height, south = 0;
   for (final i in part) {
     west = min(west, i % width);
@@ -167,41 +261,21 @@ Traced? _whole(List<int> part, Uint8List wall, int width, int height) {
   west -= margin;
   north -= margin;
   final w = east - west + margin + 1, h = south - north + margin + 1;
-  int global(int i) {
-    final x = west + i % w, y = north + i ~/ w;
-    return x < 0 || y < 0 || x >= width || y >= height ? -1 : y * width + x;
-  }
-
-  var mask = Uint8List(w * h);
-  for (final i in part) {
-    mask[(i ~/ width - north) * w + i % width - west] = 1;
-  }
-  mask = _filter(_filter(mask, w, h, reach, max), w, h, reach, min);
-  for (var i = 0; i < mask.length; i++) {
-    final at = global(i);
-    if (at < 0 || wall[at] != 0) mask[i] = 0;
-  }
-  var field = const <int>[];
-  for (final p in _parts(mask, w)) {
-    if (p.length > field.length) field = p;
-  }
-  if (field.isEmpty) return null;
   // holes are what cannot be reached from the edge of the box
   final rest = Uint8List(w * h)..fillRange(0, w * h, 1);
-  for (final i in field) {
-    rest[i] = 0;
+  for (final i in part) {
+    rest[(i ~/ width - north) * w + i % width - west] = 0;
   }
-  final solid = Uint8List(w * h)..fillRange(0, w * h, 1);
+  var solid = Uint8List(w * h)..fillRange(0, w * h, 1);
   for (final i in _parts(rest, w).first) {
     solid[i] = 0;
   }
-  // out to the middle of the line
-  solid.setAll(0, _filter(solid, w, h, 3, max));
+  solid = _filter(solid, w, h, 2, max);
   final all = _parts(solid, w).first;
   final ring = _contour(solid, w, all.reduce(min));
   if (ring.length < 3) return null;
   return Traced(all.length, [
-    for (final p in _simplify(ring, 2.5))
+    for (final p in _simplify(ring, 3.5))
       p + Point(west.toDouble(), north.toDouble()),
   ]);
 }
@@ -320,9 +394,77 @@ List<Point<double>> _every(List<Point<double>> points, int step) => [
   for (var i = 0; i < points.length; i += step) points[i],
 ];
 
-/// Lays the fields of a sheet on the parcel [outline] and returns their rings
-/// on the earth, or null when they do not fit it.
-Map<String, List<GeoPoint>>? placeFields(
+/// Which field is which crop when the size of a pixel is known: [perPixel]
+/// ares. Crops of much the same size are told apart by [centred], the letters
+/// the map is drawn around. Also returns how bad the reading is.
+(Map<String, Traced>, double) assignFields(
+  Sheet sheet,
+  Map<String, int> areas,
+  Set<String> centred,
+  double perPixel,
+) {
+  final labels = areas.keys.toList()
+    ..sort((a, b) => areas[b]!.compareTo(areas[a]!));
+  if (labels.isEmpty) return (const {}, 0);
+  final biggest = areas[labels.first]!;
+  final middle = Point(sheet.width / 2, sheet.height / 2);
+  final options = [
+    for (final label in labels)
+      [
+        for (final f in sheet.fields)
+          if ((f.area * perPixel / areas[label]! - 1).abs() case final off
+              when off < (areas[label]! < biggest * 0.05 ? 0.5 : 0.2))
+            (f, off),
+      ],
+  ];
+  var best = <String, Traced>{};
+  var lowest = double.infinity;
+  final chosen = <String, Traced>{};
+  void search(int i, double cost) {
+    if (cost >= lowest) return;
+    if (i == labels.length) {
+      final own = [
+        for (final e in chosen.entries)
+          if (centred.contains(e.key) && areas[e.key]! >= biggest * 0.05)
+            ...e.value.ring,
+      ];
+      final total =
+          cost +
+          (own.isEmpty
+              ? 0.5
+              : 3 *
+                    Traced(0, own).middle.distanceTo(middle) /
+                    middle.magnitude);
+      if (total < lowest) (best, lowest) = ({...chosen}, total);
+      return;
+    }
+    for (final (field, off) in options[i]) {
+      if (chosen.containsValue(field)) continue;
+      chosen[labels[i]] = field;
+      search(i + 1, cost + off);
+      chosen.remove(labels[i]);
+    }
+    search(i + 1, cost + 1);
+  }
+
+  search(0, 0);
+  return (best, lowest);
+}
+
+/// Where the pixels of a sheet lie on the earth.
+class SheetFit {
+  const SheetFit(this.toGeo, this.toPixel, this.metres);
+
+  final GeoPoint Function(Point<double>) toGeo;
+  final Point<double> Function(GeoPoint) toPixel;
+
+  /// The side of a pixel.
+  final double metres;
+}
+
+/// Lays the fields of a sheet on the parcel [outline] and returns where the
+/// sheet lies, or null when they do not fit it.
+SheetFit? placeFields(
   Sheet sheet,
   Map<String, Traced> fields,
   Map<String, int> areas,
@@ -463,11 +605,88 @@ Map<String, List<GeoPoint>>? placeFields(
     return i >= 0 && (inside[i] != 0 || near[i] <= 5);
   }).length;
   if (within < own.length * 0.9) return null;
-  return {
-    for (final e in fields.entries)
-      e.key: [
-        for (final p in turned(e.value.ring, angle, scale * size))
-          flat.toGeo(p.x + x, p.y + y),
-      ],
+  final metres = scale * size;
+  return SheetFit(
+    (p) {
+      final d = turned([p], angle, metres).single;
+      return flat.toGeo(d.x + x, d.y + y);
+    },
+    (p) {
+      final (east, north) = flat.toMetres(p);
+      final u = (east - x) / metres, v = (north - y) / metres;
+      return middle +
+          Point(
+            u * cos(angle) + v * sin(angle),
+            u * sin(angle) - v * cos(angle),
+          );
+    },
+    metres,
+  );
+}
+
+/// The crops read off one map: their borders on the earth and how bad the
+/// reading is. [areas] are all the crops declared on the parcel, [centred] the
+/// ones the map is about. Null when the map cannot be laid on the parcel.
+(Map<String, List<GeoPoint>>, double)? readSheet(
+  Uint8List bgra,
+  int width,
+  int height,
+  Map<String, int> areas,
+  Set<String> centred,
+  List<List<GeoPoint>> outline,
+) {
+  final first = traceSheet(bgra, width, height);
+  final own = {
+    for (final e in areas.entries)
+      if (centred.contains(e.key)) e.key: e.value,
   };
+  (Map<String, List<GeoPoint>>, double)? best;
+  // a few likely fields show where the sheet may lie; then all that were
+  // recognised there lay it better, as one crop alone can slide sideways
+  for (final guess in [
+    ...matchFields(first, areas).take(2),
+    ...matchFields(first, own).take(2),
+  ]) {
+    var fit = placeFields(first, guess, areas, outline);
+    if (fit == null) continue;
+    for (var round = 0; round < 2 && fit != null; round++) {
+      // with the parcel known, its border closes what the lines left open
+      final sheet = traceSheet(bgra, width, height, [
+        for (final ring in outline) [for (final p in ring) fit.toPixel(p)],
+      ]);
+      // the border helps where a line is missing and harms where it is a
+      // little off, so both readings are weighed
+      final perPixel = fit.metres * fit.metres / 100;
+      final (closed, left) = assignFields(sheet, areas, centred, perPixel);
+      final (open, right) = assignFields(first, areas, centred, perPixel);
+      final (found, cost) = left <= right ? (closed, left) : (open, right);
+      if (found.isEmpty) break;
+      var corners = 0, out = 0;
+      final rings = <String, List<GeoPoint>>{};
+      for (final e in found.entries) {
+        final ring = [
+          for (final p in e.value.ring)
+            if (fit.toGeo(p) case final at)
+              snapToBorders(at, [outline], 4) ?? at,
+        ];
+        // a patch of the neighbour's land is not the crop
+        if (areaOf([ring], outline) < areaOf([ring]) / 2) continue;
+        final outside = ring
+            .where(
+              (p) =>
+                  !insideOutline(p, outline) &&
+                  snapToBorders(p, [outline], 1) == null,
+            )
+            .length;
+        rings[e.key] = ring;
+        corners += ring.length;
+        out += outside;
+      }
+      if (rings.isEmpty) break;
+      final total = cost + 8 * out / corners + (found.length - rings.length);
+      if (best == null || total < best.$2) best = (rings, total);
+      fit = placeFields(first, found, areas, outline);
+    }
+  }
+  return best;
 }

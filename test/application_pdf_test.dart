@@ -61,7 +61,17 @@ void main() {
       for (final (x, y) in [(0, 0), (140, 0), (140, 200), (0, 200), (0, 0)])
         flat.toGeo(x.toDouble(), y.toDouble()),
     ];
-    final placed = placeFields(sheet, fields, areas, [parcel])!;
+    final fit = placeFields(sheet, fields, areas, [parcel])!;
+    final there = fit.toPixel(fit.toGeo(fields['A']!.ring.first));
+    expect(there.distanceTo(fields['A']!.ring.first), lessThan(0.5));
+    final (placed, _) = readSheet(
+      pixels,
+      width,
+      height,
+      areas,
+      {'A', 'B'},
+      [parcel],
+    )!;
     final xs = placed['A']!.map((p) => flat.toMetres(p).$1);
     expect(xs.reduce(min), closeTo(0, 4));
     expect(xs.reduce(max), closeTo(80, 4));

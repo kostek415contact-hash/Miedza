@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.58.1
+
+- Obrysy upraw z PDF czytane po liniach na mapkach: proste boki, bez nachodzenia upraw na siebie, lepiej rozróżnione podobne pola.
+- Przed zapisem importu widać podgląd mapy. Nowe rysunki mogą zastąpić wcześniejsze.
+- Bardzo małe i wąskie uprawy mogą zostać bez rysunku — są wymienione przed zapisem.
+- Poprawiony napis nachodzący na pole „Roślina” w imporcie.
+
 ## 0.58.0
 
 - Import wniosku o płatności z pliku PDF: sezon, uprawy z literami i powierzchniami, działki, ekoschematy oraz obrysy upraw odczytane z mapek. Działki bez granic są pobierane z internetu.
