@@ -1247,6 +1247,7 @@ const polish = <String, String>{
   'integrations.address': 'Adres usługi',
   'integrations.save': 'Zapisz',
   'integrations.default': 'Przywróć domyślny',
+  'integrations.warning': 'Uwaga: zmiana adresu to ingerencja w integrację. Zły lub obcy adres może nie działać albo podać błędne dane, a serwer pod nim dostanie prostokąt wokół Twoich działek.',
   'integrations.saved': 'Zapisano adres.',
   'integrations.wrong':
       'Adres musi zaczynać się od https:// i zawierać typeNames.',
@@ -1256,6 +1257,7 @@ const polish = <String, String>{
   'agency.no_outline':
       'Działki bez granic: {count}. Najpierw pobierz ich dane z GUGiK.',
   'agency.none': 'Na Twoich działkach nie ma zadeklarowanych upraw za ten rok.',
+  'agency.slow': 'Serwer ARiMR bywa wolny — może to potrwać kilka minut.',
   'agency.error': 'Nie udało się pobrać danych z ARiMR. Spróbuj później.',
   'agency.parcel': 'działka {number}',
   'agency.new': 'nowa',

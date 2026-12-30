@@ -53,6 +53,11 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
         ),
         Text(t('integrations.arimr_info')),
         const SizedBox(height: 8),
+        Text(
+          t('integrations.warning'),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+        const SizedBox(height: 8),
         TextField(
           controller: _address,
           maxLines: null,

@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.61.2
+
+- Uprawy pobrane z ARiMR są dociągane do granic działek (przy różnicy do 2,5 m). Żeby poprawić już zapisane, pobierz je jeszcze raz.
+- Mapa: klasy gleb widać tylko na Twoich działkach.
+- Integracje: ostrzeżenie przed zmianą adresu.
+- Uprawy z ARiMR: aplikacja dłużej czeka na wolny serwer, a przy błędzie pokazuje jego powód.
+
 ## 0.61.1
 
 - Nowy ekran „Integracje” (Więcej → Ustawienia i kopia): można tam zmienić adres usługi ARiMR, gdyby agencja go zmieniła.

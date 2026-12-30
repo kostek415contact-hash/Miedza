@@ -11,6 +11,7 @@ import 'crop_catalog.dart';
 import 'cut.dart';
 import 'geo.dart';
 import 'models.dart';
+import 'shapes.dart';
 
 /// The smallest share of a declared crop which has to lie on the farm's
 /// parcels for it to be the farm's own.
@@ -188,4 +189,20 @@ Crop? unlettered(
   int off(Crop c) => (c.areaOn(parcelId) - area).abs();
   found.sort((a, b) => off(a).compareTo(off(b)));
   return found.firstOrNull;
+}
+
+/// How far a corner of a declared crop is pulled to the border of a parcel, in
+/// metres: the agency's borders and those of the land register differ a little.
+const agencyReach = 2.5;
+
+/// [rings] with the corners near a border of [parcels] moved onto it.
+Rings onBorders(Rings rings, List<Parcel> parcels) {
+  final borders = [
+    for (final p in parcels)
+      if (parseOutline(p.outline) case final r when r.isNotEmpty) r,
+  ];
+  return [
+    for (final ring in rings)
+      [for (final p in ring) snapToBorders(p, borders, agencyReach) ?? p],
+  ];
 }

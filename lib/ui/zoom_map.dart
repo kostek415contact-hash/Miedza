@@ -21,6 +21,7 @@ class ZoomMap extends StatefulWidget {
     required this.overlay,
     this.ortho = true,
     this.classes = false,
+    this.classesWithin = const [],
     this.onTap,
     this.onDragStart,
     this.onDrag,
@@ -36,6 +37,9 @@ class ZoomMap extends StatefulWidget {
 
   /// The land classes of the register, drawn over everything else.
   final bool classes;
+
+  /// The outlines the classes are shown within; everywhere when empty.
+  final List<List<List<GeoPoint>>> classesWithin;
   final void Function(Offset at, MapView view)? onTap;
 
   /// Whether a finger put down at [at] draws or moves something; if not, it
@@ -239,7 +243,15 @@ class _ZoomMapState extends State<ZoomMap> {
                     const ColoredBox(color: Color(0xFF56704A)),
                     if (widget.ortho) ..._tiles(_photos),
                     widget.overlay(_view),
-                    if (widget.classes) ..._tiles(_classes),
+                    if (widget.classes)
+                      Positioned.fill(
+                        child: ClipPath(
+                          clipper: widget.classesWithin.isEmpty
+                              ? null
+                              : _Within(_view, widget.classesWithin),
+                          child: Stack(children: _tiles(_classes)),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -260,6 +272,33 @@ class _ZoomMapState extends State<ZoomMap> {
       );
     },
   );
+}
+
+/// Cuts a layer to the inside of outlines.
+class _Within extends CustomClipper<Path> {
+  const _Within(this.view, this.outlines);
+
+  final MapView view;
+  final List<List<List<GeoPoint>>> outlines;
+
+  @override
+  Path getClip(Size size) {
+    final path = Path();
+    for (final rings in outlines) {
+      final one = Path()..fillType = PathFillType.evenOdd;
+      for (final ring in rings) {
+        one.addPolygon([
+          for (final p in ring)
+            if (view.toCanvas(p) case (final x, final y)) Offset(x, y),
+        ], true);
+      }
+      path.addPath(one, Offset.zero);
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(_Within old) => true;
 }
 
 /// The tiles of one source and what became of asking for them.

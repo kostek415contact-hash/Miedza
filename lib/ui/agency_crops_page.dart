@@ -36,7 +36,12 @@ int saveAgencyCrops(Farm farm, List<OwnCrop> chosen, int year) {
   final taken = <String>{};
   for (final own in chosen) {
     final old = sameCrop(farm, own, year);
-    final shape = outlineText(own.crop.rings);
+    final shape = outlineText(
+      onBorders(own.crop.rings, [
+        for (final p in farm.parcels)
+          if (own.parts.any((part) => part.parcelId == p.id)) p,
+      ]),
+    );
     if (old != null && taken.add(old.id)) {
       farm.saveCrop(
         Crop.fromJson(old.id, {
@@ -118,8 +123,9 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
       );
       if (!mounted) return;
       setState(() => _found = ownCrops(all, parcels));
-    } catch (_) {
-      if (mounted) setState(() => _error = t('agency.error'));
+    } catch (e) {
+      // the reason as it is, so that a picture of the screen says what failed
+      if (mounted) setState(() => _error = '${t('agency.error')}\n$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -180,7 +186,10 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
               ),
             ],
           ),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) ...[
+            const LinearProgressIndicator(),
+            Text(t('agency.slow')),
+          ],
           if (_error case final e?)
             Text(e, style: TextStyle(color: theme.colorScheme.error)),
           if (found != null && found.isEmpty) Text(t('agency.none')),

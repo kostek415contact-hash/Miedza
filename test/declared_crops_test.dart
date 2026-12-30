@@ -111,4 +111,20 @@ void main() {
     expect(usableAgencyAddress(agencyDefaultAddress), isTrue);
     expect(usableAgencyAddress('http://example.org?typeNames=a'), isFalse);
   });
+
+  test('pulls a corner near the border onto it', () {
+    final p = parcel(100);
+    final corner = parseOutline(p.outline).single.first;
+    // about one metre and about ten metres north of the corner
+    final near = (lat: corner.lat + 0.000009, lon: corner.lon);
+    final far = (lat: corner.lat - 0.00009, lon: corner.lon - 0.00015);
+    final moved = onBorders(
+      [
+        [near, far],
+      ],
+      [p],
+    ).single;
+    expect(moved.first.lat, closeTo(corner.lat, 0.000001));
+    expect(moved.last, far);
+  });
 }

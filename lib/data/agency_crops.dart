@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import '../domain/declared_crops.dart';
 import '../domain/geo.dart';
-import 'updater.dart';
+import '../version.dart';
 
 /// The first year of declarations the agency publishes.
 const firstAgencyYear = 2025;
@@ -67,11 +69,49 @@ Future<List<AgencyCrop>> fetchAgencyCrops(
   for (final outline in outlines) {
     final rings = parseOutline(outline);
     if (rings.isEmpty) continue;
-    final bytes = await download(agencyCropsQuery(rings, year, address))
-        .timeout(const Duration(seconds: 60));
+    final bytes = await _ask(agencyCropsQuery(rings, year, address));
     for (final crop in readAgencyCrops(utf8.decode(bytes))) {
       found[crop.id] = crop;
     }
   }
   return found.values.toList();
+}
+
+/// The service of the agency can take over a minute to answer.
+const _patience = Duration(seconds: 150);
+
+/// One plain request, asked once more after a broken connection. The error of
+/// the second attempt reaches the caller, to be shown as it is.
+Future<List<int>> _ask(Uri uri) async {
+  try {
+    return await _get(uri);
+  } on IOException {
+    return _get(uri);
+  }
+}
+
+Future<List<int>> _get(Uri uri) async {
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 20)
+    ..autoUncompress = false;
+  try {
+    Future<List<int>> answer() async {
+      final request = await client.getUrl(uri);
+      request.headers.set(HttpHeaders.userAgentHeader, 'Miedza/$appVersion');
+      request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+      final response = await request.close();
+      if (response.statusCode != 200) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final bytes = [await for (final part in response) ...part];
+      // packed all the same: really packed data starts with this signature
+      return bytes.length > 1 && bytes[0] == 31 && bytes[1] == 139
+          ? gzip.decode(bytes)
+          : bytes;
+    }
+
+    return await answer().timeout(_patience);
+  } finally {
+    client.close(force: true);
+  }
 }

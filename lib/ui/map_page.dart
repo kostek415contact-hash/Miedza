@@ -265,6 +265,7 @@ class _MapPageState extends State<MapPage> {
                   fit: points,
                   ortho: _ortho,
                   classes: _classes,
+                  classesWithin: outlines.values.toList(),
                   onTap: _tap,
                   onOrthoError: (e) {
                     if (mounted && _error == null) {
