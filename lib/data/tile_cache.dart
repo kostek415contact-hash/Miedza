@@ -12,9 +12,16 @@ class TileCache {
     Future<List<int>> Function(Uri uri)? fetch,
     this.capacity = 200,
     this.parallel = 6,
+    this.uri = tileUri,
   }) : _fetch = fetch ?? download;
 
   static final shared = TileCache();
+
+  /// The land classes drawn over the photo.
+  static final classes = TileCache(uri: classUri, parallel: 3);
+
+  /// Where a tile is fetched from.
+  final Uri Function(Tile tile) uri;
 
   final Future<List<int>> Function(Uri uri) _fetch;
   final int capacity, parallel;
@@ -63,7 +70,7 @@ class TileCache {
   Future<void> _load(Tile tile) async {
     Object? failure;
     try {
-      final bytes = await _fetch(tileUri(tile));
+      final bytes = await _fetch(uri(tile));
       // an error of the server is a page of text
       final picture =
           bytes.length > 2 &&

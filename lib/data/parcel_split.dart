@@ -3,6 +3,8 @@
 /// declarations from the chosen season on move to the new parcels.
 library;
 
+import '../domain/geo.dart';
+import '../domain/land_class.dart';
 import '../domain/models.dart';
 import '../domain/schemes.dart';
 import 'farm.dart';
@@ -39,6 +41,7 @@ extension ParcelChanges on Farm {
           commune: old.commune,
           water: old.water,
           slope: old.slope,
+          soil: old.soil,
           origin: [old.id],
         ),
     ];
@@ -71,9 +74,11 @@ extension ParcelChanges on Farm {
           .map((p) => p.water)
           .reduce((a, b) => b.index > a.index ? b : a),
       slope: old.any((p) => p.slope),
+      soil: joinSoil(old.map((p) => p.soil)),
       outline: old.every((p) => p.outline.isNotEmpty)
           ? old.map((p) => p.outline).join(' ')
           : '',
+      excluded: outlineText([for (final p in old) ...parseOutline(p.excluded)]),
       origin: [for (final p in old) p.id],
     );
     _replace(old, [made], season, (area, _) => [CropPart(made.id, area)]);

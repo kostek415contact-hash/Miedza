@@ -12,6 +12,7 @@ import '../domain/geo.dart';
 import '../domain/map_trace.dart';
 import '../domain/models.dart';
 import 'farm.dart';
+import '../domain/map_hatch.dart';
 import 'uldk.dart';
 
 /// What was read from the PDF of an application.
@@ -80,6 +81,7 @@ Future<PdfApplication> readApplicationPdfFile(
       rings[row.number] = parseOutline(wkt);
     }
     final drawn = <String, List<GeoPoint>>{};
+    final excluded = <String, List<List<GeoPoint>>>{};
     const scale = _width / _shown;
     for (final MapEntry(key: number, value: border) in rings.entries) {
       if (border.isEmpty) continue;
@@ -89,6 +91,8 @@ Future<PdfApplication> readApplicationPdfFile(
       };
       // every map of the parcel is tried, as each shows some crops best
       final reads = <(Map<String, List<GeoPoint>>, double)>[];
+      // the hatching is taken from the map that was laid best
+      var closest = double.infinity;
       for (final sheet in application.sheets) {
         if (sheet.number != number || sheet.page >= document.pages.length) {
           continue;
@@ -111,7 +115,13 @@ Future<PdfApplication> readApplicationPdfFile(
           sheet.labels.toSet(),
           border,
         ));
-        if (read != null) reads.add(read);
+        if (read == null) continue;
+        final (rings, cost, ground) = read;
+        reads.add((rings, cost));
+        if (cost < closest) {
+          closest = cost;
+          excluded[number] = ground;
+        }
       }
       final fitted = fitToDeclared(
         bestOfMaps(reads, areas, border),
@@ -133,6 +143,7 @@ Future<PdfApplication> readApplicationPdfFile(
             border: borders[r.number],
             land: application.land[r.number],
             catchCrop: application.catchCrops[r.label] ?? '',
+            excluded: outlineText(excluded[r.number] ?? const []),
             rings: [?drawn[r.label]],
             payments: [
               for (final c in r.codes)
@@ -169,9 +180,24 @@ Ares overlapArea(List<List<GeoPoint>> rings) {
   return (overlap(box, rings) / 100).round();
 }
 
-(Map<String, List<GeoPoint>>, double)? _read(
+(Map<String, List<GeoPoint>>, double, List<List<GeoPoint>>)? _read(
   (Uint8List, Map<String, int>, Set<String>, List<List<GeoPoint>>) work,
 ) {
   final (pixels, areas, centred, border) = work;
-  return readSheet(pixels, _width, _height, areas, centred, border);
+  SheetFit? laid;
+  final read = readSheet(
+    pixels,
+    _width,
+    _height,
+    areas,
+    centred,
+    border,
+    placed: (fit) => laid = fit,
+  );
+  if (read == null) return null;
+  return (
+    read.$1,
+    read.$2,
+    excludedGround(pixels, _width, _height, laid!, border),
+  );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/land_register.dart';
 import '../data/store.dart';
 import '../data/uldk.dart';
 import '../domain/autofill.dart';
@@ -12,10 +13,16 @@ import 'parcel_split_pages.dart';
 import 'widgets.dart';
 
 class ParcelForm extends StatefulWidget {
-  const ParcelForm({super.key, required this.farm, this.parcel});
+  const ParcelForm({
+    super.key,
+    required this.farm,
+    this.parcel,
+    this.soil = fetchLandClasses,
+  });
 
   final Farm farm;
   final Parcel? parcel;
+  final Future<String> Function(String id, String outline) soil;
 
   @override
   State<ParcelForm> createState() => _ParcelFormState();
@@ -37,10 +44,19 @@ class _ParcelFormState extends State<ParcelForm> {
   );
   late final _cadastral = TextEditingController(text: p?.cadastralId);
   late final _name = TextEditingController(text: p?.name);
+  late final _soil = TextEditingController(text: p?.soil);
 
   @override
   void dispose() {
-    for (final c in [_number, _area, _precinct, _commune, _cadastral, _name]) {
+    for (final c in [
+      _number,
+      _area,
+      _precinct,
+      _commune,
+      _cadastral,
+      _name,
+      _soil,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -101,10 +117,52 @@ class _ParcelFormState extends State<ParcelForm> {
         if (_area.text.trim().isEmpty) _area.text = formatHectares(area);
         say(t('uldk.map_area', {'area': formatHectares(area)}));
       }
+      // a soil class typed by the user stays
+      if (_soil.text.trim().isEmpty && _outlineId == id) {
+        await _fetchSoil(quiet: true);
+      }
     } catch (_) {
       if (mounted) say(t('uldk.error'));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Asks the land register which classes the parcel has.
+  Future<void> _fetchSoil({bool quiet = false}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String key) {
+      if (!quiet) messenger.showSnackBar(SnackBar(content: Text(t(key))));
+    }
+
+    _completeId();
+    final id = _cadastral.text;
+    if (numberFromCadastralId(id) == null) {
+      say('parcel.id_incomplete');
+      return;
+    }
+    if (!quiet) setState(() => _loading = true);
+    try {
+      var outline = _outlineId == id ? _outline : '';
+      if (outline.isEmpty) outline = await fetchOutline(id) ?? '';
+      if (!mounted) return;
+      if (outline.isEmpty) {
+        say('uldk.not_found');
+        return;
+      }
+      _outline = outline;
+      _outlineId = id;
+      final soil = await widget.soil(id, outline);
+      if (!mounted) return;
+      if (soil.isEmpty) {
+        say('soil_class.none');
+      } else {
+        _soil.text = soil;
+      }
+    } catch (_) {
+      say('soil_class.error');
+    } finally {
+      if (mounted && !quiet) setState(() => _loading = false);
     }
   }
 
@@ -131,6 +189,10 @@ class _ParcelFormState extends State<ParcelForm> {
         name: _name.text.trim(),
         water: _water,
         slope: _slope,
+        soil: _soil.text.trim(),
+        excluded: _cadastral.text.trim() == (p?.cadastralId ?? '')
+            ? p?.excluded ?? ''
+            : '',
         // a border belongs to the identifier it was fetched for
         outline: _cadastral.text.trim() == _outlineId
             ? _outline
@@ -241,6 +303,19 @@ class _ParcelFormState extends State<ParcelForm> {
             child: OutlinedButton(
               onPressed: _loading ? null : _fetch,
               child: Text(t(_loading ? 'uldk.loading' : 'uldk.fetch')),
+            ),
+          ),
+          _field(
+            _soil,
+            'parcel.soil',
+            autocorrect: false,
+            capitalization: TextCapitalization.none,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton(
+              onPressed: _loading ? null : _fetchSoil,
+              child: Text(t(_loading ? 'uldk.loading' : 'soil_class.fetch')),
             ),
           ),
           _field(

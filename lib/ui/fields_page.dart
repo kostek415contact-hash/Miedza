@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
+import '../domain/shapes.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'application_import.dart';
@@ -287,6 +288,10 @@ class _ParcelRow extends StatelessWidget {
       parcel.name,
       parcel.precinct,
       parcel.commune,
+      parcel.soil,
+      if (parseOutline(parcel.excluded) case final ground
+          when ground.isNotEmpty)
+        t('area.excluded', {'area': formatArea(areaOf(ground))}),
       if (used > 0 && used < parcel.area)
         t('area.free', {'area': formatArea((parcel.area - used) * 100)}),
     ].where((s) => s.isNotEmpty).join(' · ');

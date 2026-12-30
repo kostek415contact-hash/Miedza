@@ -35,12 +35,16 @@ class DeclaredParcel {
     this.border,
     this.land,
     this.catchCrop = '',
+    this.excluded = '',
   });
 
   final DeclaredLand? land;
 
   /// The plants of the catch crop or undersowing, as declared.
   final String catchCrop;
+
+  /// The ground of the parcel hatched on its map, WKT.
+  final String excluded;
 
   /// The same crop, drawn anew.
   DeclaredParcel withRings(List<List<GeoPoint>> drawn) => DeclaredParcel(
@@ -55,6 +59,7 @@ class DeclaredParcel {
     border: border,
     land: land,
     catchCrop: catchCrop,
+    excluded: excluded,
   );
 
   final String label;

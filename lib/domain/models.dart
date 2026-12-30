@@ -52,6 +52,8 @@ class Parcel {
     this.water = NearWater.none,
     this.slope = false,
     this.outline = '',
+    this.soil = '',
+    this.excluded = '',
     this.origin = const [],
     this.retired,
   });
@@ -69,6 +71,8 @@ class Parcel {
     water: NearWater.values.asNameMap()[j['water']] ?? NearWater.none,
     slope: j['slope'] as bool? ?? false,
     outline: j['outline'] as String? ?? '',
+    soil: j['soil'] as String? ?? '',
+    excluded: j['excluded'] as String? ?? '',
     origin: [for (final x in j['origin'] as List? ?? const []) '$x'],
     retired: j['retired'] as int?,
   );
@@ -91,6 +95,12 @@ class Parcel {
   /// The border in WGS84 WKT, empty until fetched.
   final String outline;
 
+  /// Land classes as the register writes them, e.g. "RIIIa, RIVa".
+  final String soil;
+
+  /// The ground on it that gets no payments, WKT in WGS84.
+  final String excluded;
+
   /// Parcels this one was split from or merged out of.
   final List<String> origin;
 
@@ -109,6 +119,8 @@ class Parcel {
     'water': water.name,
     'slope': slope,
     'outline': outline,
+    if (soil.isNotEmpty) 'soil': soil,
+    if (excluded.isNotEmpty) 'excluded': excluded,
     if (origin.isNotEmpty) 'origin': origin,
     'retired': ?retired,
   };

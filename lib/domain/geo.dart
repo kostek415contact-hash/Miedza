@@ -26,6 +26,15 @@ List<List<GeoPoint>> parseOutline(String wkt) {
   return rings;
 }
 
+/// Rings as WKT, every one a polygon of its own; empty for none.
+String outlineText(List<List<GeoPoint>> rings) => rings.isEmpty
+    ? ''
+    : 'MULTIPOLYGON(${[
+        for (final ring in rings) '((${[
+            for (final p in [...ring, ring.first]) '${p.lon.toStringAsFixed(7)} ${p.lat.toStringAsFixed(7)}',
+          ].join(',')}))',
+      ].join(',')})';
+
 /// Even-odd rule, so that a point in a hole is outside.
 bool insideOutline(GeoPoint p, List<List<GeoPoint>> rings) {
   var inside = false;

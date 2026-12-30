@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/application_pdf_import.dart';
 import '../data/application_place.dart';
 import '../data/farm.dart';
+import '../data/land_register.dart';
 import '../data/store.dart';
 import '../domain/application_gml.dart';
 import '../domain/application_info.dart';
@@ -123,7 +125,11 @@ class ApplicationImportPage extends StatefulWidget {
     required this.declared,
     this.undrawn = const [],
     this.info,
+    this.soil = fetchLandClasses,
   });
+
+  /// Asks the land register about the classes of a parcel.
+  final Future<String> Function(String id, String outline) soil;
 
   /// Payments and numbers read from a PDF.
   final ApplicationInfo? info;
@@ -238,6 +244,7 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
   void _save() {
     var added = 0;
     final declared = <String, Set<EcoScheme>>{};
+    final unclassed = <String>{};
     // the parcels of a PDF first, so that their crops find them
     final declaredNow = _declared;
     final borders = {for (final d in widget.declared) ?d.border};
@@ -281,6 +288,15 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
         farm.saveParcel(filled);
         parcel = filled;
       }
+      if (d.excluded.isNotEmpty && d.excluded != parcel.excluded) {
+        parcel = Parcel.fromJson(parcel.id, {
+          ...parcel.toJson(),
+          'excluded': d.excluded,
+        });
+        farm.saveParcel(parcel);
+      }
+      // the classes come from the register, and the import works without it
+      if (parcel.soil.isEmpty) unclassed.add(parcel.id);
       (declared[parcel.id] ??= {}).addAll(
         d.ecoSchemes.map((c) => _schemes[c]).nonNulls,
       );
@@ -339,7 +355,29 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(t('import.done', {'count': added}))));
+    unawaited(_fetchClasses(farm, widget.soil, unclassed));
     Navigator.pop(context);
+  }
+
+  /// Runs on after the page has closed; a parcel left without a class can ask
+  /// for it from its own form.
+  static Future<void> _fetchClasses(
+    Farm farm,
+    Future<String> Function(String id, String outline) ask,
+    Set<String> ids,
+  ) async {
+    for (final id in ids) {
+      final before = farm.parcels.where((p) => p.id == id).firstOrNull;
+      if (before == null || before.cadastralId.isEmpty) continue;
+      try {
+        final soil = await ask(before.cadastralId, before.outline);
+        final now = farm.parcels.where((p) => p.id == id).firstOrNull;
+        if (soil.isEmpty || now == null || now.soil.isNotEmpty) continue;
+        farm.saveParcel(Parcel.fromJson(id, {...now.toJson(), 'soil': soil}));
+      } catch (_) {
+        // the register cannot be reached: the import is done without it
+      }
+    }
   }
 
   void _saveCatchCrop(DeclaredParcel d, Parcel parcel) {

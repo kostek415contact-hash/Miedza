@@ -86,13 +86,15 @@ Poza tą kolejnością: asystent AI.
 - [x] Status i numer dokumentu wniosku.
 - [x] Numer producenta do danych gospodarstwa (tylko we własnej bazie).
 - [x] Dobrostan zwierząt i płatności do zwierząt z wniosku, jeśli je zawiera.
-- [ ] Pobieranie klasy ziemi z internetu. Do sprawdzenia: skąd wziąć klasy bonitacyjne (ewidencja gruntów); mapa glebowo-rolnicza w Geoportalu (WMS) pokazuje gleby i kompleksy przydatności.
+- [x] Klasa ziemi z rejestru gruntów (GUGiK) przy działce i warstwa „Klasy gleb” na mapie.
 - [x] Zastępowanie wcześniejszych rysunków także przy imporcie z GML.
-- [ ] Symbole z mapek wniosku na mapie działki: tereny nieuprawnione (szare pasy) oraz drzewa, oczka, rowy i miedze (NEK, OP).
+- [x] Tereny bez płatności (szare pasy z mapek wniosku) na mapie działki.
+- [ ] Drzewa, oczka, rowy i miedze z mapek (NEK, OP): potrzebny wniosek, na którego mapkach występują.
 
 ### Planer pól (płodozmian na mapie)
 
 - [ ] Płodozmian dobierany do klasy ziemi.
+- [ ] Klasy w obrębie działki: powierzchnia każdej klasy i dobór roślin do kawałków (granice klas z mapy rejestru gruntów).
 - [ ] Planowanie nie tylko na istniejących uprawach: wpisuję, ile czego chcę, a aplikacja sama dzieli działki i pokazuje na mapie, gdzie co ma być.
 - [ ] Uwzględnianie dojazdu do każdego kawałka.
 - [ ] Uwzględnianie kolejności koszenia: da się dojechać bez przejazdu przez niezebraną uprawę.

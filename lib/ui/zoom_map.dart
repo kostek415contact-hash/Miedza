@@ -20,6 +20,7 @@ class ZoomMap extends StatefulWidget {
     required this.fit,
     required this.overlay,
     this.ortho = true,
+    this.classes = false,
     this.onTap,
     this.onDragStart,
     this.onDrag,
@@ -32,6 +33,9 @@ class ZoomMap extends StatefulWidget {
 
   final Widget Function(MapView view) overlay;
   final bool ortho;
+
+  /// The land classes of the register, drawn over everything else.
+  final bool classes;
   final void Function(Offset at, MapView view)? onTap;
 
   /// Whether a finger put down at [at] draws or moves something; if not, it
@@ -60,10 +64,8 @@ class _ZoomMapState extends State<ZoomMap> {
   var _dragging = false, _pinched = false, _moving = false;
   final _fingers = <int>{};
 
-  final _cache = TileCache.shared;
-
-  /// Not asked for again until the map is moved.
-  final _failed = <Tile>{};
+  late final _photos = _Layer(TileCache.shared);
+  late final _classes = _Layer(TileCache.classes);
 
   MapView _viewFor(double zoom, GeoPoint? centre) =>
       _base.zoomed(zoom, centre ?? _base.centre);
@@ -97,8 +99,10 @@ class _ZoomMapState extends State<ZoomMap> {
   /// The finger is up: fetch what is seen now.
   void _settle() => setState(() {
     _moving = false;
-    _failed.clear();
-    _cache.drop();
+    for (final layer in [_photos, _classes]) {
+      layer.failed.clear();
+      layer.cache.drop();
+    }
   });
 
   void _step(double times) {
@@ -110,32 +114,33 @@ class _ZoomMapState extends State<ZoomMap> {
   void _fitAll() => setState(() {
     _zoom = 1;
     _centre = null;
-    _failed.clear();
+    _photos.failed.clear();
+    _classes.failed.clear();
   });
 
-  void _arrived(Tile tile, Object? error) {
+  void _arrived(_Layer layer, Tile tile, Object? error) {
     if (!mounted) return;
     if (error != null) {
-      _failed.add(tile);
+      layer.failed.add(tile);
       widget.onOrthoError?.call(error);
     }
     setState(() {});
   }
 
-  final _callbacks = <Tile, void Function(Object?)>{};
-
-  /// The photo: what is already there from coarser levels below, the level of
+  /// A layer of tiles: what is already there from coarser levels below, the level of
   /// this zoom on top.
-  List<Widget> _photo() {
+  List<Widget> _tiles(_Layer layer) {
     final level = tileLevel(_view), first = tileLevel(_base);
     if (!_moving) {
       // the coarse picture of the whole comes first, it stays underneath
       for (final z in {level, first}) {
         for (final tile in tilesAt(z == first ? _base : _view, z)) {
-          if (_cache[tile] != null || _failed.contains(tile)) continue;
-          _cache.want(
+          if (layer.cache[tile] != null || layer.failed.contains(tile)) {
+            continue;
+          }
+          layer.cache.want(
             tile,
-            _callbacks[tile] ??= (error) => _arrived(tile, error),
+            layer.callbacks[tile] ??= (error) => _arrived(layer, tile, error),
           );
         }
       }
@@ -143,16 +148,16 @@ class _ZoomMapState extends State<ZoomMap> {
     return [
       for (var z = min(first, level) - 1; z <= level + 1; z++)
         for (final tile in tilesAt(_view, z))
-          if (_cache[tile] case final bytes?) _tile(tile, bytes),
+          if (layer.cache[tile] case final bytes?) _tile(layer, tile, bytes),
     ];
   }
 
-  Widget _tile(Tile tile, Uint8List bytes) {
+  Widget _tile(_Layer layer, Tile tile, Uint8List bytes) {
     final b = tileBounds(tile);
     final (left, top) = _view.toCanvas((lat: b.north, lon: b.west));
     final (right, bottom) = _view.toCanvas((lat: b.south, lon: b.east));
     return Positioned(
-      key: ValueKey(tile),
+      key: ValueKey((layer.cache, tile)),
       left: left,
       top: top,
       // a little over, so that no line shows between tiles
@@ -232,8 +237,9 @@ class _ZoomMapState extends State<ZoomMap> {
                   fit: StackFit.expand,
                   children: [
                     const ColoredBox(color: Color(0xFF56704A)),
-                    if (widget.ortho) ..._photo(),
+                    if (widget.ortho) ..._tiles(_photos),
                     widget.overlay(_view),
+                    if (widget.classes) ..._tiles(_classes),
                   ],
                 ),
               ),
@@ -254,4 +260,15 @@ class _ZoomMapState extends State<ZoomMap> {
       );
     },
   );
+}
+
+/// The tiles of one source and what became of asking for them.
+class _Layer {
+  _Layer(this.cache);
+
+  final TileCache cache;
+
+  /// Not asked for again until the map is moved.
+  final failed = <Tile>{};
+  final callbacks = <Tile, void Function(Object?)>{};
 }

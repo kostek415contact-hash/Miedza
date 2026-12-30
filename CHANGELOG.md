@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.60.0
+
+- Klasa ziemi przy działce: pobierana z rejestru gruntów (GUGiK) albo wpisana ręcznie; po imporcie wniosku uzupełnia się sama.
+- Mapa: przełącznik „Klasy gleb” pokazuje granice i oznaczenia klas.
+- Import z PDF: tereny zakreskowane na mapkach (bez płatności) są zapisywane i widoczne na mapie działki.
+
 ## 0.59.0
 
 - Wąskie paski mają wspólne boki z sąsiednimi uprawami: bez szczelin i ściętych rogów.

@@ -929,6 +929,24 @@ List<GeoPoint> _toParcel(
   return drawn;
 }
 
+/// The outlines of the patches of [mask], in its pixels, holes left out.
+/// Patches of fewer than [least] pixels are dropped.
+List<List<Point<double>>> patchesOf(Uint8List mask, int width, int least) {
+  final out = <List<Point<double>>>[];
+  for (final part in _parts(mask, width)) {
+    if (part.length < least) continue;
+    final alone = Uint8List(mask.length);
+    for (final i in part) {
+      alone[i] = 1;
+    }
+    final ring = _contour(alone, width, part.reduce(min));
+    if (ring.length < 3) continue;
+    final thin = _simplify(ring, 2);
+    if (thin.length >= 3) out.add(thin);
+  }
+  return out;
+}
+
 /// The crops read off one map: their borders on the earth and how bad the
 /// reading is. [areas] are all the crops declared on the parcel, [centred] the
 /// ones the map is about. Null when the map cannot be laid on the parcel.
@@ -938,8 +956,9 @@ List<GeoPoint> _toParcel(
   int height,
   Map<String, int> areas,
   Set<String> centred,
-  List<List<GeoPoint>> outline,
-) {
+  List<List<GeoPoint>> outline, {
+  void Function(SheetFit)? placed,
+}) {
   final first = traceSheet(bgra, width, height);
   final own = {
     for (final e in areas.entries)
@@ -997,7 +1016,10 @@ List<GeoPoint> _toParcel(
       }
       if (rings.isEmpty) break;
       final total = cost + 8 * out / corners + (found.length - rings.length);
-      if (best == null || total < best.$2) best = (rings, total);
+      if (best == null || total < best.$2) {
+        best = (rings, total);
+        placed?.call(fit);
+      }
       fit = placeFields(first, found, areas, outline);
     }
   }

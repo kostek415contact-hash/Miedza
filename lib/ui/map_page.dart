@@ -36,7 +36,7 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
-  bool _ortho = false, _loading = false, _crops = true;
+  bool _ortho = false, _loading = false, _crops = true, _classes = false;
 
   Farm get farm => widget.farm;
 
@@ -218,6 +218,15 @@ class _MapPageState extends State<MapPage> {
                   _error = null;
                 }),
               ),
+              SwitchListTile(
+                title: Text(t('map.classes')),
+                subtitle: Text(t('map.classes_note')),
+                value: _classes,
+                onChanged: (v) => setState(() {
+                  _classes = v;
+                  _error = null;
+                }),
+              ),
               if (names.isNotEmpty)
                 SwitchListTile(
                   title: Text(t('map.crops')),
@@ -249,12 +258,13 @@ class _MapPageState extends State<MapPage> {
                     ],
                   ),
                 ),
-              if (_ortho && _error != null)
+              if ((_ortho || _classes) && _error != null)
                 Text('${t('map.ortho_error')}: $_error'),
               Expanded(
                 child: ZoomMap(
                   fit: points,
                   ortho: _ortho,
+                  classes: _classes,
                   onTap: _tap,
                   onOrthoError: (e) {
                     if (mounted && _error == null) {
@@ -265,6 +275,10 @@ class _MapPageState extends State<MapPage> {
                     painter: _Painter(
                       view: view,
                       outlines: outlines,
+                      excluded: [
+                        for (final p in farm.parcels)
+                          if (p.excluded.isNotEmpty) parseOutline(p.excluded),
+                      ],
                       photos: photos,
                       crops: _crops ? drawn : const [],
                       somewhere: _crops ? somewhere : const {},
@@ -302,6 +316,7 @@ class _Painter extends CustomPainter {
   _Painter({
     required this.view,
     required this.outlines,
+    required this.excluded,
     required this.photos,
     required this.crops,
     required this.somewhere,
@@ -311,6 +326,9 @@ class _Painter extends CustomPainter {
 
   final MapView view;
   final Map<String, List<List<GeoPoint>>> outlines;
+
+  /// Ground which gets no payments, hatched as on the maps of the agency.
+  final List<List<List<GeoPoint>>> excluded;
   final List<FieldPhoto> photos;
   final List<(Rings, Color, String)> crops;
 
@@ -368,6 +386,28 @@ class _Painter extends CustomPainter {
         pathOf(rings),
         Paint()..color = colour.withValues(alpha: ortho ? 0.45 : 0.65),
       );
+    }
+    for (final rings in excluded) {
+      final path = pathOf(rings);
+      canvas.drawPath(
+        path,
+        Paint()..color = Colors.grey.withValues(alpha: 0.55),
+      );
+      final box = path.getBounds();
+      final stripe = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 1.5;
+      canvas
+        ..save()
+        ..clipPath(path);
+      for (var x = box.left - box.height; x < box.right; x += 8) {
+        canvas.drawLine(
+          Offset(x, box.top),
+          Offset(x + box.height, box.bottom),
+          stripe,
+        );
+      }
+      canvas.restore();
     }
     for (final rings in outlines.values) {
       canvas.drawPath(pathOf(rings), edge);
