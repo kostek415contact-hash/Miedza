@@ -124,6 +124,8 @@ class _ParcelFormState extends State<ParcelForm> {
         number: _number.text.trim(),
         area: parseHectares(_area.text)!,
         precinct: _precinct.text.trim(),
+        province: p?.province ?? '',
+        county: p?.county ?? '',
         commune: _commune.text.trim(),
         cadastralId: _cadastral.text.trim(),
         name: _name.text.trim(),

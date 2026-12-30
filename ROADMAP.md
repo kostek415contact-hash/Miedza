@@ -79,15 +79,16 @@ Poza tą kolejnością: asystent AI.
 
 ### Więcej z wniosku i gleba
 
-- [ ] Powierzchnia gruntów rolnych działek z wniosku zamiast liczonej z mapy.
-- [ ] Skład międzyplonu z wniosku: od razu zakłada międzyplon.
-- [ ] Położenie działek z wniosku: województwo, powiat, gmina, obręb.
-- [ ] Płatności z wniosku (podstawowa, UPP, ONW) i sumy hektarów, także dla ekoschematów.
-- [ ] Status i numer dokumentu wniosku.
-- [ ] Numer producenta do danych gospodarstwa (tylko we własnej bazie).
-- [ ] Dobrostan zwierząt i płatności do zwierząt z wniosku, jeśli je zawiera.
+- [x] Powierzchnia gruntów rolnych działek z wniosku zamiast liczonej z mapy.
+- [x] Skład międzyplonu z wniosku: od razu zakłada międzyplon.
+- [x] Położenie działek z wniosku: województwo, powiat, gmina, obręb.
+- [x] Płatności z wniosku (podstawowa, UPP, ONW) i sumy hektarów, także dla ekoschematów.
+- [x] Status i numer dokumentu wniosku.
+- [x] Numer producenta do danych gospodarstwa (tylko we własnej bazie).
+- [x] Dobrostan zwierząt i płatności do zwierząt z wniosku, jeśli je zawiera.
 - [ ] Pobieranie klasy ziemi z internetu. Do sprawdzenia: skąd wziąć klasy bonitacyjne (ewidencja gruntów); mapa glebowo-rolnicza w Geoportalu (WMS) pokazuje gleby i kompleksy przydatności.
-- [ ] Zastępowanie wcześniejszych rysunków także przy imporcie z GML.
+- [x] Zastępowanie wcześniejszych rysunków także przy imporcie z GML.
+- [ ] Symbole z mapek wniosku na mapie działki: tereny nieuprawnione (szare pasy) oraz drzewa, oczka, rowy i miedze (NEK, OP).
 
 ### Planer pól (płodozmian na mapie)
 

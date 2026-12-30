@@ -44,6 +44,8 @@ class Parcel {
     required this.number,
     required this.area,
     this.precinct = '',
+    this.province = '',
+    this.county = '',
     this.commune = '',
     this.cadastralId = '',
     this.name = '',
@@ -59,6 +61,8 @@ class Parcel {
     number: j['number'] as String,
     area: j['area'] as int,
     precinct: j['precinct'] as String? ?? '',
+    province: j['province'] as String? ?? '',
+    county: j['county'] as String? ?? '',
     commune: j['commune'] as String? ?? '',
     cadastralId: j['cadastral_id'] as String? ?? '',
     name: j['name'] as String? ?? '',
@@ -74,6 +78,9 @@ class Parcel {
   final Ares area;
   final String precinct;
   final String commune;
+
+  /// Voivodeship and district, known from the application.
+  final String province, county;
   final String cadastralId;
   final String name;
   final NearWater water;
@@ -94,6 +101,8 @@ class Parcel {
     'number': number,
     'area': area,
     'precinct': precinct,
+    if (province.isNotEmpty) 'province': province,
+    if (county.isNotEmpty) 'county': county,
     'commune': commune,
     'cadastral_id': cadastralId,
     'name': name,

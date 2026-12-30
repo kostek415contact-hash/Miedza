@@ -21,6 +21,7 @@ const syncedKinds = {
   'fert_plan',
   'photo',
   'declaration',
+  'application',
   'certificate',
   'animal_event',
   'building',
@@ -102,7 +103,7 @@ const roleAreas = <String, List<String>>{
   'media': ['photo', 'note'],
   'papers': ['document'],
   'machines': ['machine'],
-  'farm': ['declaration', 'certificate'],
+  'farm': ['declaration', 'certificate', 'application'],
 };
 
 bool validRoleName(String name) =>

@@ -1192,3 +1192,56 @@ Map<String, List<GeoPoint>> fitToDeclared(
     for (final e in best.entries) e.key: [for (final p in e.value) geo(p)],
   };
 }
+
+/// A narrow plot is drawn most truly by what its big neighbours leave of the
+/// parcel: it then shares their sides, with no slits and no cut corners.
+Map<String, List<GeoPoint>> fromNeighbours(
+  Map<String, List<GeoPoint>> rings,
+  Map<String, int> areas,
+  List<List<GeoPoint>> outline,
+) {
+  if (rings.isEmpty || outline.isEmpty) return rings;
+  final biggest = rings.keys.map((l) => areas[l] ?? 0).reduce(max);
+  final out = {...rings};
+  for (final label in rings.keys) {
+    final declared = (areas[label] ?? 0) * 100.0;
+    if (declared == 0 || declared > biggest * 10) continue;
+    var left = outline;
+    for (final e in out.entries) {
+      if (e.key != label) left = without(left, [e.value]);
+    }
+    for (final piece in left) {
+      final size = areaOf([piece]);
+      if ((size - declared).abs() > declared * 0.15 ||
+          areaOf([piece], [rings[label]!]) < size * 0.6) {
+        continue;
+      }
+      out[label] = _unfolded(piece);
+    }
+  }
+  return out;
+}
+
+/// Takes out the needles clipping leaves along shared sides.
+List<GeoPoint> _unfolded(List<GeoPoint> ring) {
+  final out = [...ring];
+  if (out.length > 1 && out.first == out.last) out.removeLast();
+  final flat = Flat(ring.first);
+  for (var again = true; again && out.length > 3;) {
+    again = false;
+    for (var i = 0; i < out.length; i++) {
+      final (ax, ay) = flat.toMetres(out[(i - 1 + out.length) % out.length]);
+      final (bx, by) = flat.toMetres(out[i]);
+      final (cx, cy) = flat.toMetres(out[(i + 1) % out.length]);
+      final u = Point(ax - bx, ay - by), v = Point(cx - bx, cy - by);
+      final length = u.magnitude * v.magnitude;
+      // the corner is a needle's tip, or says nothing new
+      if (length < 0.05 || (u.x * v.x + u.y * v.y) / length > 0.995) {
+        out.removeAt(i);
+        again = true;
+        break;
+      }
+    }
+  }
+  return out;
+}

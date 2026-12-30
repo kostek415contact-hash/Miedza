@@ -1,3 +1,5 @@
+import 'application_summary.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -202,6 +204,24 @@ class MorePage extends StatelessWidget {
               ),
             ],
           ),
+          if (farm.applicationOf(farm.season) case final info?)
+            Card(
+              child: ListTile(
+                minTileHeight: 68,
+                leading: const Icon(Icons.description_outlined, size: 30),
+                title: Text(t('application.title', {'season': info.season})),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(),
+                      body: PageBody(children: [ApplicationSummary(info)]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // in sight without opening a drawer
           Card(
             child: ListTile(

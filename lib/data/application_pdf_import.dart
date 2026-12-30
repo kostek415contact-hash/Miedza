@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../domain/application_gml.dart';
+import '../domain/application_info.dart';
 import '../domain/application_pdf.dart';
 import '../domain/cut.dart';
 import '../domain/geo.dart';
@@ -15,7 +16,9 @@ import 'uldk.dart';
 
 /// What was read from the PDF of an application.
 class PdfApplication {
-  const PdfApplication(this.season, this.parcels, this.undrawn);
+  const PdfApplication(this.season, this.parcels, this.undrawn, [this.info]);
+
+  final ApplicationInfo? info;
 
   final int season;
   final List<DeclaredParcel> parcels;
@@ -110,9 +113,12 @@ Future<PdfApplication> readApplicationPdfFile(
         ));
         if (read != null) reads.add(read);
       }
-      drawn.addAll(
-        fitToDeclared(bestOfMaps(reads, areas, border), areas, border),
+      final fitted = fitToDeclared(
+        bestOfMaps(reads, areas, border),
+        areas,
+        border,
       );
+      drawn.addAll(fromNeighbours(fitted, areas, border));
     }
     return PdfApplication(
       application.season,
@@ -125,6 +131,8 @@ Future<PdfApplication> readApplicationPdfFile(
             parcelNumber: r.number,
             parcelId: r.parcelId,
             border: borders[r.number],
+            land: application.land[r.number],
+            catchCrop: application.catchCrops[r.label] ?? '',
             rings: [?drawn[r.label]],
             payments: [
               for (final c in r.codes)
@@ -140,6 +148,7 @@ Future<PdfApplication> readApplicationPdfFile(
         for (final r in application.rows)
           if (!drawn.containsKey(r.label)) r.label,
       ],
+      application.info,
     );
   } finally {
     await document.dispose();

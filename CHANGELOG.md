@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.59.0
+
+- Wąskie paski mają wspólne boki z sąsiednimi uprawami: bez szczelin i ściętych rogów.
+- Obrys uprawy można poprawić lub narysować od razu w oknie importu: dotknij uprawy na mapie albo „Popraw obrys”.
+- Z PDF wniosku czytane są: powierzchnia gruntów rolnych i położenie działek, skład międzyplonu (zakłada międzyplon), płatności z sumami hektarów, numer i status dokumentu oraz numer producenta.
+- Po imporcie dane wniosku są w „Więcej” → „Wniosek”.
+- Przełącznik zastępowania rysunków działa też przy imporcie z GML.
+
 ## 0.58.2
 
 - Obrysy upraw z PDF idą dokładnie po niebieskich liniach: proste boki bez załamań, ostre rogi, także wąskie paski.

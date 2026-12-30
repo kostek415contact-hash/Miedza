@@ -6,6 +6,21 @@ import 'autofill.dart';
 import 'geo.dart';
 import 'models.dart';
 
+/// What an application says about a parcel of the land register.
+class DeclaredLand {
+  const DeclaredLand({
+    required this.area,
+    this.province = '',
+    this.county = '',
+    this.commune = '',
+    this.precinct = '',
+  });
+
+  /// All the farmed land on it.
+  final Ares area;
+  final String province, county, commune, precinct;
+}
+
 /// One agricultural parcel of the area-aid application.
 class DeclaredParcel {
   const DeclaredParcel({
@@ -18,7 +33,29 @@ class DeclaredParcel {
     this.parcelNumber = '',
     this.parcelId = '',
     this.border,
+    this.land,
+    this.catchCrop = '',
   });
+
+  final DeclaredLand? land;
+
+  /// The plants of the catch crop or undersowing, as declared.
+  final String catchCrop;
+
+  /// The same crop, drawn anew.
+  DeclaredParcel withRings(List<List<GeoPoint>> drawn) => DeclaredParcel(
+    label: label,
+    area: area,
+    rings: drawn,
+    crop: crop,
+    payments: payments,
+    ecoSchemes: ecoSchemes,
+    parcelNumber: parcelNumber,
+    parcelId: parcelId,
+    border: border,
+    land: land,
+    catchCrop: catchCrop,
+  );
 
   final String label;
 

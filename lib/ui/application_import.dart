@@ -8,11 +8,15 @@ import '../data/application_place.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/application_gml.dart';
+import '../domain/application_info.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/schemes.dart';
+import '../domain/shapes.dart';
 import '../l10n/strings.dart';
+import 'application_summary.dart';
+import 'outline_page.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
@@ -106,6 +110,7 @@ Future<void> importApplicationPdf(
         farm: farm,
         declared: read.parcels,
         undrawn: read.undrawn,
+        info: read.info,
       ),
     ),
   );
@@ -117,7 +122,11 @@ class ApplicationImportPage extends StatefulWidget {
     required this.farm,
     required this.declared,
     this.undrawn = const [],
+    this.info,
   });
+
+  /// Payments and numbers read from a PDF.
+  final ApplicationInfo? info;
 
   final Farm farm;
   final List<DeclaredParcel> declared;
@@ -165,6 +174,36 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
   /// Whether drawings made before give way to the ones read from the file.
   var _replace = true;
 
+  /// Whether parcels get the farmed area the application gives them.
+  var _useAreas = true;
+
+  /// Drawings corrected by hand, by the letter of the crop.
+  final _edited = <String, List<List<GeoPoint>>>{};
+
+  List<DeclaredParcel> get _declared => [
+    for (final d in widget.declared)
+      if (_edited[d.label] case final rings?) d.withRings(rings) else d,
+  ];
+
+  Future<void> _draw(DeclaredParcel d) async {
+    final ring = await Navigator.of(context).push<List<GeoPoint>>(
+      MaterialPageRoute(
+        builder: (_) => OutlinePage(
+          title: '${d.label} ${_crops[d.label]}'.trim(),
+          area: d.area,
+          ring: d.rings.firstOrNull ?? const [],
+          parcels: _borders,
+          others: [
+            for (final o in _declared)
+              if (o.label != d.label && o.rings.isNotEmpty) o.rings,
+          ],
+        ),
+      ),
+    );
+    if (ring == null || !mounted) return;
+    setState(() => _edited[d.label] = [ring, ...d.rings.skip(1)]);
+  }
+
   /// The borders known before saving: of the file and of the farm.
   late final List<List<List<GeoPoint>>> _borders = [
     for (final d in widget.declared)
@@ -200,6 +239,7 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
     var added = 0;
     final declared = <String, Set<EcoScheme>>{};
     // the parcels of a PDF first, so that their crops find them
+    final declaredNow = _declared;
     final borders = {for (final d in widget.declared) ?d.border};
     for (final b in borders) {
       saveParcelBorder(farm, b);
@@ -217,6 +257,10 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
                     .where((x) => x.parcelNumber == d.parcelNumber)
                     .fold(0, (sum, x) => sum + x.area),
           cadastralId: d.parcelId,
+          precinct: d.land?.precinct ?? '',
+          commune: d.land?.commune ?? '',
+          province: d.land?.province ?? '',
+          county: d.land?.county ?? '',
           name: d.parcelNumber.isEmpty
               ? t('import.parcel_name', {'label': d.label})
               : '',
@@ -225,15 +269,29 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
         );
         farm.saveParcel(parcel);
       }
+      if (d.land case final land?) {
+        final filled = Parcel.fromJson(parcel.id, {
+          ...parcel.toJson(),
+          if (parcel.precinct.isEmpty) 'precinct': land.precinct,
+          if (parcel.commune.isEmpty) 'commune': land.commune,
+          'province': land.province,
+          'county': land.county,
+          if (_useAreas && land.area > 0) 'area': land.area,
+        });
+        farm.saveParcel(filled);
+        parcel = filled;
+      }
       (declared[parcel.id] ??= {}).addAll(
         d.ecoSchemes.map((c) => _schemes[c]).nonNulls,
       );
+      _saveCatchCrop(d, parcel);
       final name = _crops[d.label]!.trim();
       if (name.isEmpty) continue;
       // a crop which is there already only gets its drawing, further down
       final exists = farm.crops.any(
         (c) =>
             c.season == farm.season &&
+            c.kind == CropKind.main &&
             c.plotLabel == d.label &&
             c.areaOn(parcel!.id) > 0,
       );
@@ -253,12 +311,18 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
       );
       added++;
     }
-    placeCrops(
-      farm,
-      widget.declared,
-      replace:
-          _replace && widget.declared.any((d) => d.parcelNumber.isNotEmpty),
-    );
+    // what was corrected by hand is meant to be used
+    placeCrops(farm, [
+      for (final d in declaredNow)
+        if (_edited.containsKey(d.label)) d,
+    ], replace: true);
+    placeCrops(farm, [
+      for (final d in declaredNow)
+        if (!_edited.containsKey(d.label)) d,
+    ], replace: _replace);
+    if (widget.info case final info? when !info.isEmpty) {
+      farm.saveApplication(info);
+    }
     for (final e in declared.entries) {
       if (e.value.isEmpty) continue;
       final before = farm.declarations
@@ -278,23 +342,88 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
     Navigator.pop(context);
   }
 
+  void _saveCatchCrop(DeclaredParcel d, Parcel parcel) {
+    if (d.catchCrop.isEmpty) return;
+    final exists = farm.crops.any(
+      (c) =>
+          c.season == farm.season &&
+          c.kind != CropKind.main &&
+          c.plotLabel == d.label &&
+          c.areaOn(parcel.id) > 0,
+    );
+    if (exists) return;
+    farm.saveCrop(
+      Crop(
+        id: Store.newId(),
+        name: d.catchCrop,
+        season: farm.season,
+        kind: CropKind.catchCrop,
+        plotLabel: d.label,
+        parts: [
+          CropPart(parcel.id, d.area > parcel.area ? parcel.area : d.area),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t('import.title'))),
     body: PageBody(
       children: [
         Text(t('import.intro', {'season': farm.season})),
-        if (widget.undrawn.isNotEmpty)
-          Text(t('import.pdf.undrawn', {'list': widget.undrawn.join(', ')})),
+        if (widget.undrawn.where((l) => !_edited.containsKey(l)).toList()
+            case final left when left.isNotEmpty)
+          Text(t('import.pdf.undrawn', {'list': left.join(', ')})),
         gap,
-        if (widget.declared.any((d) => d.rings.isNotEmpty)) ...[
-          SizedBox(height: 360, child: _Preview(_borders, widget.declared)),
-          if (widget.declared.any((d) => d.parcelNumber.isNotEmpty))
+        if (_borders.isNotEmpty ||
+            _declared.any((d) => d.rings.isNotEmpty)) ...[
+          SizedBox(height: 360, child: _Preview(_borders, _declared, _draw)),
+          Text(t('import.tap')),
+          if (widget.declared.any((d) => d.rings.isNotEmpty))
             SwitchListTile(
               title: Text(t('import.replace')),
               value: _replace,
               onChanged: (v) => setState(() => _replace = v),
             ),
+          gap,
+        ],
+        if (widget.info case final info? when !info.isEmpty) ...[
+          ApplicationSummary(info),
+          gap,
+        ],
+        if (widget.declared.any((d) => d.land != null)) ...[
+          Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  title: Text(t('import.areas')),
+                  value: _useAreas,
+                  onChanged: (v) => setState(() => _useAreas = v),
+                ),
+                for (final MapEntry(key: number, value: land) in {
+                  for (final d in widget.declared) d.parcelNumber: ?d.land,
+                }.entries)
+                  ListTile(
+                    title: Text(
+                      t('import.land', {
+                        'number': number,
+                        'area': formatHectares(land.area),
+                      }),
+                    ),
+                    subtitle: Text(
+                      t('import.place', {
+                        'precinct': land.precinct,
+                        'commune': land.commune,
+                        'county': land.county,
+                        'province': land.province,
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           gap,
         ],
         for (final code in _codes) ...[
@@ -364,6 +493,25 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
                     key: ValueKey('${d.label} ${_picked[d.label]}'),
                     onChanged: (v) => _crops[d.label] = v,
                   ),
+                  if (d.catchCrop.isNotEmpty)
+                    Text(t('import.catch', {'plants': d.catchCrop})),
+                  if (_borders.isNotEmpty || d.rings.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.edit_location_alt_outlined),
+                        label: Text(
+                          t(
+                            d.rings.isEmpty && !_edited.containsKey(d.label)
+                                ? 'import.draw'
+                                : 'import.redraw',
+                          ),
+                        ),
+                        onPressed: () => _draw(
+                          _declared.firstWhere((x) => x.label == d.label),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -378,10 +526,11 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
 
 /// The parcels and the drawings of the file on the map, before they are saved.
 class _Preview extends StatelessWidget {
-  const _Preview(this.parcels, this.declared);
+  const _Preview(this.parcels, this.declared, this.onPick);
 
   final List<List<List<GeoPoint>>> parcels;
   final List<DeclaredParcel> declared;
+  final void Function(DeclaredParcel) onPick;
 
   @override
   Widget build(BuildContext context) => ZoomMap(
@@ -391,6 +540,18 @@ class _Preview extends StatelessWidget {
     ],
     overlay: (view) =>
         CustomPaint(painter: _PreviewPainter(view, parcels, declared)),
+    onTap: (at, view) {
+      final p = view.fromCanvas(at.dx, at.dy);
+      // the smallest one under the finger: a narrow plot lies beside big ones
+      final under = [
+        for (final d in declared)
+          if (d.rings.isNotEmpty &&
+              (insideOutline(p, d.rings) ||
+                  snapToBorders(p, [d.rings], 4) != null))
+            d,
+      ]..sort((a, b) => a.area.compareTo(b.area));
+      if (under.isNotEmpty) onPick(under.first);
+    },
   );
 }
 

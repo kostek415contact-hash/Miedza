@@ -233,4 +233,19 @@ void main() {
     expect(areaOf([chosen['C']!]) / 100, closeTo(416, 0.5));
     expect(chosen['C']!.first.lon, greaterThan(chosen['B']!.first.lon));
   });
+
+  test('a narrow plot takes its sides from the neighbours', () {
+    final outline = [box(0, 210)];
+    // the middle one is read short and a little off the lines around it
+    final areas = {'B': 400, 'D': 4, 'C': 436};
+    final rings = fromNeighbours(
+      {'B': box(0, 100), 'D': box(100.1, 100.95, 2, 397), 'C': box(101, 210)},
+      areas,
+      outline,
+    );
+    expect(areaOf([rings['D']!]) / 100, closeTo(4, 0.05));
+    expect(areaOf([rings['D']!], [rings['B']!]), lessThan(1));
+    expect(areaOf([rings['D']!], [rings['C']!]), lessThan(1));
+    expect(rings['B'], box(0, 100));
+  });
 }

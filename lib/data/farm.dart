@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' hide Category;
 
 import '../domain/accounts.dart';
 import '../domain/animals.dart';
+import '../domain/application_info.dart';
 import '../domain/business.dart';
 import '../domain/deadlines.dart';
 import '../domain/fert_plan.dart';
@@ -388,6 +389,15 @@ class Farm extends ChangeNotifier {
     if (file != null && file.existsSync()) file.deleteSync();
     notifyListeners();
   }
+
+  /// What the application of a season says, if one was read.
+  ApplicationInfo? applicationOf(int season) {
+    final x = store.all('application')['$season'];
+    return x == null ? null : ApplicationInfo.fromJson(x);
+  }
+
+  void saveApplication(ApplicationInfo x) =>
+      _put('application', x.id, x.toJson());
 
   List<Declaration> get declarations => [
     for (final x in store.all('declaration').values) Declaration.fromJson(x),
