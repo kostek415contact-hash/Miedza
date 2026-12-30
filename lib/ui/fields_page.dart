@@ -8,6 +8,7 @@ import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'application_import.dart';
+import 'field_list_import.dart';
 import 'crop_form.dart';
 import 'field_map.dart';
 import 'map_page.dart';
@@ -80,6 +81,12 @@ class FieldsPage extends StatelessWidget {
               tooltip: t('import.title'),
               icon: const Icon(Icons.upload_file_outlined),
               onPressed: () => importApplication(context, farm),
+            ),
+          if (farm.can('parcel') && farm.can('crop'))
+            IconButton(
+              tooltip: t('list.title'),
+              icon: const Icon(Icons.table_view_outlined),
+              onPressed: () => importFieldList(context, farm),
             ),
           IconButton(
             tooltip: t('map.title'),

@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.56.0
+
+- Import wykazu działań z arkusza xlsx: uprawy, prace, opryski i nawożenie, z podglądem przed zapisem. Ponowny import dodaje tylko nowe wiersze.
+
 ## 0.55.2
 
 - Rysunek uprawy sam przycina się do granic działki i omija mniejsze uprawy, które leżą w środku.
