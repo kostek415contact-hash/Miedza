@@ -53,8 +53,8 @@ void main() {
         '<gml:posList>5863000 6446000 5863000 6446100 5863100 6446100 '
         '5863100 6446000 5863000 6446000</gml:posList>'
         '</gml:LinearRing></gml:exterior></gml:Polygon></a>';
-    final b = readParcelGml(xml, '302807_2.0026.213_1.gml');
-    expect((b.number, b.cadastralId), ('213/1', '302807_2.0026.213/1'));
+    final b = readParcelGml(xml, '123456_2.0001.213_1.gml');
+    expect((b.number, b.cadastralId), ('213/1', '123456_2.0001.213/1'));
     expect(b.area, 100);
     final p = fromPuwg2000(6500000, 5863000, 6);
     expect(p.lon, closeTo(18, 1e-9));

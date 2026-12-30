@@ -5,10 +5,10 @@ import 'package:miedza/domain/autofill.dart';
 void main() {
   test('reads an answer of the parcel service', () {
     final p = parseUldk(
-      '0\n302807_2.0026.236|Obreb|Gmina|236|'
+      '0\n123456_2.0001.236|Obreb|Gmina|236|'
       'SRID=2180;POLYGON((0 0,100 0,100 200,0 200,0 0))\n',
     )!;
-    expect(p.id, '302807_2.0026.236');
+    expect(p.id, '123456_2.0001.236');
     expect(p.precinct, 'Obreb');
     expect(p.number, '236');
     expect(p.mapArea, 200); // 2 ha
@@ -32,9 +32,9 @@ void main() {
   });
 
   test('a precinct identifier gets the parcel number', () {
-    expect(completeCadastralId('302807_2.0026', '236'), '302807_2.0026.236');
-    expect(completeCadastralId('302807_2.0026.', '236'), '302807_2.0026.236');
-    expect(completeCadastralId('302807_2.0026', ''), '302807_2.0026');
+    expect(completeCadastralId('123456_2.0001', '236'), '123456_2.0001.236');
+    expect(completeCadastralId('123456_2.0001.', '236'), '123456_2.0001.236');
+    expect(completeCadastralId('123456_2.0001', ''), '123456_2.0001');
     expect(completeCadastralId('', '236'), '');
   });
 }

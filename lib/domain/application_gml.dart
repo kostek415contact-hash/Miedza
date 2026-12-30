@@ -15,9 +15,17 @@ class DeclaredParcel {
     this.crop = '',
     this.payments = const [],
     this.ecoSchemes = const [],
+    this.parcelNumber = '',
+    this.parcelId = '',
+    this.border,
   });
 
   final String label;
+
+  /// The cadastral parcel, when the document names it; [border] when the farm
+  /// does not have its outline yet.
+  final String parcelNumber, parcelId;
+  final ParcelBorder? border;
   final Ares area;
   final List<List<GeoPoint>> rings;
   final String crop;

@@ -9,6 +9,7 @@ import '../domain/crop_catalog.dart';
 import '../domain/cut.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
+import '../domain/scale_to.dart';
 import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'cut_page.dart';
@@ -105,6 +106,30 @@ class _ShapeState extends State<CropShapePage> {
     return const [];
   }
 
+  /// Moves one side of the drawing until it has the area of the crop.
+  void _scale(Crop crop) {
+    final fitted = scaleTo(
+      _points,
+      [
+        for (final p in farm.parcels)
+          if (p.outline.isNotEmpty) parseOutline(p.outline),
+      ],
+      crop.area * 100.0,
+      (ring) => areaOf(farm.fitted(crop, [ring]).$1),
+    );
+    if (fitted == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t('shape.scale.failed'))));
+      return;
+    }
+    setState(() {
+      _rectangle = false;
+      _points
+        ..clear()
+        ..addAll(fitted);
+    });
+  }
+
   /// Two tapped corners make a rectangle; a third tap starts it anew.
   void _corner(GeoPoint p) => setState(() {
     if (_points.length != 1) {
@@ -162,30 +187,44 @@ class _ShapeState extends State<CropShapePage> {
         ),
         body: around.isEmpty
             ? PageBody(children: [Text(t('cut.no_outline'))])
-            : Column(
-                children: [
-                  SizedBox(
-                    height: MediaQuery.sizeOf(context).height * 0.5,
-                    child: _map(crop, shape, grounds, around),
-                  ),
-                  Expanded(
-                    child: PageBody(
-                      children: [
-                        // a crop still in the form has no area yet
-                        if (widget.draft == null)
-                          Text(
-                            formatArea(crop.area * 100),
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ..._controls(context, crop, shape),
-                      ],
-                    ),
-                  ),
-                ],
+            : _layout(
+                context,
+                _map(crop, shape, grounds, around),
+                PageBody(
+                  children: [
+                    // a crop still in the form has no area yet
+                    if (widget.draft == null)
+                      Text(
+                        formatArea(crop.area * 100),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ..._controls(context, crop, shape),
+                  ],
+                ),
               ),
       );
     },
   );
+
+  /// On a wide screen the map takes the whole height, with the controls beside.
+  Widget _layout(BuildContext context, Widget map, Widget controls) =>
+      MediaQuery.sizeOf(context).width >= 900
+      ? Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: map),
+            SizedBox(width: 380, child: controls),
+          ],
+        )
+      : Column(
+          children: [
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.55,
+              child: map,
+            ),
+            Expanded(child: controls),
+          ],
+        );
 
   List<Widget> _controls(BuildContext context, Crop crop, Rings? shape) {
     Widget button(String key, VoidCallback? onPressed, [bool main = false]) =>
@@ -252,6 +291,16 @@ class _ShapeState extends State<CropShapePage> {
           Text(
             t('area.marked', {'area': formatArea(drawn)}),
             style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        if (widget.draft == null &&
+            drawn > 0 &&
+            (drawn - crop.area * 100).abs() >= 50)
+          FilledButton.tonalIcon(
+            onPressed: () => _scale(crop),
+            icon: const Icon(Icons.straighten),
+            label: Text(
+              t('shape.scale', {'area': formatArea(crop.area * 100)}),
+            ),
           ),
         Card(
           child: SwitchListTile(

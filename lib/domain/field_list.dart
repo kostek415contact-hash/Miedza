@@ -40,7 +40,7 @@ class ListRow {
   final ListKind kind;
   final String action, product, dose, unit, scheme, note;
 
-  /// The number at the end of an identifier such as 302807_2.0026.213/1.
+  /// The number at the end of an identifier such as 123456_2.0001.213/1.
   String get number => parcel.split('.').last;
 }
 

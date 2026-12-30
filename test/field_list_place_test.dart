@@ -23,7 +23,7 @@ void main() {
             asked.add(id);
             return (
               const UldkParcel(
-                id: '302807_2.0026.213/1',
+                id: '123456_2.0001.213/1',
                 number: '213/1',
                 precinct: 'Obręb',
                 commune: 'Gmina',
@@ -37,10 +37,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(asked, isEmpty);
-    await tester.enterText(find.byType(TextField), '302807_2.0026');
+    await tester.enterText(find.byType(TextField), '123456_2.0001');
     await tester.tap(find.text('Pobierz działki'));
     await tester.pumpAndSettle();
-    expect(asked, ['302807_2.0026.213/1']);
+    expect(asked, ['123456_2.0001.213/1']);
     expect(farm.parcels.single.outline, startsWith('POLYGON'));
     expect(farm.parcels.single.area, 420);
     expect(find.text('213/1: granica pobrana'), findsOneWidget);

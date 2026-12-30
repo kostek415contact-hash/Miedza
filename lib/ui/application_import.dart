@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/application_pdf_import.dart';
 import '../data/application_place.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
@@ -22,6 +23,12 @@ Future<void> importApplication(BuildContext context, Farm farm) async {
   try {
     final picked = await FilePicker.pickFile();
     if (picked == null) return;
+    if (picked.name.toLowerCase().endsWith('.pdf')) {
+      if (context.mounted) {
+        await importApplicationPdf(context, farm, picked.path!);
+      }
+      return;
+    }
     final text = utf8.decode(await picked.readAsBytes(), allowMalformed: true);
     final List<DeclaredParcel> parcels;
     try {
@@ -57,15 +64,65 @@ Future<void> importApplication(BuildContext context, Farm farm) async {
   }
 }
 
+/// Reads the whole application: its season, crops, parcels and maps.
+Future<void> importApplicationPdf(
+  BuildContext context,
+  Farm farm,
+  String path,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            gap,
+            Text(t('import.pdf.reading')),
+          ],
+        ),
+      ),
+    ),
+  );
+  final PdfApplication read;
+  try {
+    read = await readApplicationPdfFile(path, farm);
+  } on FormatException {
+    messenger.showSnackBar(SnackBar(content: Text(t('import.not_pdf'))));
+    return;
+  } finally {
+    navigator.pop();
+  }
+  farm.setSeason(read.season);
+  await navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) => ApplicationImportPage(
+        farm: farm,
+        declared: read.parcels,
+        undrawn: read.undrawn,
+      ),
+    ),
+  );
+}
+
 class ApplicationImportPage extends StatefulWidget {
   const ApplicationImportPage({
     super.key,
     required this.farm,
     required this.declared,
+    this.undrawn = const [],
   });
 
   final Farm farm;
   final List<DeclaredParcel> declared;
+
+  /// Letters of the crops the maps of a PDF did not give.
+  final List<String> undrawn;
 
   @override
   State<ApplicationImportPage> createState() => _ApplicationImportPageState();
@@ -83,7 +140,15 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
   final _picked = <String, int>{};
 
   /// What each code of an eco-scheme in the file means here.
-  final _schemes = <String, EcoScheme?>{};
+  late final _schemes = <String, EcoScheme?>{
+    for (final d in widget.declared)
+      for (final c in d.ecoSchemes) c: _meaning[c],
+  };
+
+  static const _meaning = {
+    'E_MPW': EcoScheme.catchCrop,
+    'E_WSG': EcoScheme.straw,
+  };
 
   late final List<String> _codes = {
     for (final d in widget.declared) ...d.ecoSchemes,
@@ -98,6 +163,15 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
 
   /// The parcel of the farm on which [d] lies.
   Parcel? _parcelOf(DeclaredParcel d) {
+    if (d.parcelNumber.isNotEmpty) {
+      return farm.parcels
+          .where(
+            (p) => p.cadastralId.isNotEmpty && d.parcelId.isNotEmpty
+                ? p.cadastralId == d.parcelId
+                : p.number == d.parcelNumber,
+          )
+          .firstOrNull;
+    }
     final centre = d.centre;
     for (final p in farm.parcels) {
       if (centre != null && insideOutline(centre, parseOutline(p.outline))) {
@@ -111,15 +185,29 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
   void _save() {
     var added = 0;
     final declared = <String, Set<EcoScheme>>{};
+    // the parcels of a PDF first, so that their crops find them
+    final borders = {for (final d in widget.declared) ?d.border};
+    for (final b in borders) {
+      saveParcelBorder(farm, b);
+    }
     for (final d in widget.declared) {
       var parcel = _parcelOf(d);
       if (parcel == null) {
         parcel = Parcel(
           id: Store.newId(),
-          number: d.label,
-          area: d.area,
-          name: t('import.parcel_name', {'label': d.label}),
-          outline: d.outline,
+          number: d.parcelNumber.isEmpty ? d.label : d.parcelNumber,
+          // a PDF lists several crops of one cadastral parcel
+          area: d.parcelNumber.isEmpty
+              ? d.area
+              : widget.declared
+                    .where((x) => x.parcelNumber == d.parcelNumber)
+                    .fold(0, (sum, x) => sum + x.area),
+          cadastralId: d.parcelId,
+          name: d.parcelNumber.isEmpty
+              ? t('import.parcel_name', {'label': d.label})
+              : '',
+          // the drawing of one crop is not the border of the parcel
+          outline: d.parcelNumber.isEmpty ? d.outline : '',
         );
         farm.saveParcel(parcel);
       }
@@ -177,6 +265,8 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
     body: PageBody(
       children: [
         Text(t('import.intro', {'season': farm.season})),
+        if (widget.undrawn.isNotEmpty)
+          Text(t('import.pdf.undrawn', {'list': widget.undrawn.join(', ')})),
         gap,
         for (final code in _codes) ...[
           DropdownButtonFormField<EcoScheme?>(
@@ -213,7 +303,11 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
                   ),
                   Text(
                     _parcelOf(d) == null
-                        ? t('import.new_parcel')
+                        ? d.parcelNumber.isEmpty
+                              ? t('import.new_parcel')
+                              : t('import.new_numbered', {
+                                  'number': d.parcelNumber,
+                                })
                         : t('import.on_parcel', {
                             'number': _parcelOf(d)!.number,
                           }),

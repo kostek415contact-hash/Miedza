@@ -10,6 +10,7 @@ import '../domain/application_gml.dart';
 import '../domain/autofill.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
+import 'application_import.dart';
 import 'shape_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
@@ -128,6 +129,12 @@ class _PlaceState extends State<FieldListPlacePage> {
     try {
       final picked = await FilePicker.pickFile();
       if (picked == null) return;
+      if (picked.name.toLowerCase().endsWith('.pdf')) {
+        if (context.mounted) {
+          await importApplicationPdf(context, farm, picked.path!);
+        }
+        return;
+      }
       final text = utf8.decode(
         await picked.readAsBytes(),
         allowMalformed: true,

@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.58.0
+
+- Import wniosku o płatności z pliku PDF: sezon, uprawy z literami i powierzchniami, działki, ekoschematy oraz obrysy upraw odczytane z mapek. Działki bez granic są pobierane z internetu.
+- Uprawa bez rysunku (np. bardzo mała) jest wymieniona przed zapisem — trzeba ją narysować ręcznie. Obrysy z mapek są przybliżone, warto je obejrzeć.
+- Rysowanie uprawy: przycisk „Dopasuj do …” przesuwa najdłuższy swobodny bok tak, żeby powierzchnia zgadzała się z wpisaną.
+- Na komputerze mapa przy rysowaniu uprawy zajmuje całą wysokość, przyciski są obok.
+
 ## 0.57.0
 
 - Obora od razu pokazuje plan budynku z dużymi numerami, „Zajmij się” i szukanie. Dodawanie budynków, filtry, zgłoszenia, rejestr i eksport są pod trzema kropkami.
