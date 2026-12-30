@@ -1,3 +1,4 @@
+import '../domain/cut.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/shapes.dart';
@@ -19,6 +20,42 @@ extension CropShapes on Farm {
       out.addAll(parseOutline(parcel.outline));
     }
     return out.isEmpty ? null : out;
+  }
+
+  /// The crops growing at the same time on ground which [shape] of [crop]
+  /// covers: each with what it covers in square metres.
+  List<(Crop, double)> covered(Crop crop, Rings shape) => [
+    for (final c in crops)
+      if (c.id != crop.id &&
+          c.season == crop.season &&
+          c.kind == crop.kind &&
+          !c.ended)
+        if (geometryOf(c) case final other?)
+          if (areaOf(shape, other) case final m when m >= 100) (c, m),
+  ];
+
+  /// What [old] looks like after giving up [shape]; null when nothing of it
+  /// would be left.
+  Crop? giveUp(Crop old, Rings shape) {
+    final rest = without(geometryOf(old)!, shape);
+    final parts = <CropPart>[];
+    for (final part in old.parts) {
+      final parcel = allParcels.where((p) => p.id == part.parcelId).firstOrNull;
+      if (parcel == null || parcel.outline.isEmpty) {
+        parts.add(part);
+        continue;
+      }
+      // never more than on record, so taking away twice changes nothing
+      final left = (areaOf(rest, parseOutline(parcel.outline)) / 100).round();
+      final ares = left < part.area ? left : part.area;
+      if (ares >= minPiece) parts.add(CropPart(part.parcelId, ares));
+    }
+    if (rest.isEmpty || parts.isEmpty) return null;
+    return Crop.fromJson(old.id, {
+      ...old.toJson(),
+      'parts': [for (final p in parts) p.toJson()],
+      'shape': wktOf(rest),
+    });
   }
 
   /// Both pieces keep the plant. The first keeps the identity of the crop.

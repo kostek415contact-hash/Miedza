@@ -12,6 +12,7 @@ import '../domain/models.dart';
 import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'cut_page.dart';
+import 'make_room.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
@@ -343,6 +344,21 @@ class _ShapeState extends State<CropShapePage> {
       if (crop.ended)
         Text(t('shape.ended'))
       else ...[
+        // drawings made before the ground was shared out
+        for (final (other, m) in farm.covered(crop, shape))
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.warning_amber,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                t('overlap.with', {'name': other.name, 'area': formatArea(m)}),
+              ),
+              subtitle: Text(t('overlap.fix')),
+              onTap: farm.can('crop') ? () => _fix(crop, other) : null,
+            ),
+          ),
         chips,
         if (_neighbours(crop, shape).isEmpty) Text(t('shape.merge.none')),
         button('shape.redraw', () => _switch(_Mode.draw)),
@@ -355,7 +371,12 @@ class _ShapeState extends State<CropShapePage> {
     final parcel = farm.allParcels.firstWhere((x) => x.id == part.parcelId);
     final used = peakUsage(parcel.id, [
       for (final c in farm.crops)
-        if (c.id != crop.id && c.season == crop.season && !c.ended) c,
+        if (c.id != crop.id && c.season == crop.season && !c.ended)
+          c.kind == crop.kind &&
+                  farm.geometryOf(c) != null &&
+                  areaOf(farm.geometryOf(c)!, [_points]) >= 100
+              ? farm.giveUp(c, [_points]) ?? c
+              : c,
       Crop(
         id: crop.id,
         name: crop.name,
@@ -467,16 +488,20 @@ class _ShapeState extends State<CropShapePage> {
   }
 
   Future<void> _draw(Crop crop, List<CropPart> parts) async {
-    final yes = await confirm(
+    final others = await makeRoomFor(
       context,
-      t('shape.draw.save'),
-      t('shape.draw.question', {
+      farm,
+      crop,
+      [_points],
+      title: t('shape.draw.save'),
+      question: t('shape.draw.question', {
         'old': formatHectares(crop.area),
         'list': parts.map(_part).join('\n'),
       }),
-      t('action.save'),
+      ask: true,
     );
-    if (!yes || !mounted) return;
+    if (others == null || !mounted) return;
+    others.forEach(farm.saveCrop);
     farm.saveCrop(
       Crop.fromJson(crop.id, {
         ...crop.toJson(),
@@ -485,6 +510,25 @@ class _ShapeState extends State<CropShapePage> {
       }),
     );
     _switch(_Mode.view);
+  }
+
+  /// The larger of two crops gives up what the smaller one covers.
+  Future<void> _fix(Crop a, Crop b) async {
+    final (small, large) = a.area <= b.area ? (a, b) : (b, a);
+    final ground = farm.geometryOf(small)!;
+    final left = farm.giveUp(large, ground);
+    final yes = await confirm(
+      context,
+      t('overlap.fix'),
+      left == null
+          ? t('overlap.whole', {'name': large.name})
+          : t('cut.less', {
+              'list':
+                  '${large.name}: ${formatArea(large.area * 100)} → ${formatArea(left.area * 100)}',
+            }),
+      t('action.save'),
+    );
+    if (yes && left != null) farm.saveCrop(left);
   }
 
   Future<void> _split(Crop crop, (Rings, Rings) pieces) async {

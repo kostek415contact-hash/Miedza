@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.55.1
+
+- Uprawy nie nakładają się na siebie: narysowana uprawa odejmuje swój kawałek od tej, na której leży (po potwierdzeniu).
+- Stare nakładające się uprawy można poprawić jednym dotknięciem na karcie z mapą uprawy.
+
 ## 0.55.0
 
 - Aktualizacje mają własny kafelek w „Więcej”.

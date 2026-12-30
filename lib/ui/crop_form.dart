@@ -1,3 +1,6 @@
+import 'make_room.dart';
+import '../domain/geo.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -208,7 +211,23 @@ class _CropFormState extends State<CropForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final crop = _build();
-    final others = widget.farm.crops.where((x) => x.id != crop.id);
+    // a new drawing takes its ground from what grows there already
+    var carved = const <Crop>[];
+    if (crop.shape.isNotEmpty && crop.shape != c?.shape) {
+      final made = await makeRoomFor(
+        context,
+        widget.farm,
+        crop,
+        parseOutline(crop.shape),
+        title: t('overlap.title'),
+      );
+      if (made == null || !mounted) return;
+      carved = made;
+    }
+    final others = [
+      for (final x in widget.farm.crops)
+        if (x.id != crop.id) carved.where((y) => y.id == x.id).firstOrNull ?? x,
+    ];
     final warnings = <String>[];
     for (final part in crop.parts) {
       final parcel = _parcel(part.parcelId);
@@ -229,6 +248,7 @@ class _CropFormState extends State<CropForm> {
       );
       if (!yes || !mounted) return;
     }
+    carved.forEach(widget.farm.saveCrop);
     widget.farm.saveCrop(crop);
     Navigator.pop(context);
   }

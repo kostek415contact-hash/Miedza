@@ -4,6 +4,8 @@ library;
 
 import 'dart:math';
 
+import 'package:clipper2/clipper2.dart';
+
 import 'cut.dart';
 import 'geo.dart';
 
@@ -80,6 +82,31 @@ double areaOf(Rings shape, [Rings? within]) {
     }
   }
   return sum * step;
+}
+
+/// What is left of [shape] without [cut]. Holes come out as rings of their
+/// own, the way [areaOf] and the maps read them.
+Rings without(Rings shape, Rings cut) {
+  if (shape.isEmpty || cut.isEmpty) return shape;
+  final flat = Flat(shape.first.first);
+  // centimetres, as the clipping works on whole numbers
+  List<Path64> paths(Rings rings) => [
+    for (final r in _metres(rings, flat))
+      [for (final (x, y) in r) Point64((x * 100).round(), (y * 100).round())],
+  ];
+  final left = Clipper.difference(
+    subject: paths(shape),
+    clip: paths(cut),
+    fillRule: FillRule.evenOdd,
+  );
+  final rings = [
+    for (final r in left) [for (final p in r) flat.toGeo(p.x / 100, p.y / 100)],
+  ];
+  // crumbs along a shared border are no field
+  return [
+    for (final r in rings)
+      if (areaOf([r]) >= 20) r,
+  ];
 }
 
 /// Where the segments ab and cd cross, as the fraction of each.

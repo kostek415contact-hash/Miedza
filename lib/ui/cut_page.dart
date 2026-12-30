@@ -1,3 +1,5 @@
+import '../data/crop_shapes.dart';
+
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -251,7 +253,16 @@ class _CutState extends State<CutPage> {
           '',
       shape: shapeOf(rect),
     );
-    final smaller = makeRoom(cut, farm.parcels, farm.crops);
+    final changed = {
+      for (final c in makeRoom(cut, farm.parcels, farm.crops)) c.id: c,
+    };
+    // drawn crops give up exactly what the rectangle covers
+    for (final (old, _) in farm.covered(cut, parseOutline(cut.shape))) {
+      if (farm.giveUp(old, parseOutline(cut.shape)) case final left?) {
+        changed[old.id] = left;
+      }
+    }
+    final smaller = changed.values.toList();
     final list = [
       for (final c in smaller)
         '${c.name}: ${formatHectares(farm.crops.firstWhere((o) => o.id == c.id).area)} → ${formatHectares(c.area)} ha',
