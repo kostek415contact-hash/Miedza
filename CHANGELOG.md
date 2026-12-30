@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.58.2
+
+- Obrysy upraw z PDF idą dokładnie po niebieskich liniach: proste boki bez załamań, ostre rogi, także wąskie paski.
+- Wierzchołki blisko granicy działki są do niej dociągane.
+- Gdy działka jest na kilku mapkach, każda uprawa jest brana z tej, na której wyszła najlepiej.
+- Powierzchnia rysunku jest dopasowywana co do ara do powierzchni z wniosku, o ile pozwala na to granica działki.
+
 ## 0.58.1
 
 - Obrysy upraw z PDF czytane po liniach na mapkach: proste boki, bez nachodzenia upraw na siebie, lepiej rozróżnione podobne pola.

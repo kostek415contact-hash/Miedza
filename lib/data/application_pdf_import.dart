@@ -84,8 +84,8 @@ Future<PdfApplication> readApplicationPdfFile(
         for (final r in application.rows)
           if (r.number == number) r.label: r.area,
       };
-      // every map of the parcel is tried; crops of one map do not overlap
-      (Map<String, List<GeoPoint>>, double)? best;
+      // every map of the parcel is tried, as each shows some crops best
+      final reads = <(Map<String, List<GeoPoint>>, double)>[];
       for (final sheet in application.sheets) {
         if (sheet.number != number || sheet.page >= document.pages.length) {
           continue;
@@ -108,9 +108,11 @@ Future<PdfApplication> readApplicationPdfFile(
           sheet.labels.toSet(),
           border,
         ));
-        if (read != null && (best == null || read.$2 < best.$2)) best = read;
+        if (read != null) reads.add(read);
       }
-      drawn.addAll(best?.$1 ?? const {});
+      drawn.addAll(
+        fitToDeclared(bestOfMaps(reads, areas, border), areas, border),
+      );
     }
     return PdfApplication(
       application.season,

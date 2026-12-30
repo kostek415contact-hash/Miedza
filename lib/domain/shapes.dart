@@ -314,13 +314,14 @@ GeoPoint? snapToBorders(GeoPoint p, Iterable<Rings> borders, double reach) {
 List<GeoPoint> borderBetween(
   GeoPoint from,
   GeoPoint to,
-  Iterable<Rings> borders,
-) {
+  Iterable<Rings> borders, {
+  double detour = 1.15,
+}) {
   final flat = Flat(from);
   final a = flat.toMetres(from), b = flat.toMetres(to);
   final straight = _length(a, b);
   List<_P> best = const [];
-  var shortest = straight * 1.15;
+  var shortest = straight * detour;
   for (final rings in borders) {
     for (final ring in _metres(rings, flat)) {
       final r = [...ring];

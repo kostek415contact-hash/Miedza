@@ -77,6 +77,52 @@ Poza tą kolejnością: asystent AI.
 - [x] Skanowanie paragonów i faktur jak w Obwodzie: na żywo, rabaty, netto, wklejanie tekstu, duplikaty (0.35.0). Do sprawdzenia na telefonie.
 - [ ] Asystent AI (niżej).
 
+### Więcej z wniosku i gleba
+
+- [ ] Powierzchnia gruntów rolnych działek z wniosku zamiast liczonej z mapy.
+- [ ] Skład międzyplonu z wniosku: od razu zakłada międzyplon.
+- [ ] Położenie działek z wniosku: województwo, powiat, gmina, obręb.
+- [ ] Płatności z wniosku (podstawowa, UPP, ONW) i sumy hektarów, także dla ekoschematów.
+- [ ] Status i numer dokumentu wniosku.
+- [ ] Numer producenta do danych gospodarstwa (tylko we własnej bazie).
+- [ ] Dobrostan zwierząt i płatności do zwierząt z wniosku, jeśli je zawiera.
+- [ ] Pobieranie klasy ziemi z internetu. Do sprawdzenia: skąd wziąć klasy bonitacyjne (ewidencja gruntów); mapa glebowo-rolnicza w Geoportalu (WMS) pokazuje gleby i kompleksy przydatności.
+- [ ] Zastępowanie wcześniejszych rysunków także przy imporcie z GML.
+
+### Planer pól (płodozmian na mapie)
+
+- [ ] Płodozmian dobierany do klasy ziemi.
+- [ ] Planowanie nie tylko na istniejących uprawach: wpisuję, ile czego chcę, a aplikacja sama dzieli działki i pokazuje na mapie, gdzie co ma być.
+- [ ] Uwzględnianie dojazdu do każdego kawałka.
+- [ ] Uwzględnianie kolejności koszenia: da się dojechać bez przejazdu przez niezebraną uprawę.
+- [ ] Bez skrawków (np. 1 a): minimalna wielkość i histereza, żeby podział nie zmieniał się przy drobnej zmianie powierzchni.
+- [ ] Zaznaczenie krawędzi działki, przy której jest dojazd.
+- [ ] Szerokość maszyn: kawałki na wielokrotność siewnika, opryskiwacza i hedera, bez klinów.
+- [ ] Proste podziały: pasy wzdłuż dłuższego boku z miejscem na uwrocia.
+- [ ] Scalanie: ta sama roślina obok siebie, także na sąsiednich działkach.
+- [ ] Odległość od gospodarstwa: kiszonka i buraki bliżej, dojazd pod pryzmę i odbiór.
+- [ ] Miejsca w polu: mokre, kamieniste, zacienione, zaznaczane raz.
+- [ ] Skarpy i woda: strefy buforowe i ostrzeżenia przed erozją.
+- [ ] Ugór i pasy kwietne na najsłabszych kawałkach.
+- [ ] Ręczne przesuwanie granicy na mapie, reszta przelicza się sama.
+- [ ] Blokada przyjętych granic do czasu odblokowania.
+- [ ] Kolejka prac: orka, siew i zbiór z jak najmniejszą liczbą przejazdów.
+- [ ] Zapotrzebowanie na paszę z liczby zwierząt: ile hektarów kukurydzy, zboża i traw potrzeba.
+- [ ] Kontraktacje i magazyn: ile trzeba zebrać i czy zmieści się w silosach.
+- [ ] Eksport granic i linii do AgOpenWeb albo odbiornika RTK.
+- [ ] Plan do wniosku: nowe uprawy z powierzchniami i ekoschematami do przepisania do eWniosekPlus.
+- [ ] Czas i paliwo: koszt prac i przejazdów dla każdego wariantu.
+- [ ] „Co, jeśli”: przeliczenie po wymarznięciu, suszy albo zmianie cen.
+- [ ] Plan a wykonanie: co miało być, co zasiano i zebrano.
+
+### Mieszanie pasz
+
+- [ ] Receptury dla grup zwierząt (krowy, opasy, tuczniki, warchlaki): składniki i udział procentowy.
+- [ ] Kalkulator partii: wpisuję kilogramy, aplikacja liczy składniki i dzieli na porcje mieszalnika (jak przy zaprawianiu nasion).
+- [ ] Rozchód z magazynu po wymieszaniu i ostrzeżenie, na ile dni starczy zapasu.
+- [ ] Koszt tony mieszanki.
+- [ ] Białko i energia mieszanki z wartości składników (wartości do potwierdzenia z wiarygodnego źródła).
+
 ## Integracje
 
 | System | Co daje | Stan |
