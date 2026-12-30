@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.63.0
+
+- Planer pól (Płodozmian → Planer pól): wpisujesz, ile hektarów czego chcesz, a aplikacja rozkłada to po działkach według klas gleb i poprzednich upraw, bez skrawków. Po zaznaczeniu dojazdu tnie działkę na proste pasy tak, żeby każdy sięgał do wjazdu, więc kolejność koszenia jest dowolna. Plan zapiszesz jako uprawy sezonu.
+
 ## 0.62.0
 
 - Klasy gleb to teraz kolorowe pola na działkach, z nazwą klasy i hektarami. Pobierają się raz i działają bez internetu.

@@ -16,7 +16,12 @@ import 'records_page.dart' show savePdf;
 import 'soil_pages.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import '../domain/class_map.dart';
+import '../domain/field_plan.dart';
+import '../domain/shapes.dart';
+import 'zoom_map.dart';
 
+part 'field_planner_page.dart';
 part 'rotation_map_page.dart';
 part 'rotation_plan_page.dart';
 part 'rotation_planning.dart';
@@ -351,6 +356,14 @@ class _RotationState extends State<RotationPage> {
           ),
         ),
       ),
+      FilledButton.icon(
+        icon: const Icon(Icons.grid_view),
+        label: Text(t('planner.title')),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => FieldPlannerPage(farm: farm)),
+        ),
+      ),
+      const SizedBox(height: 8),
       FilledButton.icon(
         icon: const Icon(Icons.auto_awesome),
         label: Text(t('rotation.auto')),

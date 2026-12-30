@@ -885,6 +885,21 @@ const polish = <String, String>{
   'map.classes_note':
       'Pola klas z rejestru gruntów. Dotknij pola, aby zmienić klasę.',
   'map.class_of': 'Działka {number}: jaka to klasa? ({area})',
+  'planner.title': 'Planer pól',
+  'planner.no_parcels':
+      'Żadna działka nie ma jeszcze granic. Pobierz je na mapie.',
+  'planner.access': 'Zaznacz dojazdy',
+  'planner.access_note': 'Dotknij na mapie krawędzi działki, przez którą wjeżdżasz. Drugie dotknięcie usuwa.',
+  'planner.add': 'Dodaj roślinę',
+  'planner.remove': 'Usuń z listy',
+  'planner.least': 'Najmniejszy kawałek',
+  'planner.usable': 'Do dyspozycji: {area} ha',
+  'planner.lay': 'Rozłóż na działkach',
+  'planner.missing': '{crop}: zabrakło miejsca na {area}',
+  'planner.note': 'Układ jest propozycją: uwzględnia klasy gleb i poprzednie uprawy, a przy zaznaczonym dojeździe każdy pas do niego sięga, więc zbierzesz w dowolnej kolejności. Na działkach o nieregularnym kształcie sprawdź to na mapie. To praktyczne wskazówki, nie przepisy.',
+  'planner.sown': 'W sezonie {season} działki {numbers} mają już uprawy, więc planu nie zapiszę.',
+  'planner.save': 'Zapisz jako uprawy sezonu {season}',
+  'planner.saved': 'Zapisano uprawy w sezonie {season}.',
   'map.class_again': 'Pobierz pola od nowa',
   'map.class_error':
       'Nie udało się pobrać klas. Wyłącz i włącz, aby spróbować jeszcze raz.',

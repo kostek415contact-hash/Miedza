@@ -10,6 +10,8 @@
 
 ## Do zrobienia
 
+- [ ] Przypomnienia dla wszystkich ekoschematów: do kiedy trzeba zasiać (np. międzyplon ozimy) i od kiedy wolno już uprawiać lub usunąć; dla każdej praktyki z jej terminami, jako powiadomienie i w terminach.
+
 - Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Powierzchnia uprawna (MKO) i wolne miejsce na mapie w 0.61.3.
 
 Dane z internetu (wybrane 2026-12-30):
@@ -102,13 +104,13 @@ Poza tą kolejnością: asystent AI.
 
 ### Planer pól (płodozmian na mapie)
 
-- [ ] Płodozmian dobierany do klasy ziemi.
-- [ ] Klasy w obrębie działki: powierzchnia każdej klasy i dobór roślin do kawałków (granice klas z mapy rejestru gruntów).
-- [ ] Planowanie nie tylko na istniejących uprawach: wpisuję, ile czego chcę, a aplikacja sama dzieli działki i pokazuje na mapie, gdzie co ma być.
-- [ ] Uwzględnianie dojazdu do każdego kawałka.
-- [ ] Uwzględnianie kolejności koszenia: da się dojechać bez przejazdu przez niezebraną uprawę.
-- [ ] Bez skrawków (np. 1 a): minimalna wielkość i histereza, żeby podział nie zmieniał się przy drobnej zmianie powierzchni.
-- [ ] Zaznaczenie krawędzi działki, przy której jest dojazd.
+- [x] Płodozmian dobierany do klasy ziemi.
+- [x] Klasy w obrębie działki: powierzchnia każdej klasy i dobór roślin do kawałków (granice klas z mapy rejestru gruntów).
+- [x] Planowanie nie tylko na istniejących uprawach: wpisuję, ile czego chcę, a aplikacja sama dzieli działki i pokazuje na mapie, gdzie co ma być.
+- [x] Uwzględnianie dojazdu do każdego kawałka.
+- [x] Uwzględnianie kolejności koszenia: da się dojechać bez przejazdu przez niezebraną uprawę.
+- [x] Bez skrawków (np. 1 a): minimalna wielkość i histereza, żeby podział nie zmieniał się przy drobnej zmianie powierzchni.
+- [x] Zaznaczenie krawędzi działki, przy której jest dojazd.
 - [ ] Szerokość maszyn: kawałki na wielokrotność siewnika, opryskiwacza i hedera, bez klinów.
 - [ ] Proste podziały: pasy wzdłuż dłuższego boku z miejscem na uwrocia.
 - [ ] Scalanie: ta sama roślina obok siebie, także na sąsiednich działkach.
