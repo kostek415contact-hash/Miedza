@@ -50,6 +50,47 @@ bool insideOutline(GeoPoint p, List<List<GeoPoint>> rings) {
   return inside;
 }
 
+/// A point inside [rings] for a name, as far [down] from the northern end as
+/// asked (0 to 1): the middle of the widest stretch there. A slanted parcel is
+/// narrow at its tip, so the point moves down until there is room.
+GeoPoint pointWithin(List<List<GeoPoint>> rings, {double down = 0.5}) {
+  final lats = [for (final r in rings) ...r.map((p) => p.lat)];
+  final north = lats.reduce(max), south = lats.reduce(min);
+  ({double width, GeoPoint middle}) stretch(double lat) {
+    final crossings = <double>[
+      for (final ring in rings)
+        for (var i = 0, j = ring.length - 1; i < ring.length; j = i++)
+          if ((ring[i].lat > lat) != (ring[j].lat > lat))
+            ring[i].lon +
+                (ring[j].lon - ring[i].lon) *
+                    (lat - ring[i].lat) /
+                    (ring[j].lat - ring[i].lat),
+    ]..sort();
+    var best = (width: -1.0, middle: rings.first.first);
+    for (var i = 0; i + 1 < crossings.length; i += 2) {
+      final width = crossings[i + 1] - crossings[i];
+      if (width > best.width) {
+        best = (
+          width: width,
+          middle: (lat: lat, lon: (crossings[i] + crossings[i + 1]) / 2),
+        );
+      }
+    }
+    return best;
+  }
+
+  const lines = 50;
+  final all = [
+    for (var i = 0; i < lines; i++)
+      stretch(north - (north - south) * (i + 0.5) / lines),
+  ];
+  final widest = all.map((s) => s.width).reduce(max);
+  for (var i = (down * lines).floor().clamp(0, lines - 1); i < lines; i++) {
+    if (all[i].width >= widest * 0.6) return all[i].middle;
+  }
+  return all.reduce((a, b) => a.width >= b.width ? a : b).middle;
+}
+
 /// The rectangle shown on a canvas of [width] by [height], holding all
 /// [points] with a margin, without distorting shapes.
 class MapView {

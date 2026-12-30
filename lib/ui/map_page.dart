@@ -520,7 +520,12 @@ class _Painter extends CustomPainter {
         here == null || box.width < 60
             ? [number, ?narrow].join('\n')
             : '$number\n${here.join('\n')}',
-        covered ? box.topCenter + const Offset(0, 10) : box.center,
+        // inside the parcel: near its northern end when crops take the middle
+        () {
+          final at = pointWithin(rings, down: covered ? 0.04 : 0.5);
+          final (x, y) = view.toCanvas(at);
+          return Offset(x, y);
+        }(),
       );
     }
     for (final (_, patches) in free) {

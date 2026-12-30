@@ -72,7 +72,7 @@ Future<void> importApplication(BuildContext context, Farm farm) async {
   }
 }
 
-/// Reads the whole application: its season, crops, parcels and maps.
+/// Reads the application: its season, crops and parcels.
 Future<void> importApplicationPdf(
   BuildContext context,
   Farm farm,
@@ -112,7 +112,6 @@ Future<void> importApplicationPdf(
       builder: (_) => ApplicationImportPage(
         farm: farm,
         declared: read.parcels,
-        undrawn: read.undrawn,
         info: read.info,
       ),
     ),
@@ -124,7 +123,6 @@ class ApplicationImportPage extends StatefulWidget {
     super.key,
     required this.farm,
     required this.declared,
-    this.undrawn = const [],
     this.info,
     this.soil = fetchLandClasses,
   });
@@ -137,9 +135,6 @@ class ApplicationImportPage extends StatefulWidget {
 
   final Farm farm;
   final List<DeclaredParcel> declared;
-
-  /// Letters of the crops the maps of a PDF did not give.
-  final List<String> undrawn;
 
   @override
   State<ApplicationImportPage> createState() => _ApplicationImportPageState();
@@ -429,9 +424,6 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
     body: PageBody(
       children: [
         Text(t('import.intro', {'season': farm.season})),
-        if (widget.undrawn.where((l) => !_edited.containsKey(l)).toList()
-            case final left when left.isNotEmpty)
-          Text(t('import.pdf.undrawn', {'list': left.join(', ')})),
         gap,
         if (_borders.isNotEmpty ||
             _declared.any((d) => d.rings.isNotEmpty)) ...[

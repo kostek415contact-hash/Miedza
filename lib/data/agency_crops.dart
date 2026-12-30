@@ -8,6 +8,7 @@ import '../domain/geo.dart';
 import '../domain/shapes.dart';
 import '../domain/models.dart';
 import '../version.dart';
+import 'hedge.dart';
 
 /// The first year of declarations the agency publishes.
 const firstAgencyYear = 2025;
@@ -68,10 +69,11 @@ Future<List<AgencyCrop>> fetchAgencyCrops(
   String address = '',
 ]) async {
   final found = <String, AgencyCrop>{};
-  for (final outline in outlines) {
-    final rings = parseOutline(outline);
-    if (rings.isEmpty) continue;
-    final bytes = await _ask(agencyCropsQuery(rings, year, address));
+  final answers = await _askAll([
+    for (final rings in outlines.map(parseOutline))
+      if (rings.isNotEmpty) agencyCropsQuery(rings, year, address),
+  ]);
+  for (final bytes in answers) {
     for (final crop in readAgencyCrops(utf8.decode(bytes))) {
       found[crop.id] = crop;
     }
@@ -80,16 +82,38 @@ Future<List<AgencyCrop>> fetchAgencyCrops(
 }
 
 /// The service of the agency can take over a minute to answer.
-const _patience = Duration(seconds: 150);
+const _patience = Duration(seconds: 60);
 
-/// One plain request, asked once more after a broken connection. The error of
-/// the second attempt reaches the caller, to be shown as it is.
+/// A question to the agency now and then hangs while the next one is answered
+/// at once, so it is asked again beside the hanging one. The error of the last
+/// attempt reaches the caller, to be shown as it is.
 Future<List<int>> _ask(Uri uri) async {
-  try {
-    return await _get(uri);
-  } on IOException {
-    return _get(uri);
+  final kept = _answers[uri];
+  if (kept != null && DateTime.now().difference(kept.$1) < _fresh) {
+    return kept.$2;
   }
+  final bytes = await hedged(
+    () => _get(uri),
+    // a good answer comes within a second
+    after: const Duration(seconds: 6),
+    attempts: 4,
+  );
+  _answers[uri] = (DateTime.now(), bytes);
+  return bytes;
+}
+
+/// Answers already got, so that trying again after a failure asks only for
+/// what is still missing.
+final _answers = <Uri, (DateTime, List<int>)>{};
+const _fresh = Duration(minutes: 30);
+
+/// [ask] for every outline, a few at a time.
+Future<List<List<int>>> _askAll(List<Uri> questions) async {
+  const together = 3;
+  return [
+    for (var i = 0; i < questions.length; i += together)
+      ...await Future.wait(questions.skip(i).take(together).map(_ask)),
+  ];
 }
 
 Future<List<int>> _get(Uri uri) async {
@@ -107,9 +131,14 @@ Future<List<int>> _get(Uri uri) async {
       }
       final bytes = [await for (final part in response) ...part];
       // packed all the same: really packed data starts with this signature
-      return bytes.length > 1 && bytes[0] == 31 && bytes[1] == 139
+      final plain = bytes.length > 1 && bytes[0] == 31 && bytes[1] == 139
           ? gzip.decode(bytes)
           : bytes;
+      // an error page is no answer to keep
+      if (plain.isEmpty || plain.first != '{'.codeUnitAt(0)) {
+        throw const HttpException('not a feature collection');
+      }
+      return plain;
     }
 
     return await answer().timeout(_patience);
@@ -129,10 +158,11 @@ Uri eligibleQuery(List<List<GeoPoint>> outline) => agencyCropsQuery(
 
 Future<Map<String, (Ares, Rings)>> fetchEligible(List<String> outlines) async {
   final found = <String, (String, double, Rings)>{};
-  for (final outline in outlines) {
-    final rings = parseOutline(outline);
-    if (rings.isEmpty) continue;
-    final bytes = await _ask(eligibleQuery(rings));
+  final answers = await _askAll([
+    for (final rings in outlines.map(parseOutline))
+      if (rings.isNotEmpty) eligibleQuery(rings),
+  ]);
+  for (final bytes in answers) {
     found.addAll(readEligible(utf8.decode(bytes)));
   }
   final metres = <String, double>{};

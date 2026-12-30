@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.61.5
+
+- Wniosek PDF: aplikacja czyta już tylko dane (uprawy, hektary, ekoschematy), bez mapek. Obrysy upraw pobierzesz z ARiMR albo narysujesz.
+- Klasy gleb: kafle w poprawnych proporcjach (koniec przeskakujących kresek) i ponawianie, gdy serwer nie odpowiada.
+- Numer działki na mapie jest zawsze w jej obrębie.
+- Pobieranie z ARiMR samo ponawia pytanie, gdy odpowiedź nie przychodzi, i pyta o kilka działek naraz.
+
 ## 0.61.4
 
 - Uprawy z ARiMR narysowane skośnie do granicy dochodzą teraz do niej na całej długości (pobierz je ponownie).

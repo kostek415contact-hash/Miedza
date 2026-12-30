@@ -60,7 +60,9 @@ Uri classUri(Tile t) {
     '/cgi-bin/KrajowaIntegracjaEwidencjiGruntow'
     '?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=kontury&STYLES='
     '&SRS=EPSG:4326&BBOX=${b.west},${b.south},${b.east},${b.north}'
-    '&WIDTH=$tilePixels&HEIGHT=$tilePixels'
+    // square pixels: a county server which keeps them square would
+    // otherwise widen the area asked for, and lines would jump between tiles
+    '&WIDTH=$tilePixels&HEIGHT=${(tilePixels * _squash).round()}'
     '&FORMAT=image/png&TRANSPARENT=TRUE',
   );
 }

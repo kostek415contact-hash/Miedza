@@ -44,12 +44,10 @@ void main() {
                   ],
                 ),
               ],
-              undrawn: const ['D'],
             ),
           ),
         );
     await tester.pumpAndSettle();
-    expect(find.textContaining('D'), findsWidgets);
     await tester.scrollUntilVisible(
       find.text('Zapisz'),
       300,
