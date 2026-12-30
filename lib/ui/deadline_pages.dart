@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/deadlines.dart';
 import '../domain/models.dart';
 import '../domain/schemes.dart';
 import '../l10n/strings.dart';
 import 'fields_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
-import '../domain/autofill.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -35,23 +36,37 @@ class DeadlinesPage extends StatelessWidget {
       d.date.month,
       d.date.day,
     ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    final colors = Theme.of(context).colorScheme;
+    final urgent = days >= 0 && days <= 3;
     return Card(
+      shape: urgent
+          ? RoundedRectangleBorder(
+              side: BorderSide(color: colors.tertiary, width: 2.5),
+              borderRadius: BorderRadius.circular(16),
+            )
+          : null,
       child: ListTile(
         leading: Icon(
           days < 0
               ? Icons.history
-              : days <= 14
-              ? Icons.warning_amber
+              : d.key == 'due.pay'
+              ? Icons.receipt_long
+              : d.key.startsWith('due.herd_') || d.key == 'due.report'
+              ? Icons.pets
               : Icons.event,
         ),
-        title: Text(t(d.key, d.args)),
-        subtitle: Text(
-          '${formatDate(d.date)} · '
-          '${days < 0
+        title: Text(
+          t(d.key, d.args),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(formatDate(d.date)),
+        trailing: Text(
+          days < 0
               ? t('due.passed')
               : days == 0
               ? t('due.today')
-              : t('due.days', {'days': days})}',
+              : t('due.days', {'days': days}),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
       ),
     );
@@ -65,6 +80,9 @@ class DeadlinesPage extends StatelessWidget {
       var filter = 'all';
       return Scaffold(
         appBar: AppBar(title: Text(t('due.title'))),
+        bottomNavigationBar: Navigator.canPop(context)
+            ? const FormFooter()
+            : null,
         body: PageBody(
           children: [
             FilledButton(

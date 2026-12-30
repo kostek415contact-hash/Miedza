@@ -74,7 +74,15 @@ void main() {
               'Dziennik',
               'Wróć',
             ]
-          : ['Pola', 'Obora', 'Magazyn', 'Dziennik', 'Więcej', 'Start'];
+          : [
+              'Pola',
+              'Obora',
+              'Magazyn',
+              'Pieniądze',
+              'Terminy',
+              'Więcej',
+              'Start',
+            ];
       for (final place in places) {
         await tester.ensureVisible(find.text(place).last);
         await tester.tap(find.text(place).last);

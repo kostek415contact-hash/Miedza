@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/notifier.dart';
 import '../l10n/strings.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 class NotifyPage extends StatelessWidget {
@@ -44,6 +45,9 @@ class NotifyPage extends StatelessWidget {
           );
       return Scaffold(
         appBar: AppBar(title: Text(t('notify.title'))),
+        bottomNavigationBar: Navigator.canPop(context)
+            ? const FormFooter()
+            : null,
         body: PageBody(
           children: [
             if (sink == null) ...[Text(t('notify.phone_only')), gap],

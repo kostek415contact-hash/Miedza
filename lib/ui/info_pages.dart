@@ -12,6 +12,7 @@ import '../l10n/strings.dart';
 import '../version.dart';
 import 'notify_page.dart';
 import 'records_page.dart';
+import 'stage.dart';
 import 'sync_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
@@ -33,6 +34,7 @@ class NormsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t('norms.title'))),
+    bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
     body: PageBody(
       children: [
         for (final e in _acts.entries)
@@ -69,22 +71,47 @@ class SettingsPage extends StatelessWidget {
   final SyncStatus sync;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: farm,
+    builder: (context, _) => _page(context),
+  );
+
+  Widget _page(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t('settings.title'))),
+    bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
     body: PageBody(
       children: [
-        for (final e in themes.entries)
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: e.value.appBarTheme.backgroundColor,
-                child: Icon(Icons.circle, color: e.value.colorScheme.primary),
-              ),
-              title: Text(t('theme.${e.key}')),
-              trailing: farm.theme == e.key ? const Icon(Icons.check) : null,
-              onTap: () => farm.setTheme(e.key),
-            ),
+        Card(
+          child: SwitchListTile(
+            title: Text(t('settings.big_text')),
+            subtitle: Text(t('settings.big_text.why')),
+            value: farm.bigText,
+            onChanged: farm.setBigText,
           ),
+        ),
+        Card(
+          child: SwitchListTile(
+            title: Text(t('settings.motion')),
+            subtitle: Text(t('settings.motion.why')),
+            value: farm.motion,
+            onChanged: farm.setMotion,
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final e in themes.entries)
+              ChoiceChip(
+                avatar: CircleAvatar(
+                  backgroundColor: e.value.colorScheme.primary,
+                ),
+                label: Text(t('theme.${e.key}')),
+                selected: farm.theme == e.key,
+                onSelected: (_) => farm.setTheme(e.key),
+              ),
+          ],
+        ),
         gap,
         OutlinedButton(
           onPressed: () => Navigator.push(
@@ -143,7 +170,14 @@ class SettingsPage extends StatelessWidget {
         ),
         gap,
         if (farm.isOwner)
-          TextButton(
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.error,
+                width: 2,
+              ),
+            ),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(

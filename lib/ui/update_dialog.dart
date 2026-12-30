@@ -5,6 +5,7 @@ import '../data/updater.dart';
 import '../l10n/strings.dart';
 import '../version.dart';
 import 'farm_icons.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 /// At start errors (for example no internet) are ignored silently.
@@ -291,6 +292,33 @@ class _AppUpdateCardState extends State<AppUpdateCard> {
       ],
     );
   }
+}
+
+/// The updates of the application, reached from "More".
+class UpdatesPage extends StatelessWidget {
+  const UpdatesPage({super.key, required this.farm});
+
+  final Farm farm;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: farm,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: Text(t('update.page'))),
+      bottomNavigationBar: const FormFooter(),
+      body: PageBody(
+        children: [
+          AppUpdateCard(farm: farm),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t('update.at_start')),
+            value: farm.autoUpdate,
+            onChanged: farm.setAutoUpdate,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Which of the stages of [updateStages] the step belongs to.

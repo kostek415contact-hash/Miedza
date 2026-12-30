@@ -109,6 +109,7 @@ class Paper {
     this.number = '',
     this.party = '',
     this.file = '',
+    this.payBy,
   });
 
   factory Paper.fromJson(String id, Map<String, Object?> j) => Paper(
@@ -119,6 +120,7 @@ class Paper {
     number: j['number'] as String? ?? '',
     party: j['party'] as String? ?? '',
     file: j['file'] as String? ?? '',
+    payBy: DateTime.tryParse(j['payBy'] as String? ?? ''),
     lines: [
       for (final l in j['lines'] as List? ?? const [])
         Line.fromJson((l as Map).cast<String, Object?>()),
@@ -137,6 +139,9 @@ class Paper {
   final String file;
   final List<Line> lines;
 
+  /// The day an unpaid purchase is to be paid by; null when paid.
+  final DateTime? payBy;
+
   double get total => lines.fold(0, (sum, l) => sum + l.value);
 
   Map<String, Object?> toJson() => {
@@ -146,6 +151,7 @@ class Paper {
     'number': number,
     'party': party,
     'file': file,
+    if (payBy != null) 'payBy': _day(payBy!),
     'lines': [for (final l in lines) l.toJson()],
   };
 }

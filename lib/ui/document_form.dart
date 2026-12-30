@@ -6,11 +6,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/open_file.dart';
 import '../data/farm.dart';
 import '../data/ocr.dart';
+import '../data/open_file.dart';
 import '../data/photo_source.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/business.dart';
 import '../domain/field_work.dart';
 import '../domain/live_reading.dart';
@@ -18,8 +19,8 @@ import '../domain/reading.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'live_scan_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
-import '../domain/autofill.dart';
 
 class DocumentForm extends StatefulWidget {
   const DocumentForm({super.key, required this.farm, this.paper});
@@ -36,6 +37,7 @@ class _DocumentFormState extends State<DocumentForm> {
   late var _kind = widget.paper?.kind ?? PaperKind.invoice;
   late var _sale = widget.paper?.sale ?? false;
   late var _date = widget.paper?.date ?? widget.farm.today;
+  late var _payBy = widget.paper?.payBy;
   late final _number = TextEditingController(text: widget.paper?.number);
   late final _party = TextEditingController(text: widget.paper?.party);
   late final _lines = [...?widget.paper?.lines];
@@ -351,6 +353,7 @@ class _DocumentFormState extends State<DocumentForm> {
         sale: _sale && _kind != PaperKind.count,
         number: _number.text.trim(),
         party: _party.text.trim(),
+        payBy: _sale || _kind == PaperKind.count ? null : _payBy,
         file: _extension,
         lines: _lines,
       ),
@@ -543,15 +546,46 @@ class _DocumentFormState extends State<DocumentForm> {
               style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
             ),
           ],
-          gap,
-          if (widget.farm.can('document'))
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (!count && !_sale) ...[
+            gap,
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: Text(t('paper.paid')),
+                  selected: _payBy == null,
+                  onSelected: (_) => setState(() => _payBy = null),
+                ),
+                ChoiceChip(
+                  label: Text(t('paper.unpaid')),
+                  selected: _payBy != null,
+                  onSelected: (_) => setState(
+                    () => _payBy ??= _date.add(const Duration(days: 14)),
+                  ),
+                ),
+              ],
+            ),
+            if (_payBy != null) ...[
+              gap,
+              DateField(
+                label: t('paper.pay_by'),
+                value: _payBy,
+                clearable: false,
+                onChanged: (d) => setState(() => _payBy = d ?? _payBy),
+              ),
+            ],
+          ],
           if (widget.paper != null) ...[
             gap,
             if (widget.farm.mayRemove('document'))
               TextButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],
         ],
+      ),
+      bottomNavigationBar: FormFooter(
+        label: widget.farm.can('document') ? t('action.save') : null,
+        onPressed: _save,
       ),
     );
   }

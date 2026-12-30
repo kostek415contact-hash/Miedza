@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.55.0
+
+- Aktualizacje mają własny kafelek w „Więcej”.
+- Faktury: „Zapłacone / Do zapłaty”, termin płatności trafia do terminów, filtry na liście.
+- Wydruki dla kontroli: opryski, nawożenie, rejestr zwierząt i wszystkie prace na polu.
+- Koszty i zysk: duża kwota zysku i paski przy polach.
+- Terminy pokazują, ile dni zostało; pilne w ramce.
+- Maszyny: ramka przy zbliżającym się przeglądzie i ostatnia naprawa.
+- Ustawienia: większe litery i wyłączanie ruchomych obrazków.
+- Na komputerze: menu po lewej, a na Starcie rysunek pól.
+
 ## 0.54.0
 
 - Moje pola: rysunek pól z kolorami upraw, lista upraw, „Dodaj działkę” zawsze na dole.

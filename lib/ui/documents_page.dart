@@ -9,6 +9,7 @@ import '../domain/fertiliser_catalog.dart';
 import '../l10n/strings.dart';
 import 'document_form.dart';
 import 'records_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 /// Złoty with a comma and two places.
@@ -125,6 +126,9 @@ class DocumentsPage extends StatefulWidget {
 class _DocumentsPageState extends State<DocumentsPage> {
   var _search = '';
 
+  /// 'all', 'due' or a year.
+  var _filter = 'all';
+
   Farm get farm => widget.farm;
 
   /// Looked for in the seller, the number, the date and the lines.
@@ -156,18 +160,42 @@ class _DocumentsPageState extends State<DocumentsPage> {
     listenable: farm,
     builder: (context, _) {
       final all = farm.papers;
-      final papers = all.where(_matches).toList();
+      final papers = [
+        for (final p in all)
+          if (_matches(p) &&
+              switch (_filter) {
+                'all' => true,
+                'due' => p.payBy != null,
+                _ => '${p.date.year}' == _filter,
+              })
+            p,
+      ];
+      final years = {for (final p in all) p.date.year}.toList()
+        ..sort((a, b) => b.compareTo(a));
+      final error = Theme.of(context).colorScheme.tertiary;
       return Scaffold(
         appBar: AppBar(title: Text(t('paper.title'))),
         body: PageBody(
           children: [
-            if (farm.can('document'))
-              FilledButton.icon(
-                onPressed: () => openPaper(context, farm),
-                icon: const Icon(Icons.add),
-                label: Text(t('paper.add')),
+            if (all.isNotEmpty) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final (key, label) in [
+                    ('all', t('paper.filter.all')),
+                    ('due', t('paper.filter.due')),
+                    for (final y in years) ('$y', '$y'),
+                  ])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _filter == key,
+                      onSelected: (_) => setState(() => _filter = key),
+                    ),
+                ],
               ),
-            gap,
+              gap,
+            ],
             if (all.any((p) => p.kind != PaperKind.count)) ...[
               OutlinedButton.icon(
                 onPressed: () => _export(papers),
@@ -190,6 +218,12 @@ class _DocumentsPageState extends State<DocumentsPage> {
             ],
             for (final p in papers)
               Card(
+                shape: p.payBy == null
+                    ? null
+                    : RoundedRectangleBorder(
+                        side: BorderSide(color: error, width: 2.5),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                 child: ListTile(
                   leading: Icon(
                     p.kind == PaperKind.count
@@ -202,6 +236,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
                   subtitle: Text(
                     [
                       formatDate(p.date),
+                      if (p.payBy case final day?)
+                        t('paper.pay_until', {'date': formatDate(day)}),
                       p.lines.map((l) => l.name).join(', '),
                     ].join(' · '),
                     maxLines: 2,
@@ -217,6 +253,11 @@ class _DocumentsPageState extends State<DocumentsPage> {
                 ),
               ),
           ],
+        ),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('document') ? t('paper.add') : null,
+          onPressed: () => openPaper(context, farm),
+          back: Navigator.canPop(context),
         ),
       );
     },

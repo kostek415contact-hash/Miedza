@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
-import '../domain/models.dart';
 import '../domain/herd.dart';
+import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'animal_card.dart';
 import 'farm_icons.dart';

@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/photo_source.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/geo.dart';
 import '../domain/photo.dart';
 import '../l10n/strings.dart';
 import 'notes_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
-import '../domain/autofill.dart';
 
 /// The parcel whose border holds [place], if any.
 String parcelAt(Farm farm, GeoPoint? place) {

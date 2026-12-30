@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/business.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
-import '../domain/autofill.dart';
 
 class MachinesPage extends StatelessWidget {
   const MachinesPage({super.key, required this.farm});
@@ -25,21 +26,36 @@ class MachinesPage extends StatelessWidget {
     listenable: farm,
     builder: (context, _) {
       final machines = farm.machines;
+      final soon = farm.today.add(const Duration(days: 30));
+      final error = Theme.of(context).colorScheme.tertiary;
+      // the newest line of any machine's book of repairs
+      ({DateTime date, String text, String machine})? last;
+      for (final m in machines) {
+        for (final e in m.log) {
+          if (last == null || e.date.isAfter(last.date)) {
+            last = (date: e.date, text: e.text, machine: m.name);
+          }
+        }
+      }
       return Scaffold(
         appBar: AppBar(title: Text(t('machine.title'))),
         body: PageBody(
           children: [
-            if (farm.can('machine'))
-              FilledButton.icon(
-                onPressed: () => _open(context),
-                icon: const Icon(Icons.add),
-                label: Text(t('machine.add')),
-              ),
-            gap,
             if (machines.isEmpty)
               Text(t('machine.empty'), textAlign: TextAlign.center),
             for (final m in machines)
               Card(
+                shape:
+                    [
+                      m.inspection,
+                      m.insurance,
+                      m.service,
+                    ].any((d) => d != null && d.isBefore(soon))
+                    ? RoundedRectangleBorder(
+                        side: BorderSide(color: error, width: 2.5),
+                        borderRadius: BorderRadius.circular(16),
+                      )
+                    : null,
                 child: ListTile(
                   leading: const Icon(Icons.agriculture),
                   title: Text(m.name),
@@ -57,7 +73,21 @@ class MachinesPage extends StatelessWidget {
                   onTap: () => _open(context, m),
                 ),
               ),
+            if (last != null)
+              Card(
+                child: ListTile(
+                  title: Text(t('machine.last')),
+                  subtitle: Text(
+                    '${last.machine}: ${last.text}, ${formatDate(last.date)}',
+                  ),
+                ),
+              ),
           ],
+        ),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('machine') ? t('machine.add') : null,
+          onPressed: () => _open(context),
+          back: Navigator.canPop(context),
         ),
       );
     },

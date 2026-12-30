@@ -7,12 +7,14 @@ import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'animal_pages.dart';
+import 'deadline_pages.dart';
 import 'farm_icons.dart';
 import 'fields_page.dart';
 import 'journal_page.dart';
 import 'lock_gate.dart';
 import 'map_page.dart';
 import 'more_page.dart';
+import 'profit_page.dart';
 import 'start_page.dart';
 import 'sync_bar.dart';
 import 'theme.dart';
@@ -37,7 +39,18 @@ class MiedzaApp extends StatelessWidget {
       locale: const Locale('pl'),
       supportedLocales: const [Locale('pl')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => LockGate(farm: farm, child: child!),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: farm.bigText
+                ? TextScaler.linear(media.textScaler.scale(1) * 1.2)
+                : media.textScaler,
+            disableAnimations: media.disableAnimations || !farm.motion,
+          ),
+          child: LockGate(farm: farm, child: child!),
+        );
+      },
       home: _Shell(farm: farm, checkUpdates: checkUpdates),
     ),
   );
@@ -116,9 +129,24 @@ class _ShellState extends State<_Shell> {
     _Place.map: 'map',
   };
 
+  /// The places of the side menu of a wide screen.
+  static const _side = [
+    _Place.start,
+    _Place.barn,
+    _Place.stock,
+    _Place.fields,
+    _Place.money,
+    _Place.due,
+    _Place.more,
+  ];
+
   static Widget _icon(_Place place) => switch (_icons[place]) {
     final String name => Builder(builder: (_) => FarmIcon(name, size: 28)),
-    null => const Icon(Icons.grid_view),
+    null => Icon(switch (place) {
+      _Place.money => Icons.payments_outlined,
+      _Place.due => Icons.event,
+      _ => Icons.grid_view,
+    }, size: 28),
   };
 
   static String _label(_Place place) => t(switch (place) {
@@ -128,6 +156,8 @@ class _ShellState extends State<_Shell> {
     _Place.stock => 'nav.stock',
     _Place.journal => 'nav.journal',
     _Place.map => 'map.title',
+    _Place.money => 'nav.money',
+    _Place.due => 'nav.due',
     _Place.more => 'nav.more',
   });
 
@@ -138,6 +168,8 @@ class _ShellState extends State<_Shell> {
     _Place.stock => WarehousePage(farm: farm),
     _Place.journal => JournalPage(farm: farm),
     _Place.map => MapPage(farm: farm),
+    _Place.money => ProfitPage(farm: farm),
+    _Place.due => DeadlinesPage(farm: farm),
     _Place.more => MorePage(
       farm: farm,
       sync: _sync,
@@ -153,7 +185,10 @@ class _ShellState extends State<_Shell> {
       final farm = widget.farm;
       final wide = MediaQuery.sizeOf(context).width >= 800;
       // prices stay hidden from accounts without them
-      if (_place == _Place.stock && !farm.seesMoney) _place = _Place.start;
+      if ((_place == _Place.stock || _place == _Place.money) &&
+          !farm.seesMoney) {
+        _place = _Place.start;
+      }
       final body = Column(
         children: [
           SyncBar(status: _sync),
@@ -173,27 +208,45 @@ class _ShellState extends State<_Shell> {
           : null;
       final Widget scaffold;
       if (wide) {
-        final places = [
-          for (final p in _Place.values)
-            if (p != _Place.stock || farm.seesMoney) p,
-        ];
+        // fields, the journal and the map are parts of a place of the menu
+        final chosen = switch (_place) {
+          _Place.map => _Place.fields,
+          _Place.journal => _Place.more,
+          final p => p,
+        };
         scaffold = Scaffold(
           body: Row(
             children: [
-              NavigationRail(
-                selectedIndex: places.indexOf(_place),
-                onDestinationSelected: (i) => _go(places[i]),
-                labelType: NavigationRailLabelType.all,
-                indicatorColor: colors.secondaryContainer,
-                scrollable: true,
-                destinations: [
-                  for (final p in places)
-                    NavigationRailDestination(
-                      icon: _icon(p),
-                      label: Text(_label(p)),
-                    ),
-                ],
+              SizedBox(
+                width: 210,
+                child: ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    for (final p in _side)
+                      if (farm.seesMoney ||
+                          p != _Place.stock && p != _Place.money)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: OutlinedButton.icon(
+                            onPressed: () => _go(p),
+                            icon: _icon(p),
+                            label: Text(_label(p), maxLines: 1),
+                            style: OutlinedButton.styleFrom(
+                              alignment: Alignment.centerLeft,
+                              minimumSize: const Size.fromHeight(60),
+                              backgroundColor: chosen == p
+                                  ? colors.primary
+                                  : null,
+                              foregroundColor: chosen == p
+                                  ? colors.onPrimary
+                                  : null,
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
               ),
+              const VerticalDivider(width: 1),
               Expanded(child: body),
             ],
           ),
@@ -262,5 +315,5 @@ class _ShellState extends State<_Shell> {
   );
 }
 
-/// The places of the app, in the order of the wide menu.
-enum _Place { start, fields, barn, stock, journal, map, more }
+/// The places of the app.
+enum _Place { start, fields, barn, stock, journal, map, money, due, more }

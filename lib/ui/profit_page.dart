@@ -8,6 +8,7 @@ import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'records_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 class ProfitPage extends StatelessWidget {
@@ -59,11 +60,22 @@ class ProfitPage extends StatelessWidget {
           ),
         ),
       );
+      final best = [for (final c in crops) (results[c.id]?.result ?? 0).abs()]
+          .fold(0.0, (a, b) => a > b ? a : b);
       return Scaffold(
         appBar: AppBar(title: Text(t('profit.title'))),
         body: PageBody(
           children: [
             card(t('profit.year', {'year': farm.season}), [
+              Text(
+                formatMoney(year.income - year.spending),
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: year.income < year.spending
+                      ? theme.colorScheme.error
+                      : null,
+                ),
+              ),
               row(t('profit.income'), year.income),
               row(t('profit.spending'), year.spending),
               const Divider(),
@@ -82,28 +94,19 @@ class ProfitPage extends StatelessWidget {
             Text(t('profit.crops_help')),
             gap,
             if (crops.isEmpty)
-              Text(t('profit.no_crops'), textAlign: TextAlign.center)
-            else ...[
-              OutlinedButton.icon(
-                onPressed: () => saveToFile(
-                  context,
-                  'miedza-wynik-upraw-${farm.season}.csv',
-                  utf8.encode(
-                    resultsCsv(crops, results, [
-                      for (var i = 1; i <= 7; i++) t('profit.column$i'),
-                    ]),
-                  ),
-                ),
-                icon: const Icon(Icons.download),
-                label: Text(t('profit.export')),
-              ),
-              gap,
-            ],
+              Text(t('profit.no_crops'), textAlign: TextAlign.center),
             for (final c in crops)
               if (results[c.id] case final r?)
                 card(
                   '${[c.plotLabel, c.name].where((s) => s.isNotEmpty).join(' ')} · ${formatHectares(c.area)} ha',
                   [
+                    LinearProgressIndicator(
+                      value: best == 0 ? 0 : r.result.abs() / best,
+                      minHeight: 10,
+                      borderRadius: BorderRadius.circular(99),
+                      color: r.result < 0 ? theme.colorScheme.error : null,
+                    ),
+                    const SizedBox(height: 6),
                     row(t('profit.income'), r.income),
                     row(t('profit.material'), r.material),
                     row(t('profit.direct'), r.direct),
@@ -121,6 +124,19 @@ class ProfitPage extends StatelessWidget {
                   ],
                 ),
           ],
+        ),
+        bottomNavigationBar: FormFooter(
+          label: crops.isEmpty ? null : t('profit.export'),
+          onPressed: () => saveToFile(
+            context,
+            'miedza-wynik-upraw-${farm.season}.csv',
+            utf8.encode(
+              resultsCsv(crops, results, [
+                for (var i = 1; i <= 7; i++) t('profit.column$i'),
+              ]),
+            ),
+          ),
+          back: Navigator.canPop(context),
         ),
       );
     },

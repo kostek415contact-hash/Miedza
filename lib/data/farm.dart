@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' hide Category;
 
-import '../domain/preset.dart';
 import '../domain/accounts.dart';
 import '../domain/animals.dart';
 import '../domain/business.dart';
@@ -14,6 +13,7 @@ import '../domain/herd.dart';
 import '../domain/models.dart';
 import '../domain/other_use.dart';
 import '../domain/photo.dart';
+import '../domain/preset.dart';
 import '../domain/reminders.dart' as rem;
 import '../domain/reminders.dart';
 import '../domain/schemes.dart';
@@ -34,6 +34,8 @@ class Farm extends ChangeNotifier {
     season = saved?['season'] as int? ?? _clock().year;
     theme = saved?['theme'] as String? ?? 'forest';
     autoUpdate = saved?['autoUpdate'] as bool? ?? true;
+    bigText = saved?['bigText'] as bool? ?? false;
+    motion = saved?['motion'] as bool? ?? true;
     water = saved?['water'] as String? ?? '200';
     rotationCrops = {
       for (final k in saved?['rotationCrops'] as List? ?? const []) '$k',
@@ -85,6 +87,9 @@ class Farm extends ChangeNotifier {
   late int season;
   late String theme;
   late bool autoUpdate;
+
+  /// Larger letters, and whether the pictures may move.
+  late bool bigText, motion;
 
   /// Crops to propose in the rotation; empty means those grown so far.
   late Set<String> rotationCrops;
@@ -690,8 +695,18 @@ class Farm extends ChangeNotifier {
   }
 
   List<Deadline> get dueDates =>
-      [..._recordDates, ...herdDates, ..._machineDates]
+      [..._recordDates, ...herdDates, ..._machineDates, ..._paymentDates]
         ..sort((a, b) => a.date.compareTo(b.date));
+
+  /// Unpaid purchases, for those who see the money.
+  List<Deadline> get _paymentDates => [
+    if (seesMoney)
+      for (final p in papers)
+        if (p.payBy case final day?)
+          Deadline(day, 'due.pay', {
+            'name': p.party.isEmpty ? p.number : p.party,
+          }),
+  ];
 
   List<Deadline> get _machineDates {
     final from = today.subtract(const Duration(days: 60));
@@ -799,6 +814,16 @@ class Farm extends ChangeNotifier {
     _saveSettings();
   }
 
+  void setBigText(bool value) {
+    bigText = value;
+    _saveSettings();
+  }
+
+  void setMotion(bool value) {
+    motion = value;
+    _saveSettings();
+  }
+
   void setAutoUpdate(bool value) {
     autoUpdate = value;
     _saveSettings();
@@ -817,6 +842,8 @@ class Farm extends ChangeNotifier {
     'season': season,
     'theme': theme,
     'autoUpdate': autoUpdate,
+    'bigText': bigText,
+    'motion': motion,
     'water': water,
     'rotationCrops': rotationCrops.toList(),
     'rotationYears': rotationYears,

@@ -5,16 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/animals.dart';
+import '../domain/autofill.dart';
 import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
 import 'barn_top.dart';
-import 'reports_page.dart';
 import 'herd_extras.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
+import 'reports_page.dart';
 import 'widgets.dart';
-import '../domain/autofill.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));

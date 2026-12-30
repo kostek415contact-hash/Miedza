@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../data/open_file.dart';
 import '../data/labels.dart';
+import '../data/open_file.dart';
 import '../domain/register.dart';
 import '../l10n/strings.dart';
 

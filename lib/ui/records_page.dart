@@ -15,6 +15,7 @@ import '../l10n/strings.dart';
 import 'fertilisation_list.dart';
 import 'field_log.dart';
 import 'other_use_form.dart';
+import 'stage.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 
@@ -158,6 +159,24 @@ class _ExportPageState extends State<ExportPage> {
   late DateTime _from = DateTime(widget.farm.today.year);
   late DateTime _to = widget.farm.today;
 
+  /// Which register goes to the paper.
+  var _what = 'sprays';
+
+  /// 'year', 'before' or 'range'.
+  var _period_ = 'year';
+
+  void _choosePeriod(String value) => setState(() {
+    _period_ = value;
+    final year = widget.farm.today.year;
+    if (value == 'year') {
+      _from = DateTime(year);
+      _to = widget.farm.today;
+    } else if (value == 'before') {
+      _from = DateTime(year - 1);
+      _to = DateTime(year - 1, 12, 31);
+    }
+  });
+
   String _day(DateTime d) => d.toIso8601String().substring(0, 10);
 
   String get _period => '${_day(_from)}-${_day(_to)}';
@@ -165,90 +184,209 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _saveCsv(String name, String csv) =>
       saveToFile(context, '$name-$_period.csv', utf8.encode(csv));
 
-  Future<void> _savePdf(List<Treatment> chosen, List<OtherUse> others) =>
-      savePdf(
-        context,
-        name: 'miedza-ewidencja-$_period',
-        title: t('pdf.title', {
-          'from': formatDate(_from),
-          'to': formatDate(_to),
-        }),
-        sections: pdfSections(chosen, others),
-      );
+  Future<void> _savePdf(List<PdfSection> sections) => savePdf(
+    context,
+    name: 'miedza-${_what == 'sprays' ? 'ewidencja' : _what}-$_period',
+    title: t('print.$_what.title', {
+      'from': formatDate(_from),
+      'to': formatDate(_to),
+    }),
+    sections: sections,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final chosen = inRange(widget.farm.treatments, _from, _to);
+    final farm = widget.farm;
+    final chosen = inRange(farm.treatments, _from, _to);
     final others = [
-      for (final x in widget.farm.otherUses.reversed)
+      for (final x in farm.otherUses.reversed)
         if (!x.date.isBefore(_from) && !x.date.isAfter(_to)) x,
     ];
     final incomplete =
         chosen.where((x) => x.incomplete).length +
         others.where((x) => x.incomplete).length;
+    final sections = switch (_what) {
+      'sprays' =>
+        chosen.isEmpty && others.isEmpty
+            ? const <PdfSection>[]
+            : pdfSections(chosen, others),
+      'fert' => fertiliserSections(farm, _from, _to),
+      'animals' => animalSections(farm),
+      _ => workSections(farm, _from, _to),
+    };
+    final count = _what == 'sprays'
+        ? chosen.length + others.length
+        : sections.fold(0, (sum, s) => sum + s.rows.length);
     return Scaffold(
       appBar: AppBar(title: Text(t('export.title'))),
       body: PageBody(
         children: [
-          DateField(
-            label: t('export.from'),
-            value: _from,
-            clearable: false,
-            onChanged: (d) => setState(() => _from = d!),
-          ),
+          for (final (key, icon) in [
+            ('sprays', Icons.water_drop_outlined),
+            ('fert', Icons.grain),
+            ('animals', Icons.pets),
+            ('works', Icons.agriculture),
+          ])
+            Card(
+              child: ListTile(
+                leading: Icon(icon),
+                title: Text(t('print.$key')),
+                subtitle: Text(t('print.$key.what')),
+                selected: _what == key,
+                trailing: _what == key ? const Icon(Icons.check) : null,
+                onTap: () => setState(() => _what = key),
+              ),
+            ),
           gap,
-          DateField(
-            label: t('export.to'),
-            value: _to,
-            clearable: false,
-            onChanged: (d) => setState(() => _to = d!),
-          ),
-          gap,
-          Text(t('export.count', {'count': chosen.length + others.length})),
-          Text(
-            t('export.note2027'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          if (incomplete > 0)
-            Text(t('export.incomplete', {'count': incomplete})),
-          gap,
-          FilledButton(
-            onPressed: chosen.isEmpty && others.isEmpty
-                ? null
-                : () => _savePdf(chosen, others),
-            child: Text(t('export.pdf')),
-          ),
-          gap,
-          OutlinedButton(
-            onPressed: chosen.isEmpty
-                ? null
-                : () => _saveCsv(
-                    'miedza-opryski',
-                    treatmentsCsv(chosen, [
-                      for (var i = 1; i <= 16; i++) t('export.column$i'),
-                    ]),
+          if (_what != 'animals') ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final key in ['year', 'before', 'range'])
+                  ChoiceChip(
+                    label: Text(t('print.period.$key')),
+                    selected: _period_ == key,
+                    onSelected: (_) => _choosePeriod(key),
                   ),
-            child: Text(t('export.save')),
-          ),
-          if (others.isNotEmpty) ...[
+              ],
+            ),
+            gap,
+          ],
+          if (_what != 'animals' && _period_ == 'range') ...[
+            DateField(
+              label: t('export.from'),
+              value: _from,
+              clearable: false,
+              onChanged: (d) => setState(() => _from = d!),
+            ),
+            gap,
+            DateField(
+              label: t('export.to'),
+              value: _to,
+              clearable: false,
+              onChanged: (d) => setState(() => _to = d!),
+            ),
+            gap,
+          ],
+          Text(t('export.count', {'count': count})),
+          if (_what == 'sprays') ...[
+            Text(
+              t('export.note2027'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if (incomplete > 0)
+              Text(t('export.incomplete', {'count': incomplete})),
             gap,
             OutlinedButton(
-              onPressed: () => _saveCsv(
-                'miedza-nasiona-pomieszczenia',
-                otherUsesCsv(
-                  others,
-                  [for (var i = 1; i <= 16; i++) t('use.column$i')],
-                  (k) => t('use.kind.${k.name}'),
-                  sizeUnitName,
-                ),
-              ),
-              child: Text(t('export.other')),
+              onPressed: chosen.isEmpty
+                  ? null
+                  : () => _saveCsv(
+                      'miedza-opryski',
+                      treatmentsCsv(chosen, [
+                        for (var i = 1; i <= 16; i++) t('export.column$i'),
+                      ]),
+                    ),
+              child: Text(t('export.save')),
             ),
+            if (others.isNotEmpty) ...[
+              gap,
+              OutlinedButton(
+                onPressed: () => _saveCsv(
+                  'miedza-nasiona-pomieszczenia',
+                  otherUsesCsv(
+                    others,
+                    [for (var i = 1; i <= 16; i++) t('use.column$i')],
+                    (k) => t('use.kind.${k.name}'),
+                    sizeUnitName,
+                  ),
+                ),
+                child: Text(t('export.other')),
+              ),
+            ],
           ],
         ],
       ),
+      bottomNavigationBar: FormFooter(
+        label: count == 0 ? null : t('export.pdf'),
+        onPressed: () => _savePdf(sections),
+        back: Navigator.canPop(context),
+      ),
     );
   }
+}
+
+/// The fertilisation done between two days, oldest first.
+List<PdfSection> fertiliserSections(Farm farm, DateTime from, DateTime to) {
+  final crops = {for (final c in farm.crops) c.id: c};
+  final chosen = [
+    for (final f in farm.fertilisations)
+      if (!f.date.isBefore(from) && !f.date.isAfter(to)) f,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  return [
+    if (chosen.isNotEmpty)
+      (
+        title: t('print.fert'),
+        header: [for (var i = 1; i <= 4; i++) t('print.fert.column$i')],
+        rows: [
+          for (final f in chosen)
+            [
+              formatDate(f.date),
+              crops[f.cropId]?.name ?? '',
+              f.name,
+              '${f.dose} ${f.type.unit}',
+            ],
+        ],
+      ),
+  ];
+}
+
+/// The animals on the farm today.
+List<PdfSection> animalSections(Farm farm) {
+  final here = [
+    for (final a in farm.animals)
+      if (a.goneEvent.isEmpty) a,
+  ]..sort((a, b) => a.tag.compareTo(b.tag));
+  return [
+    if (here.isNotEmpty)
+      (
+        title: t('print.animals'),
+        header: [for (var i = 1; i <= 6; i++) t('print.animals.column$i')],
+        rows: [
+          for (final a in here)
+            [
+              a.tag,
+              a.name,
+              t('herd.kind.${a.kind.name}'),
+              if (a.born case final born?) formatDate(born) else '',
+              a.building,
+              '${a.count}',
+            ],
+        ],
+      ),
+  ];
+}
+
+/// Every field work between two days, oldest first.
+List<PdfSection> workSections(Farm farm, DateTime from, DateTime to) {
+  final entries = fieldLog(farm, from: from, to: to).reversed.toList();
+  return [
+    if (entries.isNotEmpty)
+      (
+        title: t('print.works'),
+        header: [for (var i = 1; i <= 5; i++) t('print.works.column$i')],
+        rows: [
+          for (final e in entries)
+            [
+              formatDate(e.step.date),
+              e.crop.name,
+              e.parcels,
+              formatHectares(e.step.area),
+              [e.step.title, ...e.step.notes].join('\n'),
+            ],
+        ],
+      ),
+  ];
 }
 
 /// The three tables of the annex to regulation 2023/564.

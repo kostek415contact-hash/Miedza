@@ -7,7 +7,9 @@ import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'deadline_pages.dart';
 import 'farm_icons.dart';
+import 'field_map.dart';
 import 'heard_page.dart';
+import 'map_page.dart';
 import 'parcel_form.dart';
 import 'today_card.dart';
 import 'widgets.dart';
@@ -35,91 +37,120 @@ class StartPage extends StatelessWidget {
     final say = canAddAnything(farm);
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-                  sliver: SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          t('start.title'),
-                          style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _Rise(child: _Today(farm: farm)),
-                        const Spacer(),
-                        const SizedBox(height: 12),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: SizedBox(
-                            width: 362,
-                            height: 296,
-                            child: Stack(
-                              children: [
-                                for (final (icon, label, value, at) in _wheel)
-                                  if (mayEnter(farm, value))
-                                    Positioned(
-                                      left: at.dx,
-                                      top: at.dy,
-                                      child: _Circle(
-                                        size: 100,
-                                        icon: icon,
-                                        label: t(label),
-                                        onTap: () =>
-                                            openEntry(context, farm, value),
-                                      ),
-                                    ),
-                                if (say)
-                                  Positioned(
-                                    left: 103,
-                                    top: 140,
-                                    child: _Pulse(
-                                      color: colors.primary,
-                                      child: _Circle(
-                                        size: 156,
-                                        icon: 'mic',
-                                        label: t('start.say'),
-                                        main: true,
-                                        onTap: () => _say(context),
-                                      ),
-                                    ),
-                                  ),
-                              ],
+        child: _beside(
+          context,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                    sliver: SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            t('start.title'),
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
-                        if (say)
-                          TextButton.icon(
-                            onPressed: () => showAddSheet(context, farm),
-                            icon: const Icon(Icons.add),
-                            label: Text(
-                              t('start.other'),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                          const SizedBox(height: 10),
+                          _Rise(child: _Today(farm: farm)),
+                          const Spacer(),
+                          const SizedBox(height: 12),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(
+                              width: 362,
+                              height: 296,
+                              child: Stack(
+                                children: [
+                                  for (final (icon, label, value, at) in _wheel)
+                                    if (mayEnter(farm, value))
+                                      Positioned(
+                                        left: at.dx,
+                                        top: at.dy,
+                                        child: _Circle(
+                                          size: 100,
+                                          icon: icon,
+                                          label: t(label),
+                                          onTap: () =>
+                                              openEntry(context, farm, value),
+                                        ),
+                                      ),
+                                  if (say)
+                                    Positioned(
+                                      left: 103,
+                                      top: 140,
+                                      child: _Pulse(
+                                        color: colors.primary,
+                                        child: _Circle(
+                                          size: 156,
+                                          icon: 'mic',
+                                          label: t('start.say'),
+                                          main: true,
+                                          onTap: () => _say(context),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
-                      ],
+                          if (say)
+                            TextButton.icon(
+                              onPressed: () => showAddSheet(context, farm),
+                              icon: const Icon(Icons.add),
+                              label: Text(
+                                t('start.other'),
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// The drawing of the fields next to the menu of a wide screen.
+  Widget _beside(BuildContext context, Widget main) => LayoutBuilder(
+    builder: (context, size) {
+      if (size.maxWidth < 900 || !FieldMap.possible(farm)) return main;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 440, child: main),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 14, 14, 2),
+              child: FieldMap(
+                farm: farm,
+                height: double.infinity,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => MapPage(farm: farm)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   Future<void> _say(BuildContext context) async {
     final said = await showModalBottomSheet<(Object, String)>(

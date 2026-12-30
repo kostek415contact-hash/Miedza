@@ -21,6 +21,7 @@ import 'rotation_page.dart';
 import 'security_page.dart';
 import 'soil_pages.dart';
 import 'sync_page.dart';
+import 'update_dialog.dart';
 import 'warehouse_page.dart';
 import 'widgets.dart';
 
@@ -192,6 +193,27 @@ class MorePage extends StatelessWidget {
                 () => SettingsPage(farm: farm, sync: sync),
               ),
             ],
+          ),
+          // in sight without opening a drawer
+          Card(
+            child: ListTile(
+              minTileHeight: 68,
+              leading: const Icon(Icons.system_update, size: 30),
+              title: Text(
+                t('update.page'),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => UpdatesPage(farm: farm),
+                ),
+              ),
+            ),
           ),
         ],
       ),
