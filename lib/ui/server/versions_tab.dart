@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/sync.dart';
 import '../../l10n/strings.dart';
-import '../../version.dart';
 import '../update_dialog.dart';
 import '../widgets.dart';
 import 'server_common.dart';
@@ -86,14 +85,9 @@ class _VersionsTabState extends State<VersionsTab> with ServerState {
       columns: [
         [
           Panel(
-            title: t('ver.app', {'version': appVersion}),
             children: [
+              AppUpdateCard(farm: sync.farm),
               Text(t('ver.app.about')),
-              FilledButton(
-                onPressed: () =>
-                    checkForUpdate(context, sync.farm, manual: true),
-                child: Text(t('ver.check')),
-              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(t('update.at_start')),

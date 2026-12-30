@@ -145,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextFormField, 'Co dolega'));
     await tester.pumpAndSettle();
-    expect(find.text('Zapalenie wymienia'), findsOneWidget);
+    expect(find.text('Zapalenie wymienia'), findsWidgets);
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Co dolega'),
       'kulawizna',
@@ -154,7 +154,9 @@ void main() {
       find.widgetWithText(TextField, 'Karencja na mięso (dni)'),
       '5',
     );
-    await tester.tap(find.text('Zapisz'));
+    await tester.tap(find.text('Zapisz leczenie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gotowe'));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Mięso: karencja do 03.01.2027'),

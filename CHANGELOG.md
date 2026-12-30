@@ -1,15 +1,19 @@
 # Zmiany
 
+## 0.53.0
+
+- Obora: karta „Zajmij się”, szukanie po numerze, ekran „Zgłoszenia”, nowy wygląd karty zwierzęcia, leczenia i sprzedaży.
+- Plan budynków: ostrzeżenie o porodach z przyciskiem „Przenieś”, większe potwierdzenie przeniesienia.
+- Magazyn jako półki z kafelkami.
+- Nowe okno aktualizacji z listą zmian i etapami instalacji.
+- Ekran „Wersje i kopie” pokazuje nową wersję, listę zmian i przycisk
+  „Pobierz i zainstaluj”; na komputerze okno aktualizacji jest na środku.
+
 ## 0.52.0
 
-- Field work forms (spraying, fertilising, other works, harvest): an animated
-  picture on top, crops as chips, big less/more buttons at the dose, sowing rate
-  and harvest, the save and back buttons always at the bottom.
-- A stamp after a new entry, with its summary and "undo".
-- Voice entry: "Did I get it right?" shows the operation, crop, day and dose
-  taken from the sentence, to correct by tapping. A plain work is saved from
-  there; spraying, fertilising, sowing and harvest go on to the filled form.
-- Example sentences to tap.
+- Prace w polu: animacja na górze formularza, uprawy do klikania, duże przyciski − i + przy dawce, wysiewie i zbiorze, „Zapisz” i „Wróć” zawsze na dole.
+- Po nowym wpisie pieczątka „Zapisane” z przyciskiem „Cofnij”.
+- Głos: ekran „Dobrze zrozumiałem?” pokazuje pracę, uprawę, dzień i dawkę do poprawienia. Orkę i podobne prace zapisuje od razu.
 
 ## 0.51.0
 

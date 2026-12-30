@@ -8,6 +8,8 @@ import '../domain/animals.dart';
 import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
+import 'barn_top.dart';
+import 'reports_page.dart';
 import 'herd_extras.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
@@ -27,27 +29,12 @@ class AnimalsPage extends StatelessWidget {
 
   final Farm farm;
 
-  Future<void> _reported(BuildContext context, AnimalEvent e) async {
-    final yes = await confirm(
-      context,
-      t('animal.mark'),
-      t('animal.mark_question'),
-      t('animal.mark'),
-    );
-    if (yes) farm.saveAnimalEvent(e.markReported(farm.today));
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) {
       final events = farm.animalEvents;
       final cattle = cattlePresent(events);
-      final waiting = [
-        for (final e in events)
-          if (e.reported == null && e.reportBy != null) e,
-      ]..sort((a, b) => a.reportBy!.compareTo(b.reportBy!));
-      final error = Theme.of(context).colorScheme.error;
       Widget head(String text) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -69,12 +56,23 @@ class AnimalsPage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             gap,
+            BarnTop(farm: farm),
+            gap,
             AnimalTiles(farm: farm),
             gap,
             FilledButton.icon(
               onPressed: () => _open(context, HerdPlanPage(farm: farm)),
               icon: const Icon(Icons.grid_view),
               label: Text(t('herd.title')),
+            ),
+            gap,
+            OutlinedButton.icon(
+              onPressed: () => _open(context, ReportsPage(farm: farm)),
+              icon: const Icon(Icons.assignment_outlined),
+              label: Text(
+                '${t('report.title')} · '
+                '${t('report.todo', {'count': waitingReports(farm).length})}',
+              ),
             ),
             gap,
             if (farm.can('animal_event'))
@@ -125,25 +123,6 @@ class AnimalsPage extends StatelessWidget {
             ),
             gap,
             Text(t('animal.note')),
-            if (waiting.isNotEmpty) head(t('animal.waiting')),
-            for (final e in waiting)
-              Card(
-                child: ListTile(
-                  title: Text(animalTitle(e)),
-                  subtitle: Text(
-                    t('animal.by', {'date': formatDate(e.reportBy!)}),
-                    style: e.reportBy!.isBefore(farm.today)
-                        ? TextStyle(color: error)
-                        : null,
-                  ),
-                  trailing: IconButton(
-                    tooltip: t('animal.mark'),
-                    icon: const Icon(Icons.check),
-                    onPressed: () => _reported(context, e),
-                  ),
-                  onTap: () => _open(context, AnimalForm(farm: farm, event: e)),
-                ),
-              ),
             if (cattle.isNotEmpty) head(t('animal.cattle')),
             for (final MapEntry(key: tag, value: e) in cattle.entries)
               Card(

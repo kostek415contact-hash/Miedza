@@ -111,6 +111,9 @@ void main() {
     await tester.tap(find.text('Zapisz'));
     await tester.pumpAndSettle();
     expect(farm.animalEvents.single.tag, 'PL005123456789');
-    expect(find.text('Do zgłoszenia w IRZplus'), findsOneWidget);
+    await tester.ensureVisible(find.text('Zgłoszenia · Do zrobienia: 1'));
+    await tester.tap(find.text('Zgłoszenia · Do zrobienia: 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pokaż dane do zgłoszenia'), findsOneWidget);
   });
 }

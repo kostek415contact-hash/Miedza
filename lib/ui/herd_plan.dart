@@ -7,7 +7,9 @@ import '../domain/animals.dart';
 import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'animal_card.dart';
+import 'animal_pages.dart';
 import 'farm_icons.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 Future<T?> _push<T>(BuildContext context, Widget page) =>
@@ -115,6 +117,54 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(t(key))));
 
+  /// The two places in big letters, so a mistake is seen at once.
+  Future<bool> _ask(String title, String from, String to, String text) async {
+    Widget big(String place) => Flexible(
+      child: Text(
+        place.isEmpty ? '?' : placeLabel(place),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+      ),
+    );
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  big(from),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(Icons.arrow_forward, size: 34),
+                  ),
+                  big(to),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(text),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(t('action.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('herd.move.confirm')),
+          ),
+        ],
+      ),
+    );
+    return yes ?? false;
+  }
+
   /// Moves [a] after it is confirmed; a single place that is taken swaps.
   Future<void> _move(Animal a, Building b, String place) async {
     if (!farm.can('animal')) return setState(() => _moving = null);
@@ -136,9 +186,10 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       farm.buildings.where((x) => x.id == building).firstOrNull?.name,
       placeLabel(place),
     ].nonNulls.join(', ');
-    final yes = await confirm(
-      context,
+    final yes = await _ask(
       t(other == null ? 'herd.move.title' : 'herd.move.swap'),
+      a.place,
+      place,
       [
         '${animalLabel(a)} · ${a.tag}',
         t('herd.move.from', {'place': where(a.building, a.place)}),
@@ -149,7 +200,6 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             'place': where(a.building, a.place),
           }),
       ].join('\n'),
-      t('herd.move.confirm'),
     );
     if (!mounted) return;
     if (yes && farm.can('animal')) {
@@ -220,6 +270,10 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     listenable: farm,
     builder: (context, _) => Scaffold(
       appBar: AppBar(title: Text(t('herd.title'))),
+      bottomNavigationBar: FormFooter(
+        label: farm.can('animal_event') ? t('animal.add') : null,
+        onPressed: () => _push<void>(context, AnimalForm(farm: farm)),
+      ),
       body: PageBody(children: _content(context)),
     ),
   );
@@ -437,6 +491,48 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         ],
       ),
       gap,
+      for (final a in here)
+        for (final e in breedingPlan(a, farm.today, farm.herdDays(b.species)))
+          if ((e.what == 'farrow' || e.what == 'calving') &&
+              !e.date.isAfter(addDays(farm.today, 14)))
+            Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: ListTile(
+                title: Text(
+                  '${animalLabel(a)}: ${t('herd.next.${e.what}')} '
+                  '${formatDate(e.date)}',
+                ),
+                trailing: !farm.can('animal')
+                    ? null
+                    : OutlinedButton(
+                        onPressed: () => setState(() => _moving = a.id),
+                        child: Text(t('herd.move')),
+                      ),
+              ),
+            ),
+      Text(t(_moving == null ? 'herd.tip' : 'herd.tip.moving')),
+      gap,
+      for (var r = 0; r < b.rows; r++)
+        section(t('herd.row', {'row': 'ABCDEF'[r]}), [
+          for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
+        ]),
+      if (b.crates > 0)
+        section(t('herd.crates'), [
+          for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
+        ]),
+      if (b.pens > 0)
+        section(t('herd.pens'), [
+          for (var i = 0; i < b.pens; i++)
+            place(
+              'p$i',
+              '${placeLabel('p$i')} · '
+                  '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
+                  '/${b.capacity('p$i')}',
+            ),
+        ]),
+      if (unplaced.isNotEmpty)
+        section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
+      gap,
       add,
       gap,
       Wrap(
@@ -496,28 +592,6 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           ),
         ),
       ],
-      Text(t(_moving == null ? 'herd.tip' : 'herd.tip.moving')),
-      gap,
-      for (var r = 0; r < b.rows; r++)
-        section(t('herd.row', {'row': 'ABCDEF'[r]}), [
-          for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
-        ]),
-      if (b.crates > 0)
-        section(t('herd.crates'), [
-          for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
-        ]),
-      if (b.pens > 0)
-        section(t('herd.pens'), [
-          for (var i = 0; i < b.pens; i++)
-            place(
-              'p$i',
-              '${placeLabel('p$i')} · '
-                  '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
-                  '/${b.capacity('p$i')}',
-            ),
-        ]),
-      if (unplaced.isNotEmpty)
-        section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
       if (gone.isNotEmpty) ...[
         gap,
         Text(t('herd.gone'), style: Theme.of(context).textTheme.titleSmall),

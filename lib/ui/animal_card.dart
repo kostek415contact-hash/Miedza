@@ -12,7 +12,9 @@ import '../domain/field_work.dart';
 import '../domain/herd.dart';
 import '../domain/vet.dart';
 import '../l10n/strings.dart';
+import 'farm_icons.dart';
 import 'herd_plan.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 void _open(BuildContext context, Widget page) =>
@@ -62,6 +64,10 @@ class AnimalCardPage extends StatelessWidget {
             ),
           ],
         ),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('vet_treatment') ? t('herd.health.add') : null,
+          onPressed: () => _open(context, TreatingForm(farm: farm, animal: a)),
+        ),
         body: PageBody(children: _content(context, a)),
       );
     },
@@ -103,7 +109,31 @@ class AnimalCardPage extends StatelessWidget {
     Widget head(String key) =>
         Text(t(key), style: Theme.of(context).textTheme.titleMedium);
     final plan = breedingPlan(a, farm.today, farm.herdDays(a.kind.species));
+    final next = plan.firstOrNull;
     return [
+      Card(
+        child: ListTile(
+          leading: FarmIcon(speciesIcon(a.kind.species), size: 44),
+          title: Text(
+            '${a.tag}${a.kind.group ? '' : ' · ${t('herd.tag.${a.tagState.name}')}'}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          subtitle: Text(
+            [
+              t('herd.kind.${a.kind.name}'),
+              if (a.born case final born?) ageLabel(born, farm.today),
+              placeLabel(a.place),
+            ].join(' · '),
+          ),
+        ),
+      ),
+      if (next != null)
+        box([
+          Text(
+            '${t('herd.next.${next.what}')}: ${formatDate(next.date)}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+        ], color: colors.tertiaryContainer),
       box([
         row('herd.field.kind', t('herd.kind.${a.kind.name}')),
         if (a.kind.group) row('animal.count', '${a.count}'),
@@ -234,12 +264,6 @@ class AnimalCardPage extends StatelessWidget {
                       if (yes) farm.deleteTreating(x.id);
                     },
                   ),
-          ),
-        if (farm.can('vet_treatment'))
-          FilledButton(
-            onPressed: () =>
-                _open(context, TreatingForm(farm: farm, animal: a)),
-            child: Text(t('herd.health.add')),
           ),
       ]),
       if (farm.can('animal') && farm.can('animal_event'))
@@ -554,12 +578,31 @@ class _TreatingFormState extends State<TreatingForm> {
           .showSnackBar(SnackBar(content: Text(t('herd.health.what_needed'))));
       return;
     }
+    final farm = widget.farm;
+    final saved = <String>[];
+    final entry = _entry(animal.id);
     for (final a in [animal, if (_pen) ..._mates]) {
       // a virtual card of the register gets saved with its first entry
-      widget.farm.saveAnimal(a);
-      widget.farm.saveTreating(_entry(a.id));
+      farm.saveAnimal(a);
+      final x = a.id == animal.id ? entry : _entry(a.id);
+      farm.saveTreating(x);
+      saved.add(x.id);
     }
-    Navigator.pop(context);
+    showSaved(
+      context,
+      title: '${animalLabel(animal)} · ${entry.what}',
+      lines: [
+        formatDate(entry.date),
+        if (entry.drug.isNotEmpty) entry.drug,
+        if (entry.milkUntil case final d?)
+          t('herd.milk_until', {'date': formatDate(d)}),
+        if (entry.meatUntil case final d?)
+          t('herd.meat_until', {'date': formatDate(d)}),
+      ],
+      undo: farm.mayRemove('vet_treatment')
+          ? () => saved.forEach(farm.deleteTreating)
+          : null,
+    );
   }
 
   Widget _numberField(TextEditingController c, String key) => TextField(
@@ -575,8 +618,31 @@ class _TreatingFormState extends State<TreatingForm> {
     final lines = _product?.linesFor(animal.kind.species) ?? const [];
     return Scaffold(
       appBar: AppBar(title: Text(t('herd.health.add'))),
+      bottomNavigationBar: FormFooter(
+        label: widget.farm.can('vet_treatment') ? t('herd.health.save') : null,
+        onPressed: _save,
+      ),
       body: PageBody(
         children: [
+          Text(
+            '${animalLabel(animal)} · ${shortTag(animal.tag)} · '
+            '${placeLabel(animal.place)}',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          gap,
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final a in _ailments.take(5))
+                ChoiceChip(
+                  label: Text(a),
+                  selected: _what.text == a,
+                  onSelected: (_) => setState(() => _what.text = a),
+                ),
+            ],
+          ),
+          gap,
           if (_templates.isNotEmpty) ...[
             Text(t('herd.health.templates')),
             Wrap(
@@ -667,31 +733,17 @@ class _TreatingFormState extends State<TreatingForm> {
           _numberField(_meat, 'herd.health.meat'),
           gap,
           if (_milked) ...[_numberField(_milk, 'herd.health.milk'), gap],
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: t('herd.health.amount'),
-                    helperText: t('herd.health.amount_hint'),
-                    helperMaxLines: 2,
-                  ),
-                ),
-              ),
-              DropdownButton<String>(
-                value: _unit,
-                items: [
-                  for (final u in ['ml', 'l', 'g', 'kg', 'pcs'])
-                    DropdownMenuItem(value: u, child: Text(t('unit.$u'))),
-                ],
-                onChanged: (v) => setState(() => _unit = v!),
-              ),
+          NumberStep(controller: _amount, label: t('herd.health.amount')),
+          Text(t('herd.health.amount_hint')),
+          gap,
+          DropdownButtonFormField<String>(
+            initialValue: _unit,
+            decoration: InputDecoration(labelText: t('treatment.unit')),
+            items: [
+              for (final u in ['ml', 'l', 'g', 'kg', 'pcs'])
+                DropdownMenuItem(value: u, child: Text(t('unit.$u'))),
             ],
+            onChanged: (v) => setState(() => _unit = v!),
           ),
           gap,
           SuggestField(
@@ -706,13 +758,30 @@ class _TreatingFormState extends State<TreatingForm> {
               value: _pen,
               onChanged: (v) => setState(() => _pen = v!),
             ),
-          if (preview.milkUntil case final d?)
-            Text(t('herd.milk_until', {'date': formatDate(d)})),
-          if (preview.meatUntil case final d?)
-            Text(t('herd.meat_until', {'date': formatDate(d)})),
-          gap,
-          if (widget.farm.can('vet_treatment'))
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (preview.milkUntil != null || preview.meatUntil != null)
+            Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (key, until) in [
+                      ('herd.milk_until', preview.milkUntil),
+                      ('herd.meat_until', preview.meatUntil),
+                    ])
+                      if (until != null)
+                        Text(
+                          t(key, {'date': formatDate(until)}),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -739,6 +808,7 @@ class LeaveForm extends StatefulWidget {
 class _LeaveFormState extends State<LeaveForm> {
   Animal get animal => widget.animal;
   late DateTime _date = widget.farm.today;
+  late AnimalKind _kind = widget.kind;
   late final _count = TextEditingController(text: '${animal.count}');
   final _note = TextEditingController();
 
@@ -758,7 +828,7 @@ class _LeaveFormState extends State<LeaveForm> {
       AnimalEvent(
         id: Store.newId(),
         species: animal.kind.species,
-        kind: widget.kind,
+        kind: _kind,
         date: _date,
         tag: tagged ? animal.tag : '',
         count: animal.kind.group ? typed.clamp(1, animal.count) : 1,
@@ -770,17 +840,50 @@ class _LeaveFormState extends State<LeaveForm> {
 
   @override
   Widget build(BuildContext context) {
-    final sale = widget.kind == AnimalKind.sale;
+    final sale = _kind == AnimalKind.sale;
+    final reportBy = AnimalEvent(
+      id: '',
+      species: animal.kind.species,
+      kind: _kind,
+      date: _date,
+    ).reportBy;
     final until = [
       for (final x in widget.farm.treatings)
         if (x.animal == animal.id)
           if (x.meatUntil case final d? when !d.isBefore(_date)) d,
     ]..sort();
     return Scaffold(
-      appBar: AppBar(title: Text(t('animal.kind.${widget.kind.name}'))),
+      appBar: AppBar(title: Text(t('animal.kind.${_kind.name}'))),
+      bottomNavigationBar: FormFooter(
+        label: widget.farm.can('animal_event') && widget.farm.can('animal')
+            ? t('action.save')
+            : null,
+        onPressed: _save,
+      ),
       body: PageBody(
         children: [
-          Text('${animalLabel(animal)} · ${animal.tag}'),
+          Text(
+            '${animalLabel(animal)} · ${animal.tag}',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          Text(t('leave.gone')),
+          gap,
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final k in [
+                AnimalKind.sale,
+                AnimalKind.death,
+                AnimalKind.slaughter,
+              ])
+                ChoiceChip(
+                  label: Text(t('animal.kind.${k.name}')),
+                  selected: _kind == k,
+                  onSelected: (_) => setState(() => _kind = k),
+                ),
+            ],
+          ),
           if (sale && until.isNotEmpty)
             Card(
               color: Theme.of(context).colorScheme.errorContainer,
@@ -812,12 +915,17 @@ class _LeaveFormState extends State<LeaveForm> {
             label: t(sale ? 'herd.sale.note' : 'herd.death.note'),
             options: suggestions([
               for (final e in widget.farm.animalEvents)
-                if (e.kind == widget.kind) e.note,
+                if (e.kind == _kind) e.note,
             ]),
           ),
           gap,
-          if (widget.farm.can('animal_event') && widget.farm.can('animal'))
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
+          if (reportBy != null)
+            Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: ListTile(
+                title: Text(t('leave.report', {'date': formatDate(reportBy)})),
+              ),
+            ),
         ],
       ),
     );
