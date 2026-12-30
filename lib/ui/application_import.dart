@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/application_place.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/application_gml.dart';
@@ -21,9 +22,27 @@ Future<void> importApplication(BuildContext context, Farm farm) async {
   try {
     final picked = await FilePicker.pickFile();
     if (picked == null) return;
-    final parcels = readApplicationGml(
-      utf8.decode(await picked.readAsBytes(), allowMalformed: true),
-    );
+    final text = utf8.decode(await picked.readAsBytes(), allowMalformed: true);
+    final List<DeclaredParcel> parcels;
+    try {
+      parcels = readApplicationGml(text);
+    } on FormatException {
+      // not the application: maybe the border of one parcel
+      final border = readParcelGml(text, picked.name);
+      if (!farm.can('parcel') || !context.mounted) return;
+      if (await confirm(
+        context,
+        t('import.border.title', {'number': border.number}),
+        t('import.border.text', {'area': formatHectares(border.area)}),
+        t('action.save'),
+      )) {
+        saveParcelBorder(farm, border);
+        messenger.showSnackBar(
+          SnackBar(content: Text(t('import.border.done'))),
+        );
+      }
+      return;
+    }
     await navigator.push(
       MaterialPageRoute<void>(
         builder: (_) => ApplicationImportPage(farm: farm, declared: parcels),
@@ -109,11 +128,11 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
       );
       final name = _crops[d.label]!.trim();
       if (name.isEmpty) continue;
+      // a crop which is there already only gets its drawing, further down
       final exists = farm.crops.any(
         (c) =>
             c.season == farm.season &&
             c.plotLabel == d.label &&
-            c.name == name &&
             c.areaOn(parcel!.id) > 0,
       );
       if (exists) continue;
@@ -132,6 +151,7 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
       );
       added++;
     }
+    placeCrops(farm, widget.declared);
     for (final e in declared.entries) {
       if (e.value.isEmpty) continue;
       final before = farm.declarations

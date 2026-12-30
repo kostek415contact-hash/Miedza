@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.57.0
+
+- Obora od razu pokazuje plan budynku z dużymi numerami, „Zajmij się” i szukanie. Dodawanie budynków, filtry, zgłoszenia, rejestr i eksport są pod trzema kropkami.
+- Start na komputerze: sprawy na dziś, duże przyciski i mapa pól; w menu „Ustawienia”.
+- Oprysk, nawóz i prace: rzadziej używane pola pod „Pozostałe dane”.
+- Po imporcie z xlsx: pobieranie granic działek i zaznaczanie, gdzie co rośnie. Plik wniosku (GML) zaznacza uprawy sam.
+- Wczytywanie granicy działki z pliku GML (układ 2000) — numer z nazwy pliku.
+- Wyczyść bazę: bez zalogowania widać przycisk „Zaloguj się na serwer” — wtedy po haśle usuwana jest też baza na serwerze.
+
 ## 0.56.0
 
 - Import wykazu działań z arkusza xlsx: uprawy, prace, opryski i nawożenie, z podglądem przed zapisem. Ponowny import dodaje tylko nowe wiersze.

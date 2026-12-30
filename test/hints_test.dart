@@ -87,6 +87,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(home: WorkForm(farm: farm)));
+    await tester.ensureVisible(find.text('Pozostałe dane'));
+    await tester.tap(find.text('Pozostałe dane'));
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, 'pług 4'), findsOneWidget);
     await tester.tap(find.text('żyto a · 7'));
     await tester.tap(find.text('żyto b · 8'));

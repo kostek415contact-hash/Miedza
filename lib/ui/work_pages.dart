@@ -533,7 +533,13 @@ class _WorkFormState extends State<WorkForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t(w == null ? 'work.add' : 'work.edit'))),
+    appBar: AppBar(
+      title: Text(
+        w != null
+            ? t('work.edit')
+            : t(_kind == WorkKind.sowing ? 'work.page.sowing' : 'work.page'),
+      ),
+    ),
     bottomNavigationBar: FormFooter(
       label: widget.farm.can('work') ? t('action.save') : null,
       onPressed: _save,
@@ -593,48 +599,53 @@ class _WorkFormState extends State<WorkForm> {
           onChanged: (v) => setState(() => _done = v),
         ),
         if (_kind == WorkKind.sowing) ..._sowing(),
-        if (_deep) ...[
-          TextField(
-            controller: _depth,
-            keyboardType: decimalKeyboard,
-            inputFormatters: decimalInput,
-            decoration: InputDecoration(labelText: t('work.depth')),
-          ),
-          gap,
-        ],
-        SuggestField(
-          controller: _machine,
-          label: t('work.machine'),
-          options: [
-            ...suggestions(_earlier.map((x) => x.machine)),
-            ...widget.farm.machines.map((m) => m.name),
+        MoreData(
+          open: w != null,
+          children: [
+            if (_deep) ...[
+              TextField(
+                controller: _depth,
+                keyboardType: decimalKeyboard,
+                inputFormatters: decimalInput,
+                decoration: InputDecoration(labelText: t('work.depth')),
+              ),
+              gap,
+            ],
+            SuggestField(
+              controller: _machine,
+              label: t('work.machine'),
+              options: [
+                ...suggestions(_earlier.map((x) => x.machine)),
+                ...widget.farm.machines.map((m) => m.name),
+              ],
+            ),
+            gap,
+            SuggestField(
+              controller: _worker,
+              label: t('work.worker'),
+              capitalization: TextCapitalization.words,
+              options: suggestions(_earlier.map((x) => x.worker)),
+            ),
+            gap,
+            TextField(
+              controller: _hours,
+              keyboardType: decimalKeyboard,
+              inputFormatters: decimalInput,
+              decoration: InputDecoration(labelText: t('work.hours')),
+            ),
+            gap,
+            if (_filled) ...[Text(t('work.filled')), gap],
+            SuggestField(
+              controller: _note,
+              label: t('work.note'),
+              options: suggestions([
+                for (final w in _earlier)
+                  if (w.kind == _kind) w.note,
+              ]),
+            ),
+            gap,
           ],
         ),
-        gap,
-        SuggestField(
-          controller: _worker,
-          label: t('work.worker'),
-          capitalization: TextCapitalization.words,
-          options: suggestions(_earlier.map((x) => x.worker)),
-        ),
-        gap,
-        TextField(
-          controller: _hours,
-          keyboardType: decimalKeyboard,
-          inputFormatters: decimalInput,
-          decoration: InputDecoration(labelText: t('work.hours')),
-        ),
-        gap,
-        if (_filled) ...[Text(t('work.filled')), gap],
-        SuggestField(
-          controller: _note,
-          label: t('work.note'),
-          options: suggestions([
-            for (final w in _earlier)
-              if (w.kind == _kind) w.note,
-          ]),
-        ),
-        gap,
         HintBoxes(
           farm: widget.farm,
           operation: workOperation(_kind),

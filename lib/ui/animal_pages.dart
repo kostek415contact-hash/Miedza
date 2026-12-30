@@ -9,7 +9,6 @@ import '../domain/autofill.dart';
 import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
-import 'barn_top.dart';
 import 'herd_extras.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
@@ -40,7 +39,7 @@ class AnimalsPage extends StatelessWidget {
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       );
       return Scaffold(
-        appBar: AppBar(title: Text(t('animal.title'))),
+        appBar: AppBar(title: Text(t('herd.register'))),
         body: PageBody(
           children: [
             Text(
@@ -56,15 +55,7 @@ class AnimalsPage extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             gap,
-            BarnTop(farm: farm),
-            gap,
             AnimalTiles(farm: farm),
-            gap,
-            FilledButton.icon(
-              onPressed: () => _open(context, HerdPlanPage(farm: farm)),
-              icon: const Icon(Icons.grid_view),
-              label: Text(t('herd.title')),
-            ),
             gap,
             OutlinedButton.icon(
               onPressed: () => _open(context, ReportsPage(farm: farm)),
@@ -123,6 +114,7 @@ class AnimalsPage extends StatelessWidget {
             ),
             gap,
             Text(t('animal.note')),
+            GoneAnimals(farm: farm),
             if (cattle.isNotEmpty) head(t('animal.cattle')),
             for (final MapEntry(key: tag, value: e) in cattle.entries)
               Card(
@@ -158,6 +150,61 @@ class AnimalsPage extends StatelessWidget {
       );
     },
   );
+}
+
+/// Sold, dead and slaughtered animals, each can be brought back.
+class GoneAnimals extends StatelessWidget {
+  const GoneAnimals({super.key, required this.farm});
+
+  final Farm farm;
+
+  @override
+  Widget build(BuildContext context) {
+    final gone = [
+      for (final a in farm.animals)
+        if (a.goneEvent.isNotEmpty) a,
+    ];
+    final events = {for (final e in farm.animalEvents) e.id: e};
+    if (gone.isEmpty) return const SizedBox();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gap,
+        Text(t('herd.gone'), style: Theme.of(context).textTheme.titleSmall),
+        for (final a in gone)
+          if (events[a.goneEvent] case final e?)
+            Card(
+              child: ListTile(
+                title: Text('${animalLabel(a)} · ${a.tag}'),
+                subtitle: Text(
+                  [
+                    '${t('animal.kind.${e.kind.name}')} ${formatDate(e.date)}',
+                    if (e.note.isNotEmpty) e.note,
+                    e.reported != null
+                        ? t('herd.reported')
+                        : t('animal.by', {'date': formatDate(e.reportBy!)}),
+                  ].join('\n'),
+                ),
+                trailing: !farm.mayRemove('animal')
+                    ? null
+                    : IconButton(
+                        tooltip: t('herd.undo'),
+                        icon: const Icon(Icons.undo),
+                        onPressed: () async {
+                          final yes = await confirm(
+                            context,
+                            t('herd.undo'),
+                            t('herd.undo.question'),
+                            t('herd.undo'),
+                          );
+                          if (yes) farm.returnAnimal(a);
+                        },
+                      ),
+              ),
+            ),
+      ],
+    );
+  }
 }
 
 class AnimalForm extends StatefulWidget {

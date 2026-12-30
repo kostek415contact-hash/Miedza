@@ -80,7 +80,7 @@ void main() {
               'Magazyn',
               'Pieniądze',
               'Terminy',
-              'Więcej',
+              'Ustawienia',
               'Start',
             ];
       for (final place in places) {

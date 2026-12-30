@@ -180,9 +180,7 @@ class SettingsPage extends StatelessWidget {
             ),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(
-                builder: (_) => WipePage(sync: sync.sync),
-              ),
+              MaterialPageRoute<void>(builder: (_) => WipePage(status: sync)),
             ),
             child: Text(t('wipe.title')),
           ),

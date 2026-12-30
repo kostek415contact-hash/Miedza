@@ -95,6 +95,7 @@ class TreatmentForm extends StatefulWidget {
 
 class _TreatmentFormState extends State<TreatmentForm> {
   final _form = GlobalKey<FormState>();
+  final _extra = ExpansibleController();
   late final old = widget.treatment;
   late final List<Treatment> _known = widget.farm.treatments;
   late final List<Crop> _crops = [
@@ -292,7 +293,8 @@ class _TreatmentFormState extends State<TreatmentForm> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    // a mistake may sit under the folded fields
+    if (!_form.currentState!.validate()) return _extra.expand();
     final crop = _crop!;
     final crops = _picked;
     if (crops.any((c) => afterEnd(c, _date))) return;
@@ -534,7 +536,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(t(old == null ? 'treatment.add' : 'treatment.edit')),
+      title: Text(t(old == null ? 'treatment.page' : 'treatment.edit')),
     ),
     bottomNavigationBar: FormFooter(
       label: widget.farm.can('treatment') ? t('treatment.save') : null,
@@ -623,20 +625,6 @@ class _TreatmentFormState extends State<TreatmentForm> {
               date: _date,
             ),
           ),
-          _field(
-            _time,
-            'treatment.time',
-            keyboard: TextInputType.datetime,
-            check: (v) => normalizeTime(v!) == null ? t('check.time') : null,
-          ),
-          WeatherFields(
-            key: ValueKey('$_cropId'),
-            temperature: _temperature,
-            wind: _wind,
-            source: _weatherSource,
-            cadastralId: _cadastralId(),
-            today: _date == widget.farm.today,
-          ),
           if (_picked.length > 1)
             _padded(
               Text(
@@ -661,12 +649,6 @@ class _TreatmentFormState extends State<TreatmentForm> {
               },
             ),
           _mix(),
-          _field(
-            _bbch,
-            'treatment.bbch',
-            keyboard: TextInputType.datetime,
-            check: (v) => isBbch(v!) ? null : t('check.bbch'),
-          ),
           _chips('treatment.reasons', [
             for (final r in {
               ...suggestions(_known.map((x) => x.reason)).take(4),
@@ -684,6 +666,33 @@ class _TreatmentFormState extends State<TreatmentForm> {
               options: suggestions(_known.map((x) => x.reason)),
               validator: _required,
             ),
+          ),
+          MoreData(
+            controller: _extra,
+            open: old != null,
+            children: [
+              _field(
+                _time,
+                'treatment.time',
+                keyboard: TextInputType.datetime,
+                check: (v) =>
+                    normalizeTime(v!) == null ? t('check.time') : null,
+              ),
+              WeatherFields(
+                key: ValueKey('$_cropId'),
+                temperature: _temperature,
+                wind: _wind,
+                source: _weatherSource,
+                cadastralId: _cadastralId(),
+                today: _date == widget.farm.today,
+              ),
+              _field(
+                _bbch,
+                'treatment.bbch',
+                keyboard: TextInputType.datetime,
+                check: (v) => isBbch(v!) ? null : t('check.bbch'),
+              ),
+            ],
           ),
           if (old != null) ...[
             gap,

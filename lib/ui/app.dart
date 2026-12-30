@@ -6,7 +6,7 @@ import '../data/sync.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
-import 'animal_pages.dart';
+import 'herd_plan.dart';
 import 'deadline_pages.dart';
 import 'farm_icons.dart';
 import 'fields_page.dart';
@@ -164,7 +164,7 @@ class _ShellState extends State<_Shell> {
   Widget _page(Farm farm) => switch (_place) {
     _Place.start => StartPage(farm: farm),
     _Place.fields => FieldsPage(farm: farm),
-    _Place.barn => AnimalsPage(farm: farm),
+    _Place.barn => HerdPlanPage(farm: farm),
     _Place.stock => WarehousePage(farm: farm),
     _Place.journal => JournalPage(farm: farm),
     _Place.map => MapPage(farm: farm),
@@ -229,8 +229,13 @@ class _ShellState extends State<_Shell> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: OutlinedButton.icon(
                             onPressed: () => _go(p),
-                            icon: _icon(p),
-                            label: Text(_label(p), maxLines: 1),
+                            icon: p == _Place.more
+                                ? const Icon(Icons.settings_outlined, size: 28)
+                                : _icon(p),
+                            label: Text(
+                              p == _Place.more ? t('nav.settings') : _label(p),
+                              maxLines: 1,
+                            ),
                             style: OutlinedButton.styleFrom(
                               alignment: Alignment.centerLeft,
                               minimumSize: const Size.fromHeight(60),

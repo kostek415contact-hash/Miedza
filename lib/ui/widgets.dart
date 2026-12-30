@@ -198,3 +198,34 @@ class _SuggestFieldState extends State<SuggestField> {
     ),
   );
 }
+
+/// The fields filled in rarely, folded under one line. They stay alive, so
+/// that their checks still run; open [controller] when one of them fails.
+class MoreData extends StatelessWidget {
+  const MoreData({
+    super.key,
+    required this.children,
+    this.controller,
+    this.open = false,
+  });
+
+  final List<Widget> children;
+  final ExpansibleController? controller;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: ExpansionTile(
+      controller: controller,
+      initiallyExpanded: open,
+      maintainState: true,
+      title: Text(t('form.more')),
+      childrenPadding: const EdgeInsets.only(top: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      children: children,
+    ),
+  );
+}

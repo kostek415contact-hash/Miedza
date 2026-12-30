@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:xml/xml.dart';
 
+import 'autofill.dart';
 import 'geo.dart';
 import 'models.dart';
 
@@ -140,11 +141,19 @@ Ares _ares(List<List<GeoPoint>> rings) {
   return (twice.abs() / 2 * 111320 * 111320 / 100).round();
 }
 
-/// PL-1992 (EPSG:2180) to WGS84: the inverse transverse Mercator on GRS80.
-GeoPoint fromPuwg92(double easting, double northing) {
-  const a = 6378137.0, f = 1 / 298.257222101, k0 = 0.9993;
+/// PL-1992 (EPSG:2180) to WGS84.
+GeoPoint fromPuwg92(double easting, double northing) =>
+    _inverse(easting - 500000, northing + 5300000, 19, 0.9993);
+
+/// A zone of PL-2000 (EPSG:2176 to 2179) to WGS84.
+GeoPoint fromPuwg2000(double easting, double northing, int zone) =>
+    _inverse(easting - zone * 1000000 - 500000, northing, zone * 3, 0.999923);
+
+/// The inverse transverse Mercator on GRS80.
+GeoPoint _inverse(double x, double y, num meridian, double k0) {
+  const a = 6378137.0, f = 1 / 298.257222101;
   const e2 = f * (2 - f), ep2 = e2 / (1 - e2);
-  final m = (northing + 5300000) / k0;
+  final m = y / k0;
   final mu = m / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256));
   final e1 = (1 - sqrt(1 - e2)) / (1 + sqrt(1 - e2));
   final phi =
@@ -156,7 +165,7 @@ GeoPoint fromPuwg92(double easting, double northing) {
   final t = pow(tan(phi), 2).toDouble();
   final s = 1 - e2 * pow(sin(phi), 2);
   final n = a / sqrt(s), r = a * (1 - e2) / pow(s, 1.5);
-  final d = (easting - 500000) / (n * k0);
+  final d = x / (n * k0);
   final lat =
       phi -
       (n * tan(phi) / r) *
@@ -172,5 +181,90 @@ GeoPoint fromPuwg92(double easting, double northing) {
               pow(d, 5) /
               120) /
       cos(phi);
-  return (lat: lat * 180 / pi, lon: 19 + lon * 180 / pi);
+  return (lat: lat * 180 / pi, lon: meridian + lon * 180 / pi);
+}
+
+/// The border of one cadastral parcel saved from a map service: a polygon in
+/// PL-2000, with nothing else in the file. Its name carries the identifier.
+class ParcelBorder {
+  const ParcelBorder({
+    required this.number,
+    required this.cadastralId,
+    required this.area,
+    required this.outline,
+  });
+
+  final String number;
+
+  /// Empty when the name of the file is not an identifier.
+  final String cadastralId;
+  final Ares area;
+  final String outline;
+}
+
+/// Throws FormatException for a file without a parcel border in PL-2000.
+ParcelBorder readParcelGml(String text, String fileName) {
+  final XmlDocument doc;
+  try {
+    doc = XmlDocument.parse(text.replaceFirst('\uFEFF', ''));
+  } on XmlException {
+    throw const FormatException('not XML');
+  }
+  for (final polygon in doc.descendantElements.where(
+    (e) => e.localName == 'Polygon',
+  )) {
+    final srs = [
+      polygon,
+      ...polygon.descendantElements,
+    ].map((e) => e.getAttribute('srsName')).nonNulls.firstOrNull;
+    final code = int.tryParse(
+      RegExp(r'21(7[6-9])$').firstMatch(srs ?? '')?[0] ?? '',
+    );
+    final list = polygon.descendantElements
+        .where((e) => e.localName == 'posList')
+        .firstOrNull;
+    if (code == null || list == null) continue;
+    final n = list.innerText
+        .trim()
+        .split(RegExp(r'\s+'))
+        .map(double.tryParse)
+        .toList();
+    if (n.length < 6 || n.length.isOdd || n.contains(null)) continue;
+    final zone = code - 2171;
+    // the easting starts with the number of the zone, whichever comes first
+    final swap = n[0]! ~/ 1000000 != zone;
+    final flat = [
+      for (var i = 0; i < n.length; i += 2)
+        (n[swap ? i + 1 : i]!, n[swap ? i : i + 1]!),
+    ];
+    if (flat.any((p) => p.$1 ~/ 1000000 != zone)) continue;
+    final ring = [for (final p in flat) fromPuwg2000(p.$1, p.$2, zone)];
+    if (!ring.every(_inPoland)) continue;
+    // flat coordinates are metres, so the area is exact
+    final (x0, y0) = flat.first;
+    var twice = 0.0;
+    for (var i = 0, j = flat.length - 1; i < flat.length; j = i++) {
+      twice +=
+          (flat[j].$1 - x0) * (flat[i].$2 - y0) -
+          (flat[i].$1 - x0) * (flat[j].$2 - y0);
+    }
+    var name = fileName.replaceFirst(
+      RegExp(r'\.gml$', caseSensitive: false),
+      '',
+    );
+    // a slash cannot stand in the name of a file
+    name = name.replaceFirstMapped(
+      RegExp(r'^(\d{6}_\d\.\d{4}\.(?:AR_\d+\.)?\d+)[_-](\d+)$'),
+      (m) => '${m[1]}/${m[2]}',
+    );
+    final number = numberFromCadastralId(name);
+    return ParcelBorder(
+      number: number ?? name,
+      cadastralId: number == null ? '' : name,
+      area: (twice.abs() / 2 / 100).round(),
+      outline:
+          'MULTIPOLYGON(((${ring.map((p) => '${p.lon.toStringAsFixed(7)} ${p.lat.toStringAsFixed(7)}').join(', ')})))',
+    );
+  }
+  throw const FormatException('no parcel border');
 }

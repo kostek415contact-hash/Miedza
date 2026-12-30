@@ -61,7 +61,15 @@ class MorePage extends StatelessWidget {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: Text(t('nav.more'))),
+      appBar: AppBar(
+        title: Text(
+          t(
+            MediaQuery.sizeOf(context).width >= 800
+                ? 'nav.settings'
+                : 'nav.more',
+          ),
+        ),
+      ),
       body: PageBody(
         children: [
           if (farm.seesMoney)

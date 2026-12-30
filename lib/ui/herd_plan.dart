@@ -8,6 +8,7 @@ import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'animal_card.dart';
 import 'animal_pages.dart';
+import 'reports_page.dart';
 import 'farm_icons.dart';
 import 'stage.dart';
 import 'widgets.dart';
@@ -269,14 +270,145 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('herd.title'))),
-      bottomNavigationBar: FormFooter(
-        label: farm.can('animal_event') ? t('animal.add') : null,
-        onPressed: () => _push<void>(context, AnimalForm(farm: farm)),
-      ),
+      appBar: AppBar(title: Text(t('nav.barn')), actions: [_menu(context)]),
+      bottomNavigationBar: _footer(context),
       body: PageBody(children: _content(context)),
     ),
   );
+
+  /// Everything that is not the daily look at the barn.
+  Widget _menu(BuildContext context) {
+    final building =
+        farm.buildings.where((x) => x.id == _current).firstOrNull ??
+        farm.buildings.firstOrNull;
+    final species = building?.species ?? Species.cattle;
+    final waiting = waitingReports(farm).length;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: t('herd.menu'),
+      icon: const Icon(Icons.more_vert, size: 30),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        for (final (label, run) in <(String, VoidCallback)>[
+          (
+            t('herd.animal.add'),
+            () => _push<void>(
+              context,
+              AnimalDataForm(farm: farm, species: species),
+            ),
+          ),
+          if (farm.can('animal_event'))
+            (
+              t('animal.add'),
+              () => _push<void>(context, AnimalForm(farm: farm)),
+            ),
+          (
+            '${t('report.title')} · '
+                '${t('report.todo', {'count': waiting})}',
+            () => _push<void>(context, ReportsPage(farm: farm)),
+          ),
+          if (building != null)
+            (t('herd.filter.title'), () => _choose(context)),
+          if (farm.can('building')) ...[
+            if (building != null)
+              (t('herd.building.edit'), () => _edit(building, species)),
+            for (final s in Species.values)
+              ('+ ${t(buildingKind(s))}', () => _edit(null, s)),
+          ],
+          (
+            t('herd.register'),
+            () => _push<void>(context, AnimalsPage(farm: farm)),
+          ),
+        ])
+          PopupMenuItem(value: run, child: Text(label)),
+      ],
+    );
+  }
+
+  Future<void> _choose(BuildContext context) async {
+    final chosen = await showModalBottomSheet<_Filter>(
+      context: context,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(title: Text(t('herd.filter.title'))),
+          for (final f in _Filter.values)
+            ListTile(
+              title: Text(t('herd.filter.${f.name}')),
+              selected: _filter == f,
+              onTap: () => Navigator.pop(context, f),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null && mounted) setState(() => _filter = chosen);
+  }
+
+  /// What should be looked at: the animal, why, and where a tap leads.
+  List<(Animal?, String, String, bool)> _urgent() {
+    final limit = farm.today.add(const Duration(days: 14));
+    String day(DateTime d) => formatDate(d).substring(0, 5);
+    final out = <(Animal?, String, String, bool)>[];
+    for (final e in waitingReports(farm).take(2)) {
+      out.add((
+        null,
+        e.tag.isEmpty ? t('animal.${e.species.name}') : shortTag(e.tag),
+        t('herd.report_by', {'date': day(e.reportBy!)}),
+        true,
+      ));
+    }
+    for (final a in farm.animals) {
+      if (a.goneEvent.isNotEmpty) continue;
+      final next = breedingPlan(
+        a,
+        farm.today,
+        farm.herdDays(a.kind.species),
+      ).where((e) => !e.date.isAfter(limit)).firstOrNull;
+      if (next != null) {
+        out.add((
+          a,
+          shortTag(a.tag),
+          '${t('herd.next.${next.what}')} ${day(next.date)}',
+          true,
+        ));
+      } else if (a.tagState == TagState.lost) {
+        out.add((a, shortTag(a.tag), t('herd.no_tag'), false));
+      } else if (_sickNow.contains(a.id)) {
+        out.add((a, shortTag(a.tag), t('herd.filter.sick'), false));
+      }
+    }
+    return out;
+  }
+
+  /// One button: the animal typed or waiting, otherwise a new one.
+  Widget _footer(BuildContext context) {
+    final living = farm.animals.where((a) => a.goneEvent.isEmpty).toList();
+    final a =
+        living.where(_matches).firstOrNull ??
+        _urgent().map((u) => u.$1).nonNulls.firstOrNull;
+    return FormFooter(
+      back: Navigator.canPop(context),
+      label: a == null
+          ? t('herd.animal.add')
+          : a.name.isEmpty
+          ? t('herd.open_one', {'name': animalLabel(a)})
+          : t('barn.open', {'name': a.name, 'tag': shortTag(a.tag)}),
+      onPressed: () => a != null
+          ? _open(a)
+          : _push<void>(
+              context,
+              AnimalDataForm(
+                farm: farm,
+                species:
+                    farm.buildings
+                        .where((x) => x.id == _current)
+                        .firstOrNull
+                        ?.species ??
+                    farm.buildings.firstOrNull?.species ??
+                    Species.cattle,
+              ),
+            ),
+    );
+  }
 
   List<Widget> _content(BuildContext context) {
     final buildings = farm.buildings;
@@ -324,24 +456,16 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           a,
     ];
     final hits = living.where(_matches).toList();
-    final free = b.places.fold<int>(0, (int sum, p) {
-      final left =
-          b.capacity(p) -
-          here.where((a) => a.place == p).fold<int>(0, (n, a) => n + a.count);
-      return left > 0 ? sum + left : sum;
-    });
-    final visible = [...here, ...unplaced];
-    int counted(_Filter f) {
-      final kept = _filter;
-      _filter = f;
-      final n = visible.where(_passes).length;
-      _filter = kept;
-      return n;
-    }
+    final urgent = _urgent();
+    final pressing = {
+      for (final u in urgent)
+        if (u.$4 && u.$1 != null) u.$1!.id,
+    };
 
     Widget token(Animal a) => _Token(
       animal: a,
       sick: _sick(a),
+      pressing: pressing.contains(a.id),
       highlighted: a.id == _shown || a.id == _moving || _matches(a),
       dimmed: hits.isNotEmpty
           ? !_matches(a)
@@ -387,23 +511,27 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             }
           },
           child: Container(
-            width: pen ? 164 : 82,
-            constraints: const BoxConstraints(minHeight: 96),
-            padding: const EdgeInsets.all(3),
+            width: pen ? 172 : 82,
+            constraints: const BoxConstraints(minHeight: 110),
+            // a taken stall is only the animal itself
+            padding: EdgeInsets.all(pen || inside.isEmpty ? 3 : 0),
             decoration: BoxDecoration(
               color: over.isNotEmpty ? colors.secondaryContainer : null,
-              border: Border.all(
-                color: room ? colors.tertiary : colors.outlineVariant,
-                width: room ? 3 : 1.5,
-              ),
-              borderRadius: BorderRadius.circular(10),
+              border: room || pen || inside.isEmpty
+                  ? Border.all(
+                      color: room ? colors.tertiary : colors.outlineVariant,
+                      width: room ? 3 : 1.5,
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: [
-                Text(label, style: Theme.of(context).textTheme.labelSmall),
+                if (pen)
+                  Text(label, style: Theme.of(context).textTheme.labelSmall),
                 if (inside.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.only(top: 28),
                     child: Column(
                       children: [
                         Icon(Icons.add, color: colors.onSurfaceVariant),
@@ -423,33 +551,151 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       );
     }
 
-    Widget section(String title, List<Widget> places) => Padding(
+    Widget section(String? title, List<Widget> places) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 4),
-          Wrap(spacing: 6, runSpacing: 6, children: places),
+          if (title != null) ...[
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+          ],
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: places,
+          ),
         ],
       ),
     );
 
-    final gone = [
-      for (final a in all)
-        if (a.goneEvent.isNotEmpty) a,
-    ];
-    final events = {for (final e in farm.animalEvents) e.id: e};
-    final soon = (farm.herdDates..sort((a, b) => a.date.compareTo(b.date)))
-        .take(5)
-        .toList();
-
+    final colors = Theme.of(context).colorScheme;
     return [
+      if (buildings.length > 1) ...[
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final x in buildings)
+              ChoiceChip(
+                label: Text(x.name),
+                selected: x.id == b.id,
+                onSelected: (_) => setState(() => _current = x.id),
+              ),
+          ],
+        ),
+        gap,
+      ],
+      if (_filter != _Filter.all) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: InputChip(
+            label: Text(t('herd.filter.${_filter.name}')),
+            onDeleted: () => setState(() => _filter = _Filter.all),
+          ),
+        ),
+        gap,
+      ],
+      if (_moving != null) ...[Text(t('herd.tip.moving')), gap],
+      for (var r = 0; r < b.rows; r++) ...[
+        if (r > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              t('herd.aisle'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          ),
+        section(null, [
+          for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
+        ]),
+      ],
+      if (b.crates > 0)
+        section(t('herd.crates'), [
+          for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
+        ]),
+      if (b.pens > 0)
+        section(t('herd.pens'), [
+          for (var i = 0; i < b.pens; i++)
+            place(
+              'p$i',
+              '${placeLabel('p$i')} · '
+                  '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
+                  '/${b.capacity('p$i')}',
+            ),
+        ]),
+      if (unplaced.isNotEmpty)
+        section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
+      if (urgent.isNotEmpty) ...[
+        Text(
+          t('barn.urgent'),
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: colors.tertiary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (a, name, why, hot) in urgent.take(6))
+              SizedBox(
+                width: 164,
+                child: Material(
+                  color: hot ? colors.tertiary : colors.surface,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: colors.tertiary, width: 2),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => a != null
+                        ? _open(a)
+                        : _push<void>(context, ReportsPage(farm: farm)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: hot ? colors.onTertiary : null,
+                            ),
+                          ),
+                          Text(
+                            why,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: hot ? colors.onTertiary : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        gap,
+      ],
       TextField(
         controller: _query,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         decoration: InputDecoration(
-          labelText: t('herd.search'),
+          hintText: t(
+            b.species == Species.cattle ? 'barn.number' : 'herd.search',
+          ),
           prefixIcon: const Icon(Icons.search),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
         ),
         onChanged: (_) => setState(() {
           _shown = null;
@@ -477,156 +723,6 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         ),
       if (_query.text.trim().isNotEmpty && hits.isEmpty)
         Text(t('herd.search.none')),
-      gap,
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final x in buildings)
-            ChoiceChip(
-              label: Text(x.name),
-              selected: x.id == b.id,
-              onSelected: (_) => setState(() => _current = x.id),
-            ),
-        ],
-      ),
-      gap,
-      for (final a in here)
-        for (final e in breedingPlan(a, farm.today, farm.herdDays(b.species)))
-          if ((e.what == 'farrow' || e.what == 'calving') &&
-              !e.date.isAfter(addDays(farm.today, 14)))
-            Card(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
-              child: ListTile(
-                title: Text(
-                  '${animalLabel(a)}: ${t('herd.next.${e.what}')} '
-                  '${formatDate(e.date)}',
-                ),
-                trailing: !farm.can('animal')
-                    ? null
-                    : OutlinedButton(
-                        onPressed: () => setState(() => _moving = a.id),
-                        child: Text(t('herd.move')),
-                      ),
-              ),
-            ),
-      Text(t(_moving == null ? 'herd.tip' : 'herd.tip.moving')),
-      gap,
-      for (var r = 0; r < b.rows; r++)
-        section(t('herd.row', {'row': 'ABCDEF'[r]}), [
-          for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
-        ]),
-      if (b.crates > 0)
-        section(t('herd.crates'), [
-          for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
-        ]),
-      if (b.pens > 0)
-        section(t('herd.pens'), [
-          for (var i = 0; i < b.pens; i++)
-            place(
-              'p$i',
-              '${placeLabel('p$i')} · '
-                  '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
-                  '/${b.capacity('p$i')}',
-            ),
-        ]),
-      if (unplaced.isNotEmpty)
-        section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
-      gap,
-      add,
-      gap,
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final f in _Filter.values)
-            ChoiceChip(
-              label: Text(
-                '${t('herd.filter.${f.name}')} '
-                '${f == _Filter.free ? free : counted(f)}',
-              ),
-              selected: _filter == f,
-              onSelected: (_) => setState(() => _filter = f),
-            ),
-        ],
-      ),
-      gap,
-      Row(
-        children: [
-          Expanded(
-            child: !(widget.farm.can('building'))
-                ? const SizedBox()
-                : OutlinedButton(
-                    onPressed: () => _edit(b, b.species),
-                    child: Text(t('herd.building.edit')),
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FilledButton(
-              onPressed: () => _push<void>(
-                context,
-                AnimalDataForm(farm: farm, species: b.species),
-              ),
-              child: Text(t('herd.animal.add')),
-            ),
-          ),
-        ],
-      ),
-      gap,
-      if (soon.isNotEmpty) ...[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  t('herd.soon'),
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                for (final d in soon)
-                  Text('${formatDate(d.date)} · ${t(d.key, d.args)}'),
-              ],
-            ),
-          ),
-        ),
-      ],
-      if (gone.isNotEmpty) ...[
-        gap,
-        Text(t('herd.gone'), style: Theme.of(context).textTheme.titleSmall),
-        for (final a in gone)
-          if (events[a.goneEvent] case final e?)
-            Card(
-              child: ListTile(
-                title: Text('${animalLabel(a)} · ${a.tag}'),
-                subtitle: Text(
-                  [
-                    '${t('animal.kind.${e.kind.name}')} ${formatDate(e.date)}',
-                    if (e.note.isNotEmpty) e.note,
-                    e.reported != null
-                        ? t('herd.reported')
-                        : t('animal.by', {'date': formatDate(e.reportBy!)}),
-                  ].join('\n'),
-                ),
-                trailing: !(widget.farm.mayRemove('animal'))
-                    ? null
-                    : IconButton(
-                        tooltip: t('herd.undo'),
-                        icon: const Icon(Icons.undo),
-                        onPressed: () async {
-                          final yes = await confirm(
-                            context,
-                            t('herd.undo'),
-                            t('herd.undo.question'),
-                            t('herd.undo'),
-                          );
-                          if (yes) farm.returnAnimal(a);
-                        },
-                      ),
-              ),
-            ),
-      ],
     ];
   }
 }
@@ -636,13 +732,14 @@ class _Token extends StatefulWidget {
   const _Token({
     required this.animal,
     required this.sick,
+    required this.pressing,
     required this.highlighted,
     required this.dimmed,
     required this.onTap,
   });
 
   final Animal animal;
-  final bool sick, highlighted, dimmed;
+  final bool sick, pressing, highlighted, dimmed;
   final VoidCallback onTap;
 
   @override
@@ -661,51 +758,45 @@ class _TokenState extends State<_Token> {
     final colors = Theme.of(context).colorScheme;
     final lost =
         animal.tagState == TagState.lost || animal.tagState == TagState.ordered;
+    final ink = widget.pressing ? colors.onTertiary : colors.onSurface;
     final box = Container(
-      width: 74,
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+      width: 82,
+      height: 110,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: sick
+        color: widget.pressing
+            ? colors.tertiary
+            : sick
             ? colors.errorContainer
-            : lost
-            ? colors.tertiaryContainer
-            : colors.secondaryContainer,
+            : colors.surface,
         border: Border.all(
-          color: highlighted
+          color: highlighted || lost
               ? colors.tertiary
               : _hover
               ? colors.primary
-              : colors.outline,
+              : colors.onSurface,
           width: highlighted
               ? 4
-              : _hover
-              ? 2
-              : 1,
+              : _hover || lost
+              ? 3
+              : 2,
         ),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          FarmIcon(speciesIcon(animal.kind.species), color: colors.onSurface),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (sick)
-                Icon(Icons.medical_services, size: 14, color: colors.error),
-              if (lost)
-                Icon(Icons.priority_high, size: 14, color: colors.tertiary),
-              Flexible(
-                child: Text(
-                  animal.kind.group
-                      ? t('herd.heads', {'count': animal.count})
-                      : shortTag(animal.tag),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+          Text(
+            animal.kind.group
+                ? t('herd.heads', {'count': animal.count})
+                : shortTag(animal.tag),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: ink,
+            ),
           ),
           Text(
             animal.name.isNotEmpty
@@ -713,8 +804,10 @@ class _TokenState extends State<_Token> {
                 : t('herd.kind.${animal.kind.name}'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
           ),
+          if (sick) Icon(Icons.medical_services, size: 16, color: ink),
+          if (lost) Icon(Icons.priority_high, size: 16, color: ink),
         ],
       ),
     );

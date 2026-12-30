@@ -7,6 +7,7 @@ import '../data/xlsx.dart';
 import '../domain/field_list.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
+import 'field_list_place.dart';
 import 'stage.dart';
 import 'widgets.dart';
 
@@ -55,7 +56,20 @@ class FieldListPage extends StatelessWidget {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(t('list.done', {'count': added}))));
-    Navigator.pop(context);
+    final numbers = {for (final r in rows) r.number};
+    // at once: fetch the borders and mark where every crop grows
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => FieldListPlacePage(
+          farm: farm,
+          parcelIds: {
+            for (final p in farm.parcels)
+              if (numbers.contains(p.number)) p.id,
+          },
+        ),
+      ),
+    );
   }
 
   @override

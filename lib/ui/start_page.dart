@@ -39,6 +39,7 @@ class StartPage extends StatelessWidget {
       body: SafeArea(
         child: _beside(
           context,
+          say,
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
@@ -126,31 +127,113 @@ class StartPage extends StatelessWidget {
     );
   }
 
-  /// The drawing of the fields next to the menu of a wide screen.
-  Widget _beside(BuildContext context, Widget main) => LayoutBuilder(
-    builder: (context, size) {
-      if (size.maxWidth < 900 || !FieldMap.possible(farm)) return main;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(width: 440, child: main),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 14, 14, 2),
-              child: FieldMap(
-                farm: farm,
-                height: double.infinity,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(builder: (_) => MapPage(farm: farm)),
+  /// The layout of a wide screen: what waits, big buttons and the fields.
+  Widget _beside(BuildContext context, bool say, Widget narrow) =>
+      LayoutBuilder(
+        builder: (context, size) {
+          if (size.maxWidth < 900) return narrow;
+          const title = TextStyle(fontSize: 30, fontWeight: FontWeight.w800);
+          final works = [
+            for (final (icon, label, value, _) in _wheel)
+              if (mayEnter(farm, value)) (icon, label, value),
+            if (mayEnter(farm, 'paper')) ('receipt', 'start.paper', 'paper'),
+          ];
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 440,
+                child: ListView(
+                  padding: const EdgeInsets.all(18),
+                  children: [
+                    Text(t('start.title'), style: title),
+                    const SizedBox(height: 8),
+                    _Today(farm: farm, cards: true),
+                    for (var i = 0; i < works.length; i += 2) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          for (var j = i; j < i + 2; j++) ...[
+                            if (j > i) const SizedBox(width: 8),
+                            Expanded(
+                              child: j >= works.length
+                                  ? const SizedBox()
+                                  : OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        minimumSize: const Size.fromHeight(64),
+                                      ),
+                                      onPressed: () =>
+                                          openEntry(context, farm, works[j].$3),
+                                      icon: FarmIcon(works[j].$1, size: 28),
+                                      label: Text(t(works[j].$2)),
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                    if (say) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(64),
+                        ),
+                        onPressed: () => _say(context),
+                        icon: const FarmIcon('mic', size: 30),
+                        label: Text(t('start.say_long')),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-          ),
-        ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 18, 18, 18),
+                  child: !FieldMap.possible(farm)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t('fields.title'), style: title),
+                            const SizedBox(height: 8),
+                            Text(t('start.draw')),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => MapPage(farm: farm),
+                                ),
+                              ),
+                              icon: const FarmIcon('map', size: 26),
+                              label: Text(t('map.title')),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(t('fields.title'), style: title),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: FieldMap(
+                                farm: farm,
+                                height: double.infinity,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => MapPage(farm: farm),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          );
+        },
       );
-    },
-  );
 
   Future<void> _say(BuildContext context) async {
     final said = await showModalBottomSheet<(Object, String)>(
@@ -177,9 +260,12 @@ class StartPage extends StatelessWidget {
 
 /// Up to three urgent things in one card.
 class _Today extends StatelessWidget {
-  const _Today({required this.farm});
+  const _Today({required this.farm, this.cards = false});
 
   final Farm farm;
+
+  /// One card for each thing, as on the computer.
+  final bool cards;
 
   @override
   Widget build(BuildContext context) {
@@ -199,92 +285,117 @@ class _Today extends StatelessWidget {
       String text,
       String? under,
       VoidCallback onTap, {
-      Color? color,
-    }) => InkWell(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
-        ),
-        child: Row(
-          children: [
-            icon,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    text,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                  if (under != null)
+      bool urgent = false,
+    }) {
+      final color = urgent ? colors.tertiary : null;
+      final content = InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: cards
+              ? null
+              : BoxDecoration(
+                  border: Border(top: BorderSide(color: colors.outlineVariant)),
+                ),
+          child: Row(
+            children: [
+              icon,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      under,
-                      style: TextStyle(color: colors.onSurfaceVariant),
+                      text,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
-                ],
+                    if (under != null)
+                      Text(
+                        under,
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
+              const Icon(Icons.chevron_right),
+            ],
+          ),
         ),
-      ),
+      );
+      if (!cards) return content;
+      return Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        clipBehavior: Clip.antiAlias,
+        shape: urgent
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.tertiary, width: 3),
+              )
+            : null,
+        child: content,
+      );
+    }
+
+    final heading = Text(
+      tasks.isEmpty
+          ? t('start.nothing')
+          : t('start.today', {'count': tasks.length}),
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
     );
-    final empty = farm.parcels.isEmpty && farm.can('parcel');
+    final rows = [
+      if (farm.parcels.isEmpty && farm.can('parcel'))
+        row(
+          const FarmIcon('map', size: 28),
+          t('start.first'),
+          null,
+          () => open(ParcelForm(farm: farm)),
+        ),
+      for (final task in tasks.take(3))
+        row(
+          Icon(
+            task.date.isBefore(today)
+                ? Icons.warning_amber
+                : task.work
+                ? Icons.agriculture
+                : Icons.notifications_active_outlined,
+            color: task.date.isBefore(today) ? colors.tertiary : null,
+          ),
+          task.text,
+          formatDate(task.date),
+          () => open(
+            task.work
+                ? WorkPage(farm: farm, cropId: task.cropId)
+                : DeadlinesPage(farm: farm),
+          ),
+          // due within three days counts as urgent
+          urgent: task.date.difference(today).inDays <= 3,
+        ),
+      row(
+        const Icon(Icons.event),
+        t('start.more'),
+        null,
+        () => open(DeadlinesPage(farm: farm)),
+      ),
+    ];
+    if (cards) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [heading, const SizedBox(height: 8), ...rows],
+      );
+    }
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Text(
-              tasks.isEmpty
-                  ? t('start.nothing')
-                  : t('start.today', {'count': tasks.length}),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
-            ),
-          ),
-          if (empty)
-            row(
-              const FarmIcon('map', size: 28),
-              t('start.first'),
-              null,
-              () => open(ParcelForm(farm: farm)),
-            ),
-          for (final task in tasks.take(3))
-            row(
-              Icon(
-                task.date.isBefore(today)
-                    ? Icons.warning_amber
-                    : task.work
-                    ? Icons.agriculture
-                    : Icons.notifications_active_outlined,
-                color: task.date.isBefore(today) ? colors.tertiary : null,
-              ),
-              task.text,
-              formatDate(task.date),
-              () => open(
-                task.work
-                    ? WorkPage(farm: farm, cropId: task.cropId)
-                    : DeadlinesPage(farm: farm),
-              ),
-              color: task.date.isBefore(today) ? colors.tertiary : null,
-            ),
-          row(
-            const Icon(Icons.event),
-            t('start.more'),
-            null,
-            () => open(DeadlinesPage(farm: farm)),
-          ),
+          Padding(padding: const EdgeInsets.all(14), child: heading),
+          ...rows,
         ],
       ),
     );

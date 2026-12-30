@@ -46,6 +46,22 @@ void main() {
     expect(() => readApplicationGml('%PDF'), throwsFormatException);
   });
 
+  test('the border of one parcel in PL-2000', () {
+    const xml =
+        '<a xmlns:gml="http://www.opengis.net/gml">'
+        '<gml:Polygon srsName="EPSG:2177"><gml:exterior><gml:LinearRing>'
+        '<gml:posList>5863000 6446000 5863000 6446100 5863100 6446100 '
+        '5863100 6446000 5863000 6446000</gml:posList>'
+        '</gml:LinearRing></gml:exterior></gml:Polygon></a>';
+    final b = readParcelGml(xml, '302807_2.0026.213_1.gml');
+    expect((b.number, b.cadastralId), ('213/1', '302807_2.0026.213/1'));
+    expect(b.area, 100);
+    final p = fromPuwg2000(6500000, 5863000, 6);
+    expect(p.lon, closeTo(18, 1e-9));
+    expect(p.lat, closeTo(52.9, 0.1));
+    expect(() => readParcelGml('<a/>', 'x.gml'), throwsFormatException);
+  });
+
   testWidgets('import adds a parcel and a crop once', (tester) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;
@@ -65,6 +81,7 @@ void main() {
     }
     expect(farm.parcels.single.number, 'A');
     expect(farm.crops.single.name, 'Gryka');
+    expect(farm.crops.single.shape, declared.single.outline);
     expect(
       farm.declarations.where((d) => d.schemes.isNotEmpty),
       <Declaration>[],

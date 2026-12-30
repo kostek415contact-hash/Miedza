@@ -52,6 +52,7 @@ class FertilisationForm extends StatefulWidget {
 
 class _FertilisationFormState extends State<FertilisationForm> {
   final _form = GlobalKey<FormState>();
+  final _extra = ExpansibleController();
   late final e = widget.entry;
   late final List<Fertilisation> _known = widget.farm.fertilisations;
   late final List<Crop> _crops = [
@@ -205,7 +206,8 @@ class _FertilisationFormState extends State<FertilisationForm> {
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    // a mistake may sit under the folded fields
+    if (!_form.currentState!.validate()) return _extra.expand();
     final crops = _picked;
     Fertilisation record(Crop crop, int area) => Fertilisation(
       id: e?.id ?? Store.newId(),
@@ -286,7 +288,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
     final area = _total;
     final perHa = dose == null ? null : _type.perHa(dose, content);
     return Scaffold(
-      appBar: AppBar(title: Text(t(e == null ? 'fert.add' : 'fert.edit'))),
+      appBar: AppBar(title: Text(t(e == null ? 'fert.page' : 'fert.edit'))),
       bottomNavigationBar: FormFooter(
         label: _crops.isNotEmpty && widget.farm.can('fertilisation')
             ? t('fert.save')
@@ -451,37 +453,6 @@ class _FertilisationFormState extends State<FertilisationForm> {
                     : t('fert.no_nutrient'),
               ),
               gap,
-              Text(t('fert.others.${_type.name}')),
-              for (var i = 0; i < Nutrient.values.length; i += 3)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Row(
-                    children: [
-                      for (var j = i; j < i + 3; j++) ...[
-                        if (j > i) const SizedBox(width: 8),
-                        Expanded(
-                          child: j >= Nutrient.values.length
-                              ? const SizedBox()
-                              : TextFormField(
-                                  controller: _others[Nutrient.values[j]],
-                                  keyboardType: decimalKeyboard,
-                                  inputFormatters: decimalInput,
-                                  decoration: InputDecoration(
-                                    labelText: Nutrient.values[j].formula,
-                                  ),
-                                  onChanged: (_) => setState(() {}),
-                                ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 4),
-              Text(
-                t('fert.check_label'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              gap,
               if (_picked.length > 1)
                 Text(
                   t('multi.area', {
@@ -504,14 +475,6 @@ class _FertilisationFormState extends State<FertilisationForm> {
                         : null;
                   },
                 ),
-              if (_type.natural) ...[
-                gap,
-                DateField(
-                  label: t('fert.ploughed_on'),
-                  value: _ploughedOn,
-                  onChanged: (d) => setState(() => _ploughedOn = d),
-                ),
-              ],
               gap,
               if (perHa != null) ...[
                 Text(
@@ -536,6 +499,53 @@ class _FertilisationFormState extends State<FertilisationForm> {
                     }),
                   ),
               ],
+              gap,
+              MoreData(
+                controller: _extra,
+                open: e != null,
+                children: [
+                  Text(t('fert.others.${_type.name}')),
+                  for (var i = 0; i < Nutrient.values.length; i += 3)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          for (var j = i; j < i + 3; j++) ...[
+                            if (j > i) const SizedBox(width: 8),
+                            Expanded(
+                              child: j >= Nutrient.values.length
+                                  ? const SizedBox()
+                                  : TextFormField(
+                                      controller: _others[Nutrient.values[j]],
+                                      keyboardType: decimalKeyboard,
+                                      inputFormatters: decimalInput,
+                                      decoration: InputDecoration(
+                                        labelText: Nutrient.values[j].formula,
+                                      ),
+                                      onChanged: (_) => setState(() {}),
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t('fert.check_label'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  gap,
+                  if (_type.natural) ...[
+                    gap,
+                    DateField(
+                      label: t('fert.ploughed_on'),
+                      value: _ploughedOn,
+                      onChanged: (d) => setState(() => _ploughedOn = d),
+                    ),
+                  ],
+                  gap,
+                ],
+              ),
               if (e != null && widget.farm.mayRemove('fertilisation')) ...[
                 gap,
                 OutlinedButton(

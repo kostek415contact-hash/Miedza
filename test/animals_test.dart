@@ -104,6 +104,8 @@ void main() {
     await tester.pumpWidget(MiedzaApp(farm: farm));
     await tester.tap(find.text('Obora'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Więcej w oborze'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dodaj zdarzenie'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'PL005123456789');
@@ -111,7 +113,8 @@ void main() {
     await tester.tap(find.text('Zapisz'));
     await tester.pumpAndSettle();
     expect(farm.animalEvents.single.tag, 'PL005123456789');
-    await tester.ensureVisible(find.text('Zgłoszenia · Do zrobienia: 1'));
+    await tester.tap(find.byTooltip('Więcej w oborze'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Zgłoszenia · Do zrobienia: 1'));
     await tester.pumpAndSettle();
     expect(find.text('Pokaż dane do zgłoszenia'), findsOneWidget);

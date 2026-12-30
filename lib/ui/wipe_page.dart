@@ -2,15 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/server_api.dart';
 import '../data/sync.dart';
+import '../data/sync_status.dart';
 import '../l10n/strings.dart';
+import 'herd_plan.dart' show foldText;
+import 'sync_page.dart';
 import 'widgets.dart';
 
 /// Empties the database. With a server account: the server and every device,
 /// after its password. Without one: this device, after typing a word.
 class WipePage extends StatefulWidget {
-  const WipePage({super.key, required this.sync});
+  const WipePage({super.key, required this.status});
 
-  final Sync sync;
+  final SyncStatus status;
 
   @override
   State<WipePage> createState() => _WipePageState();
@@ -21,7 +24,17 @@ class _WipePageState extends State<WipePage> {
   var _busy = false;
   String? _message;
 
-  late final bool _server = widget.sync.loggedIn;
+  Sync get _sync => widget.status.sync;
+
+  bool get _server => _sync.loggedIn;
+
+  Future<void> _logIn() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => SyncPage(status: widget.status)),
+    );
+    if (mounted) setState(_input.clear);
+  }
 
   @override
   void dispose() {
@@ -31,7 +44,7 @@ class _WipePageState extends State<WipePage> {
 
   bool get _ready => _server
       ? _input.text.isNotEmpty
-      : _input.text.trim().toUpperCase() == t('wipe.word');
+      : foldText(_input.text) == foldText(t('wipe.word'));
 
   Future<void> _wipe() async {
     if (!await confirm(
@@ -49,9 +62,9 @@ class _WipePageState extends State<WipePage> {
     });
     try {
       if (_server) {
-        await widget.sync.wipe(_input.text);
+        await _sync.wipe(_input.text);
       } else {
-        widget.sync.farm.wipe();
+        _sync.farm.wipe();
       }
       _input.clear();
       _message = t('wipe.done');
@@ -80,6 +93,14 @@ class _WipePageState extends State<WipePage> {
         children: [
           Text(t(_server ? 'wipe.about.server' : 'wipe.about.device')),
           gap,
+          if (!_server) ...[
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _logIn,
+              icon: const Icon(Icons.login),
+              label: Text(t('wipe.log_in')),
+            ),
+            gap,
+          ],
           TextField(
             controller: _input,
             enabled: !_busy,
