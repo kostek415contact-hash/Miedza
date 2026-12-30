@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.61.0
+
+- Pola: nowy przycisk „Uprawy z ARiMR” pobiera zadeklarowane uprawy z Twoich działek (od 2025 r.) razem z obrysami i powierzchnią z publicznej mapy agencji. Uprawom, które już są w aplikacji, poprawia obrys.
+
 ## 0.60.0
 
 - Klasa ziemi przy działce: pobierana z rejestru gruntów (GUGiK) albo wpisana ręcznie; po imporcie wniosku uzupełnia się sama.

@@ -10,6 +10,8 @@
 
 ## Do zrobienia
 
+- Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Do zrobienia: powierzchnia kwalifikowana (MKO) i elementy krajobrazu z usług LPIS.
+
 W tej kolejności:
 
 1. [x] Serwer w aplikacji: panel, aktualizacje, Proxmox, serwer na komputerze, parowanie QR (0.41.0). Do sprawdzenia na prawdziwym Proxmoxie, komputerze i telefonie.

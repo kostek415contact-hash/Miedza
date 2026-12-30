@@ -1,0 +1,81 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:miedza/data/agency_crops.dart';
+import 'package:miedza/domain/declared_crops.dart';
+import 'package:miedza/domain/geo.dart';
+import 'package:miedza/domain/models.dart';
+
+/// A square of [side] metres in EPSG:2180, the last point repeating the first.
+List<List<double>> square(double east, double north, double side) => [
+  [east, north],
+  [east + side, north],
+  [east + side, north + side],
+  [east, north + side],
+  [east, north],
+];
+
+String answer(List<(String, String, List<List<double>>)> crops) => jsonEncode({
+  'type': 'FeatureCollection',
+  'features': [
+    for (final (i, (plant, pow, ring)) in crops.indexed)
+      {
+        'id': 'uprawy.$i',
+        'geometry': {
+          'type': 'Polygon',
+          'coordinates': [ring],
+        },
+        'properties': {'roslina': plant, 'pow': pow},
+      },
+  ],
+});
+
+void main() {
+  final crops = readAgencyCrops(
+    answer([
+      ('pszenica zwyczajna ozima', '1.00 ha', square(500000, 500000, 100)),
+      // the neighbour, sharing the eastern border
+      ('rzepak ozimy', '1.00 ha', square(500100, 500000, 100)),
+    ]),
+  );
+  Parcel parcel(int area) => Parcel(
+    id: 'p',
+    number: '1',
+    area: area,
+    outline: outlineText(
+      readAgencyCrops(answer([('', '', square(500000, 500000, 100))]))
+          .single
+          .rings,
+    ),
+  );
+
+  test('takes the crops of the farm and leaves the neighbour', () {
+    final own = ownCrops(crops, [parcel(100)]);
+    expect(own, hasLength(1));
+    expect(own.single.crop.area, 100);
+    expect(own.single.parts.single.parcelId, 'p');
+    expect(own.single.parts.single.area, 100);
+  });
+
+  test('never takes more of a parcel than it has', () {
+    expect(ownCrops(crops, [parcel(99)]).single.parts.single.area, 99);
+  });
+
+  test('names a plant as the catalog does', () {
+    expect(agencyCropName('pszenica zwyczajna ozima'), 'Pszenica ozima');
+    String translate(String key) => key == 'crops.maize' ? 'Kukurydza' : key;
+    expect(catalogKey('Kukurydza na kiszonkę', translate), 'crops.maize');
+  });
+
+  test('asks in degrees and wants metres back', () {
+    final q = agencyCropsQuery(parseOutline(parcel(100).outline), 2026);
+    expect(q.path, '/geoserver/gsa_public/uprawy_2026/wfs');
+    expect(q.queryParameters['srsName'], endsWith('2180'));
+    expect(q.queryParameters['bbox'], endsWith('EPSG:4326'));
+  });
+
+  test('refuses an answer which is not the data', () {
+    expect(() => readAgencyCrops('<html/>'), throwsFormatException);
+    expect(() => readAgencyCrops('{}'), throwsFormatException);
+  });
+}
