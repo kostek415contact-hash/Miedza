@@ -35,7 +35,8 @@ class PlanField {
   final List<(String, Rings)> classes;
   final Map<int, String> history;
 
-  /// The edge one drives in over.
+  /// The two ends of the stretch of the edge one drives in over; it need not
+  /// be the whole side. Twice the same point is a narrow gate.
   final (GeoPoint, GeoPoint)? access;
 
   /// Crops an earlier plan of this season put here; they like to stay.
@@ -65,18 +66,21 @@ typedef FieldPlan = ({
   Map<String, Ares> idle,
 });
 
-/// How good the ground of a class is.
-double soilValue(String name) => switch (name) {
-  'RI' || 'RII' => 6,
-  'RIIIa' => 5.5,
-  'RIIIb' => 5,
-  'RIVa' => 4,
-  'RIVb' => 3,
-  'RV' => 2,
-  'RVI' => 1,
-  'RVIz' => 0.5,
-  _ => 3,
-};
+/// How good the ground of a class is. Meadows and pastures count like arable
+/// land of the same number.
+double soilValue(String name) =>
+    switch (name.replaceFirst(RegExp('^(R|Ł|Ps|Ls)'), '')) {
+      'I' || 'II' => 6,
+      'IIIa' => 5.5,
+      'III' || 'IIIb' => 5,
+      'IVa' => 4,
+      'IV' => 3.5,
+      'IVb' => 3,
+      'V' => 2,
+      'VI' => 1,
+      'VIz' => 0.5,
+      _ => 3,
+    };
 
 /// The ground a crop asks for to do well.
 double soilNeed(String crop) => switch (crop) {
@@ -95,6 +99,19 @@ double soilNeed(String crop) => switch (crop) {
 
 /// A parcel seen along its length: how much ground every metre of it holds and
 /// how good that is.
+/// Roughly when a crop leaves the field, as a month of the year.
+double harvestMonth(String crop) => switch (crop) {
+  'crops.grass' || 'crops.alfalfa' || 'crops.clover' => 5,
+  'crops.winter_barley' => 7,
+  'crops.winter_rape' => 7.3,
+  'crops.winter_rye' => 7.6,
+  'crops.winter_triticale' => 7.8,
+  'crops.potato' => 9,
+  'crops.maize' => 10,
+  'crops.sugar_beet' || 'crops.fodder_beet' => 10.5,
+  _ => 8,
+};
+
 /// A parcel seen across its cuts: how much ground every metre holds and how
 /// good that is. Every piece is a straight belt of it.
 class _Strip {
@@ -129,22 +146,13 @@ class _Strip {
     upTo = [0, for (final w in width) sum += w * scale];
   }
 
-  /// With a way in the cuts run away from its edge, so that every belt reaches
-  /// it. Without one the belts run along the parcel, unless the ground changes
-  /// clearly more the other way.
-  factory _Strip(PlanField field) {
+  /// The cuts always follow the sides of the parcel: across its length, which
+  /// gives short solid pieces, or [along] it, which gives long ones.
+  factory _Strip(PlanField field, {required bool along}) {
     final flat = Flat(field.ground.first.first);
-    if (field.access case (final a, final b)) {
-      final (ax, ay) = flat.toMetres(a);
-      final (bx, by) = flat.toMetres(b);
-      final d = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-      if (d > 0) {
-        return _Strip._(field, flat, ((bx - ax) / d, (by - ay) / d));
-      }
-    }
     // the box of the least area around the parcel, set on one of its edges
     var least = double.infinity;
-    var across = (1.0, 0.0);
+    var long = (0.0, 1.0);
     for (final ring in field.ground) {
       final corners = [for (final p in ring) flat.toMetres(p)];
       for (var i = 0, j = corners.length - 1; i < corners.length; j = i++) {
@@ -158,29 +166,18 @@ class _Strip {
           return all.reduce(max) - all.reduce(min);
         }
 
-        final long = reach(e.$1, e.$2), wide = reach(-e.$2, e.$1);
-        if (long * wide < least - 1) {
-          least = long * wide;
-          // towards the short side of the box
-          across = long > wide ? (-e.$2, e.$1) : e;
+        final one = reach(e.$1, e.$2), two = reach(-e.$2, e.$1);
+        if (one * two < least - 1) {
+          least = one * two;
+          long = one > two ? e : (-e.$2, e.$1);
         }
       }
     }
-    final along = _Strip._(field, flat, across);
-    final other = _Strip._(field, flat, (-across.$2, across.$1));
-    return other.spread > along.spread + 0.25 ? other : along;
-  }
-
-  /// How much the ground differs from belt to belt.
-  double get spread {
-    final whole = width.fold(0.0, (a, b) => a + b);
-    if (whole == 0) return 0;
-    var mean = 0.0, square = 0.0;
-    for (var i = 0; i < width.length; i++) {
-      mean += width[i] * value[i] / whole;
-      square += width[i] * value[i] * value[i] / whole;
+    // always the same way round, however the outline was drawn
+    if (long.$2 < 0 || (long.$2 == 0 && long.$1 < 0)) {
+      long = (-long.$1, -long.$2);
     }
-    return max(0, square - mean * mean);
+    return _Strip._(field, flat, along ? (long.$2, -long.$1) : long);
   }
 
   final PlanField field;
@@ -260,19 +257,126 @@ class _Strip {
     final outside = without(field.ground, [slab]);
     return outside.isEmpty ? field.ground : without(field.ground, outside);
   }
+
+  /// The stretch one drives in over, across and along the cuts.
+  ((double, double), (double, double))? get gate {
+    if (field.access case (final a, final b)) {
+      final [ends] = _turned([
+        [a, b],
+      ]);
+      return (ends.first, ends.last);
+    }
+    return null;
+  }
+
+  /// How thick a belt of so many ares comes out, in metres.
+  double thickness(double ares) {
+    final whole = width.fold(0.0, (a, b) => a + b);
+    return whole == 0 ? 0 : ares * 100 / (whole / width.length);
+  }
+
+  /// Small crops as short narrow strips at the end by the way in, the way
+  /// potatoes are planted: between the two halves when the parcel is shared
+  /// ([between] crops), else along the side away from the way in. Asked of a
+  /// parcel seen with its belts along it. Returns the shapes and the ground
+  /// left over.
+  (List<Rings>, Rings) corners(List<double> sizes, {required bool between}) {
+    final turned = _turned(field.ground);
+    final across = [for (final r in turned) ...r.map((p) => p.$1)];
+    final left = across.reduce(min), right = across.reduce(max);
+    final way = gate;
+    // s runs along the belts, t across them
+    final wayS = way == null ? left : (way.$1.$1 + way.$2.$1) / 2;
+    final wayT = way == null ? from : (way.$1.$2 + way.$2.$2) / 2;
+    final startS = wayS - left <= right - wayS;
+    final highT = wayT - from <= to - wayT;
+    final flatArea = areaOf(field.ground);
+    final scale = flatArea == 0 ? 0.0 : field.area / flatArea;
+    var rest = field.ground;
+    var reached = 0.0;
+    final shapes = <Rings>[];
+    for (final size in sizes) {
+      // about eight times as long as wide
+      final wide = max(3.0, min(sqrt(size * 100 / 8), (to - from) * 0.8));
+      final middle = at(field.area / 2) - wide / 2;
+      final t1 = between ? middle : (highT ? to - wide : from - 1);
+      final t2 = between ? middle + wide : (highT ? to + 1 : from + wide);
+      Rings slab(double deep) {
+        final s1 = startS ? left - 1 : right - deep;
+        final s2 = startS ? left + deep : right + 1;
+        return [
+          [_back(s1, t1), _back(s2, t1), _back(s2, t2), _back(s1, t2)],
+        ];
+      }
+
+      var low = reached, high = right - left;
+      var piece = <List<GeoPoint>>[];
+      for (var i = 0; i < 24; i++) {
+        final deep = (low + high) / 2;
+        final outside = without(rest, slab(deep));
+        piece = outside.isEmpty ? rest : without(rest, outside);
+        if (areaOf(piece) * scale < size) {
+          low = deep;
+        } else {
+          high = deep;
+        }
+      }
+      reached = low;
+      shapes.add(piece);
+      rest = without(rest, piece);
+    }
+    return (shapes, rest);
+  }
+
+  /// Puts what is harvested first nearest the way in, going outwards from it.
+  /// [start] is where the way in lies, in ares from the start of the parcel.
+  List<(String, double, double)> fromGate(
+    List<(String, double)> list,
+    double start,
+  ) {
+    final sorted = [...list]
+      ..sort((a, b) => harvestMonth(a.$1).compareTo(harvestMonth(b.$1)));
+    final first = sorted.firstOrNull?.$2 ?? 0;
+    double low = (start - first / 2).clamp(0.0, max(0.0, field.area - first));
+    var high = low;
+    var laid = <(String, double, double)>[];
+    for (final (crop, size) in sorted) {
+      final below = low, above = field.area - high;
+      // the side with room; of two, the one nearer to the way in
+      final up = above >= size - 0.5
+          ? below < size - 0.5 || high - start <= start - low
+          : below < size - 0.5 && above >= below;
+      // room left on both sides of what lies already is brought to one
+      final short = max(0.0, size - (up ? above : below));
+      final shift = up ? -short : short;
+      low += shift;
+      high += shift;
+      laid = [for (final (c, a, b) in laid) (c, a + shift, b + shift)];
+      if (up) {
+        laid.add((crop, high, high + size));
+        high += size;
+      } else {
+        low -= size;
+        laid.add((crop, low, low + size));
+      }
+    }
+    return laid..sort((a, b) => a.$2.compareTo(b.$2));
+  }
 }
 
-/// Lays [wanted] ares of every crop out over [fields] for [season]. No piece is
-/// smaller than [least]: a rest smaller than that goes with its neighbour.
+/// Lays [wanted] ares of every crop out over [fields] for [season]. A crop is
+/// not split into parts smaller than [least], but a wish smaller than that is
+/// kept as it is.
 FieldPlan planFields({
   required int season,
   required List<PlanField> fields,
   required Map<String, Ares> wanted,
   Ares least = 30,
+  bool along = true,
 }) {
   final strips = [
     for (final f in fields)
-      if (f.ground.isNotEmpty && f.area > 0) _Strip(f),
+      if (f.ground.isNotEmpty && f.area > 0) _Strip(f, along: along),
   ];
   // what is still free of every parcel, in ares from its start
   final free = {for (final s in strips) s: (0.0, s.field.area.toDouble())};
@@ -287,46 +391,77 @@ FieldPlan planFields({
       ).firstOrNull?.score.toDouble() ??
       0;
 
-  // the crops which ask the most pick first
-  final order = wanted.keys.toList()
-    ..sort((a, b) {
-      final need = soilNeed(b).compareTo(soilNeed(a));
-      return need != 0 ? need : wanted[b]!.compareTo(wanted[a]!);
-    });
-  for (final crop in order) {
-    var left = wanted[crop]!.toDouble();
-    while (left >= 1) {
-      (_Strip, double, double, double)? best;
+  // the best pair of a crop and a parcel is taken again and again, so that
+  // whole parcels go to one crop before any parcel is shared
+  final left = {
+    for (final e in wanted.entries)
+      if (e.value > 0) e.key: e.value.toDouble(),
+  };
+  while (true) {
+    (_Strip, String, double, double, double)? best;
+    for (final MapEntry(key: crop, value: wish) in left.entries) {
+      if (wish < 1) continue;
+      final smallest = min(least, wanted[crop]!).toDouble();
       for (final s in strips) {
         final (lo, hi) = free[s]!;
         final room = hi - lo;
         if (room < 1) continue;
-        // a small wish is met only by a whole small parcel
-        var take = min(left, room);
-        if (room - take < least) take = room;
-        if (take - left >= least) continue;
-        if (take < least && take < room) continue;
+        final near = max(min(least.toDouble(), room / 10), 0.5);
+        // the wish and the ground all but the same; a scrap left over joins
+        // the crop at the end, unless something small still takes it
+        final fits = (wish - room).abs() <= near && room >= smallest - 0.5;
+        var take = min(wish, room);
+        // the rest of a wish must not end up as a scrap elsewhere
+        if (!fits && wish - take > 0 && wish - take < least) {
+          take = wish - least;
+        }
+        if (take < smallest - 0.5 && take < room) continue;
+        final untouched = room >= s.field.area - 0.5;
         for (final (a, b) in [(lo, lo + take), (hi - take, hi)]) {
           final value = s.soil(a, b), need = soilNeed(crop);
           final score =
-              -30 * max(0.0, need - value) -
-              5 * max(0.0, value - need) +
-              rotation(s, crop) +
-              (s.field.before.contains(crop) ? 40 : 0) +
-              // whole fields, and as few pieces of a crop as can be
-              (take >= room - 0.5 ? 6 : 0) +
-              30 * min(1.0, take / wanted[crop]!);
-          if (best == null || score > best.$4) best = (s, a, b, score);
+              // a whole parcel first, then a crop in one piece
+              (fits ? (untouched ? 200.0 : 120.0) : 0) +
+              (!fits && wish <= room ? 40 : 0) +
+              60 * take / s.field.area +
+              take / 100 -
+              15 * max(0.0, need - value) -
+              3 * max(0.0, value - need) +
+              rotation(s, crop) / 2 +
+              (s.field.before.contains(crop) ? 40 : 0);
+          if (best == null || score > best.$5) best = (s, crop, a, b, score);
         }
       }
-      if (best == null) break;
-      final (s, a, b, _) = best;
-      final (lo, hi) = free[s]!;
-      free[s] = a == lo ? (b, hi) : (lo, a);
-      taken[s]!.add((crop, b - a));
-      left -= b - a;
     }
-    if (left >= 1) missing[crop] = left.round();
+    if (best == null) break;
+    final (s, crop, a, b, _) = best;
+    final (lo, hi) = free[s]!;
+    free[s] = a == lo ? (b, hi) : (lo, a);
+    taken[s]!.add((crop, b - a));
+    // what a whole parcel leaves of a wish, or gives above it, is let go
+    final over = left[crop]! - (b - a);
+    final gone =
+        b - a >= hi - lo - 0.5 &&
+        over.abs() <= min(least.toDouble(), (hi - lo) / 10);
+    left[crop] = gone && over < 1 ? 0 : over;
+  }
+  for (final e in left.entries) {
+    if (e.value >= 1) missing[e.key] = e.value.round();
+  }
+
+  // a scrap of a parcel joins a piece many times its size
+  for (final list in taken.entries) {
+    if (list.value.isEmpty) continue;
+    final rest = list.key.field.area - list.value.fold(0.0, (n, p) => n + p.$2);
+    var most = 0;
+    for (var i = 1; i < list.value.length; i++) {
+      if (list.value[i].$2 > list.value[most].$2) most = i;
+    }
+    final (crop, size) = list.value[most];
+    // only what nobody would leave unsown; wishes stay as given
+    if (rest > 0 && rest < min(5.0, size / 10 + 0.5)) {
+      list.value[most] = (crop, size + rest);
+    }
   }
 
   final pieces = <PlanPiece>[];
@@ -336,24 +471,80 @@ FieldPlan planFields({
     final rest = s.field.area - list.fold(0.0, (sum, p) => sum + p.$2);
     if (rest >= 1) idle[s.field.id] = rest.round();
     if (list.isEmpty) continue;
-    // better crops to the better end
-    final half = s.field.area / 2;
-    final rising = s.soil(0, half) <= s.soil(half, s.field.area.toDouble());
-    final lain = [...list]
-      ..sort(
-        (a, b) => (rising ? 1 : -1) * soilNeed(a.$1).compareTo(soilNeed(b.$1)),
+
+    // what would come out as a thread goes into a corner instead
+    var strip = s;
+    var belts = list;
+    final small = [
+      for (final p in list)
+        if (s.thickness(p.$2) < 10) p,
+    ];
+    if (small.isNotEmpty) {
+      // the corner is set out as for belts along the parcel
+      final (shapes, ground) = (along ? s : _Strip(s.field, along: true))
+          .corners([
+            for (final p in small) p.$2,
+          ], between: list.length - small.length > 1);
+      for (var i = 0; i < small.length; i++) {
+        final (crop, size) = small[i];
+        pieces.add(
+          PlanPiece(s.field.id, crop, size.round(), shapes[i], s.soil(0, size)),
+        );
+      }
+      belts = [
+        for (final p in list)
+          if (!small.contains(p)) p,
+      ];
+      final area = s.field.area - small.fold(0.0, (sum, p) => sum + p.$2);
+      if (belts.isEmpty || ground.isEmpty || area < 1) continue;
+      strip = _Strip._(
+        PlanField(
+          id: s.field.id,
+          area: area.round(),
+          ground: ground,
+          classes: s.field.classes,
+          access: s.field.access,
+        ),
+        s.flat,
+        s.u,
       );
-    var passed = 0.0;
-    for (final (crop, size) in lain) {
-      final a = passed;
-      passed += size;
+    }
+
+    final area = strip.field.area.toDouble();
+    final way = strip.gate;
+    var covers = false;
+    var at = 0.0;
+    if (way != null) {
+      final t1 = min(way.$1.$2, way.$2.$2), t2 = max(way.$1.$2, way.$2.$2);
+      final whole = strip.to - strip.from;
+      covers = min(t2, strip.to) - max(t1, strip.from) >= 0.8 * whole;
+      final middle = (t1 + t2) / 2;
+      for (var i = 0; i < strip.width.length; i++) {
+        if (strip.from + i < middle) at = strip.upTo[i + 1];
+      }
+    }
+    final List<(String, double, double)> laid;
+    if (way != null && !covers) {
+      laid = strip.fromGate(belts, at);
+    } else {
+      // better crops to the better end
+      final rising = strip.soil(0, area / 2) <= strip.soil(area / 2, area);
+      final lain = [...belts]
+        ..sort(
+          (a, b) =>
+              (rising ? 1 : -1) * soilNeed(a.$1).compareTo(soilNeed(b.$1)),
+        );
+      var passed = 0.0;
+      laid = [for (final (crop, size) in lain) (crop, passed, passed += size)];
+    }
+    for (final (crop, a, b) in laid) {
       pieces.add(
         PlanPiece(
           s.field.id,
           crop,
-          size.round(),
-          s.between(a, a + size),
-          s.soil(a, a + size),
+          (b - a).round(),
+          strip.between(a, b),
+          strip.soil(a, b),
         ),
       );
     }

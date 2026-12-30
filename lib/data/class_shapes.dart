@@ -13,18 +13,28 @@ import 'updater.dart';
 /// Degrees to a pixel: the scale at which the written names were learnt.
 const _step = 0.00000572;
 
-/// Ground around the parcel, so that the names of its fields are in sight.
-const _margin = 0.0015;
+/// The widest picture at the scale of the names.
+const _most = 2048 * _step;
+
+/// Ground around the parcel, up to about 400 m each way. A field of one class
+/// runs over many parcels and its name is written only once, often far from
+/// ours.
+double _margin(double extent, double least, double most) =>
+    ((_most - extent) / 2).clamp(least, most);
 
 /// What of the earth is asked for, and how many pixels.
 ({GeoBox box, int width, int height}) classPicture(List<List<GeoPoint>> rings) {
   final lats = [for (final r in rings) ...r.map((p) => p.lat)];
   final lons = [for (final r in rings) ...r.map((p) => p.lon)];
+  final west = lons.reduce(min), east = lons.reduce(max);
+  final south = lats.reduce(min), north = lats.reduce(max);
+  final x = _margin(east - west, 0.0015, 0.006);
+  final y = _margin(north - south, 0.00075, 0.004);
   final box = (
-    west: lons.reduce(min) - _margin,
-    south: lats.reduce(min) - _margin / 2,
-    east: lons.reduce(max) + _margin,
-    north: lats.reduce(max) + _margin / 2,
+    west: west - x,
+    south: south - y,
+    east: east + x,
+    north: north + y,
   );
   final wide = box.east - box.west, high = box.north - box.south;
   final step = max(_step, max(wide, high) / 2048);

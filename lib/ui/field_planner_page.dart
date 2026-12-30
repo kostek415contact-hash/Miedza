@@ -21,6 +21,10 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
   final _least = TextEditingController(text: formatHectares(30));
   FieldPlan? _plan;
   var _marking = false;
+  var _along = true;
+
+  /// The first end of a way in, waiting for the second.
+  (String, GeoPoint)? _first;
 
   List<Crop> _mains(int season) => [
     for (final c in farm.crops)
@@ -100,24 +104,21 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
         fields: _fields,
         wanted: wanted,
         least: parseHectares(_least.text) ?? 30,
+        along: _along,
       ),
     );
   }
 
-  /// Takes the edge nearest to the tap as the way into its parcel; a second tap
-  /// on it takes the mark away.
-  void _mark(Offset at, MapView view) {
-    Offset on(GeoPoint p) {
-      final (x, y) = view.toCanvas(p);
-      return Offset(x, y);
-    }
-
-    (Parcel, GeoPoint, GeoPoint)? best;
+  /// The point of an outline nearest to a tap, within reach of a finger.
+  (Parcel, GeoPoint)? _nearest(Offset at, MapView view, Iterable<Parcel> of) {
+    (Parcel, GeoPoint)? best;
     var near = 30.0;
-    for (final p in _drawn) {
+    for (final p in of) {
       for (final ring in parseOutline(p.outline)) {
         for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          final a = on(ring[j]), d = on(ring[i]) - a;
+          final (ax, ay) = view.toCanvas(ring[j]);
+          final (bx, by) = view.toCanvas(ring[i]);
+          final a = Offset(ax, ay), d = Offset(bx - ax, by - ay);
           if (d.distanceSquared == 0) continue;
           final share =
               (((at - a).dx * d.dx + (at - a).dy * d.dy) / d.distanceSquared)
@@ -125,21 +126,46 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
           final off = (at - a - d * share).distance;
           if (off < near) {
             near = off;
-            best = (p, ring[j], ring[i]);
+            best = (
+              p,
+              (
+                lat: ring[j].lat + (ring[i].lat - ring[j].lat) * share,
+                lon: ring[j].lon + (ring[i].lon - ring[j].lon) * share,
+              ),
+            );
           }
         }
       }
     }
-    if (best == null) return;
-    final (parcel, a, b) = best;
-    final edge = '${a.lon} ${a.lat},${b.lon} ${b.lat}';
+    return best;
+  }
+
+  void _setAccess(Parcel parcel, String access) {
     farm.saveParcel(
-      Parcel.fromJson(parcel.id, {
-        ...parcel.toJson(),
-        'access': parcel.access == edge ? '' : edge,
-      }),
+      Parcel.fromJson(parcel.id, {...parcel.toJson(), 'access': access}),
     );
-    setState(() => _plan = null);
+    setState(() {
+      _first = null;
+      _plan = null;
+    });
+  }
+
+  /// The first tap puts one end of the way in, the second, on the same parcel,
+  /// the other.
+  void _mark(Offset at, MapView view) {
+    final first = _first;
+    final hit = _nearest(at, view, [
+      for (final p in _drawn)
+        if (first == null || p.id == first.$1) p,
+    ]);
+    if (hit == null) return;
+    final (parcel, point) = hit;
+    if (first == null) {
+      setState(() => _first = (parcel.id, point));
+    } else {
+      final a = first.$2;
+      _setAccess(parcel, '${a.lon} ${a.lat},${point.lon} ${point.lat}');
+    }
   }
 
   /// Parcels of the plan which have a main crop in the season already.
@@ -192,7 +218,11 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                 overlay: (view) => CustomPaint(
                   painter: _PlannerPainter(view, [
                     for (final p in parcels)
-                      (p.number, parseOutline(p.outline), _accessOf(p)),
+                      (
+                        p.number,
+                        parseOutline(p.outline),
+                        p.id == _first?.$1 ? [_first!.$2] : _accessOf(p),
+                      ),
                   ], plan?.pieces ?? const []),
                 ),
               ),
@@ -204,9 +234,32 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                 if (farm.can('parcel'))
                   SwitchListTile(
                     title: Text(t('planner.access')),
-                    subtitle: Text(t('planner.access_note')),
+                    subtitle: Text(
+                      t(
+                        _first == null
+                            ? 'planner.access_note'
+                            : 'planner.access_second',
+                      ),
+                    ),
                     value: _marking,
-                    onChanged: (v) => setState(() => _marking = v),
+                    onChanged: (v) => setState(() {
+                      _marking = v;
+                      _first = null;
+                    }),
+                  ),
+                if (_marking)
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final p in parcels)
+                        if (p.access.isNotEmpty)
+                          InputChip(
+                            label: Text(
+                              t('planner.access_of', {'number': p.number}),
+                            ),
+                            onDeleted: () => _setAccess(p, ''),
+                          ),
+                    ],
                   ),
                 SegmentedButton<int>(
                   segments: [
@@ -275,6 +328,25 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                     labelText: t('planner.least'),
                     suffixText: 'ha',
                   ),
+                ),
+                gap,
+                SegmentedButton<bool>(
+                  segments: [
+                    ButtonSegment(value: true, label: Text(t('planner.along'))),
+                    ButtonSegment(
+                      value: false,
+                      label: Text(t('planner.across')),
+                    ),
+                  ],
+                  selected: {_along},
+                  onSelectionChanged: (v) {
+                    _along = v.first;
+                    if (_plan == null) {
+                      setState(() {});
+                    } else {
+                      _lay();
+                    }
+                  },
                 ),
                 gap,
                 Text(
@@ -404,16 +476,18 @@ class _PlannerPainter extends CustomPainter {
           ..color = Colors.white,
       );
     }
-    for (final (_, _, access) in parcels) {
-      if (access.length == 2) {
-        canvas.drawLine(
-          on(access[0]),
-          on(access[1]),
-          Paint()
-            ..strokeWidth = 6
-            ..strokeCap = StrokeCap.round
-            ..color = const Color(0xFFE53935),
-        );
+    final red = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = const Color(0xFFE53935);
+    for (final (_, rings, access) in parcels) {
+      if (access.length == 1) {
+        canvas.drawCircle(on(access[0]), 6, red..style = PaintingStyle.fill);
+        red.style = PaintingStyle.stroke;
+      } else if (access.length == 2) {
+        canvas.drawPath(_along(rings, on, on(access[0]), on(access[1])), red);
       }
     }
     for (final piece in pieces) {
@@ -428,6 +502,51 @@ class _PlannerPainter extends CustomPainter {
     for (final (number, rings, _) in parcels) {
       label(number, on(pointWithin(rings, down: 0.04)));
     }
+  }
+
+  /// The shorter way along the outline from one point of it to another.
+  static Path _along(
+    Rings rings,
+    Offset Function(GeoPoint) on,
+    Offset from,
+    Offset to,
+  ) {
+    var best = Path()
+      ..moveTo(from.dx, from.dy)
+      ..lineTo(to.dx, to.dy);
+    var near = double.infinity;
+    for (final ring in rings) {
+      final path = Path()..addPolygon([for (final p in ring) on(p)], true);
+      for (final metric in path.computeMetrics()) {
+        (double, double) find(Offset at) {
+          var found = 0.0, off = double.infinity;
+          for (var d = 0.0; d <= metric.length; d += 1) {
+            final here = metric.getTangentForOffset(d)?.position;
+            if (here != null && (here - at).distance < off) {
+              off = (here - at).distance;
+              found = d;
+            }
+          }
+          return (found, off);
+        }
+
+        final (a, offA) = find(from);
+        final (b, offB) = find(to);
+        if (offA + offB >= near) continue;
+        near = offA + offB;
+        final low = a < b ? a : b, high = a < b ? b : a;
+        if (high - low <= metric.length / 2) {
+          best = metric.extractPath(low, high);
+        } else {
+          best = metric.extractPath(high, metric.length)
+            ..addPath(metric.extractPath(0, low), Offset.zero);
+        }
+        if (high - low < 1) {
+          best = Path()..addOval(Rect.fromCircle(center: from, radius: 2));
+        }
+      }
+    }
+    return best;
   }
 
   @override

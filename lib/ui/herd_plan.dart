@@ -27,6 +27,22 @@ String speciesIcon(Species s) => switch (s) {
   Species.goats => 'goat',
 };
 
+String kindIcon(HerdKind kind) => switch (kind) {
+  HerdKind.cow => 'cow',
+  HerdKind.heifer => 'heifer',
+  HerdKind.bull => 'bull',
+  HerdKind.calf => 'calf',
+  HerdKind.sow || HerdKind.gilt => 'pig',
+  HerdKind.boar => 'boar',
+  HerdKind.fatteners || HerdKind.weaners => 'piglet',
+  HerdKind.ewe => 'sheep',
+  HerdKind.ram => 'ram',
+  HerdKind.lamb => 'lamb',
+  HerdKind.nanny => 'goat',
+  HerdKind.buck => 'buck',
+  HerdKind.kid => 'kid',
+};
+
 /// The name a new building gets, by who lives in it.
 String buildingKind(Species s) => switch (s) {
   Species.cattle => 'herd.barn',
@@ -232,7 +248,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           ListTile(title: Text(t('herd.fill.title'))),
           for (final a in waiting)
             ListTile(
-              leading: FarmIcon(speciesIcon(a.kind.species)),
+              leading: FarmIcon(kindIcon(a.kind)),
               title: Text(animalLabel(a)),
               subtitle: Text(a.tag),
               onTap: () => Navigator.pop(context, a),
@@ -711,6 +727,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       for (final a in hits.take(4))
         Card(
           child: ListTile(
+            leading: FarmIcon(kindIcon(a.kind)),
             title: Text('${animalLabel(a)} · ${a.tag}'),
             subtitle: Text(
               [
@@ -786,6 +803,7 @@ class _TokenState extends State<_Token> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
+          FarmIcon(kindIcon(animal.kind), size: 36, color: ink),
           Text(
             animal.kind.group
                 ? t('herd.heads', {'count': animal.count})
@@ -806,8 +824,14 @@ class _TokenState extends State<_Token> {
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
           ),
-          if (sick) Icon(Icons.medical_services, size: 16, color: ink),
-          if (lost) Icon(Icons.priority_high, size: 16, color: ink),
+          if (sick || lost)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (sick) Icon(Icons.medical_services, size: 14, color: ink),
+                if (lost) Icon(Icons.priority_high, size: 14, color: ink),
+              ],
+            ),
         ],
       ),
     );

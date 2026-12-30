@@ -10,6 +10,7 @@ import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
 import 'herd_extras.dart';
+import 'farm_icons.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
 import 'reports_page.dart';
@@ -175,6 +176,7 @@ class GoneAnimals extends StatelessWidget {
           if (events[a.goneEvent] case final e?)
             Card(
               child: ListTile(
+                leading: FarmIcon(kindIcon(a.kind)),
                 title: Text('${animalLabel(a)} · ${a.tag}'),
                 subtitle: Text(
                   [

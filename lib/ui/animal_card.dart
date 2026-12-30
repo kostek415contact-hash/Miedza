@@ -113,7 +113,7 @@ class AnimalCardPage extends StatelessWidget {
     return [
       Card(
         child: ListTile(
-          leading: FarmIcon(speciesIcon(a.kind.species), size: 44),
+          leading: FarmIcon(kindIcon(a.kind), size: 44),
           title: Text(
             '${a.tag}${a.kind.group ? '' : ' · ${t('herd.tag.${a.tagState.name}')}'}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -368,7 +368,16 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
           decoration: InputDecoration(labelText: t('herd.field.kind')),
           items: [
             for (final k in _kinds)
-              DropdownMenuItem(value: k, child: Text(t('herd.kind.${k.name}'))),
+              DropdownMenuItem(
+                value: k,
+                child: Row(
+                  children: [
+                    FarmIcon(kindIcon(k)),
+                    const SizedBox(width: 12),
+                    Text(t('herd.kind.${k.name}')),
+                  ],
+                ),
+              ),
           ],
           onChanged: (v) => setState(() => _kind = v!),
         ),

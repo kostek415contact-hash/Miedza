@@ -4,6 +4,8 @@ import '../data/farm.dart';
 import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'animal_card.dart';
+import 'farm_icons.dart';
+import 'herd_plan.dart';
 
 typedef Group = ({String key, IconData icon, List<Animal> animals});
 
@@ -78,6 +80,7 @@ class AnimalTiles extends StatelessWidget {
       children: [
         for (final a in group.animals)
           ListTile(
+            leading: FarmIcon(kindIcon(a.kind), size: 32),
             title: Text(a.name.isEmpty ? a.tag : '${a.name} · ${a.tag}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {

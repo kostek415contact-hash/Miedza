@@ -1,8 +1,20 @@
 # Zmiany
 
+## 0.63.2
+
+- Planer pól: pasy wzdłuż działki, równo z jej bokami (bez skosów). Najpierw całe działki pod jedną roślinę, dopiero potem dzielenie. Przełącznik „W poprzek” daje zwarte kawałki. Małe uprawy (np. ziemniaki) to krótki wąski pasek przy wjeździe, między dwiema dużymi.
+
+## 0.63.1
+
+- Klasy gleb: aplikacja czyta z mapy wszystkie klasy (RI–RVIz, ŁI–ŁVI, PsI–PsVI, lasy Ls, Lz, Lzr, Br, Wsr), nie tylko RIVa, RIVb i RV.
+- Klasy gleb: pobieram szerszy wycinek mapy, żeby znaleźć napisy klas leżące dalej od działki. Na polu z „?” wybierz „Pobierz pola od nowa”.
+- Planer pól: dojazd zaznaczasz dwoma dotknięciami jako odcinek krawędzi, nie cały bok.
+- Planer pól: małe uprawy (np. 4 a ziemniaków) zostają w zadanej wielkości, jako prostokąt, nie cienki pasek.
+- Obora: każde zwierzę ma ikonę według rodzaju (krowa, jałówka, byk, cielę, locha, knur, owca, koza itd.), na stanowisku, na listach i na karcie.
+
 ## 0.63.0
 
-- Planer pól (Płodozmian → Planer pól): wpisujesz, ile hektarów czego chcesz, a aplikacja rozkłada to po działkach według klas gleb i poprzednich upraw, bez skrawków. Po zaznaczeniu dojazdu tnie działkę na proste pasy tak, żeby każdy sięgał do wjazdu, więc kolejność koszenia jest dowolna. Plan zapiszesz jako uprawy sezonu.
+- Planer pól (Płodozmian → Planer pól): wpisujesz, ile hektarów czego chcesz, a aplikacja rozkłada to po działkach według klas gleb i poprzednich upraw, bez skrawków. Po zaznaczeniu dojazdu tnie działkę na proste pasy od strony wjazdu. Plan zapiszesz jako uprawy sezonu.
 
 ## 0.62.0
 

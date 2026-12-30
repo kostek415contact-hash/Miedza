@@ -32,9 +32,10 @@ void main() {
     return lats.reduce(max) - lats.reduce(min);
   }
 
-  List<PlanPiece> halves(PlanField f) => planFields(
+  List<PlanPiece> halves(PlanField f, {bool along = true}) => planFields(
     season: 2027,
     fields: [f],
+    along: along,
     wanted: {'crops.maize': 200, 'crops.winter_barley': 200},
   ).pieces;
 
@@ -42,6 +43,7 @@ void main() {
     final plan = planFields(
       season: 2027,
       fields: [field()],
+      along: false,
       wanted: {'crops.winter_rye': 200, 'crops.winter_wheat': 200},
     );
     expect(plan.missing, isEmpty);
@@ -57,25 +59,32 @@ void main() {
     expect(areaOf(wheat.shape), closeTo(areaOf(_strip) / 2, 100));
   });
 
-  test('on even ground the belts run along the parcel', () {
+  test('along by default, across when asked, both square to the sides', () {
+    for (final p in halves(field(soils: false), along: false)) {
+      expect(length(p), closeTo(0.003, 0.0001));
+    }
     for (final p in halves(field(soils: false))) {
       expect(length(p), closeTo(0.006, 0.0001));
     }
-  });
-
-  test('every belt reaches the way in', () {
-    // over the short northern edge: belts along the parcel, whatever the soil
+    // a slanted way in does not tilt the cuts
     for (final p in halves(
-      field(access: ((lat: 52.006, lon: 17), (lat: 52.006, lon: 17.001))),
-    )) {
-      expect(length(p), closeTo(0.006, 0.0001));
-    }
-    // along the long western side: belts across
-    for (final p in halves(
-      field(access: ((lat: 52, lon: 17), (lat: 52.006, lon: 17))),
+      field(access: ((lat: 52.006, lon: 17), (lat: 52.0058, lon: 17.001))),
+      along: false,
     )) {
       expect(length(p), closeTo(0.003, 0.0001));
     }
+  });
+
+  test('from a way in at an end the early harvest comes first', () {
+    final pieces = halves(
+      field(access: ((lat: 52.006, lon: 17), (lat: 52.006, lon: 17.001))),
+      along: false,
+    );
+    double south(PlanPiece p) =>
+        [for (final r in p.shape) ...r.map((x) => x.lat)].reduce(min);
+    final barley = pieces.singleWhere((p) => p.crop == 'crops.winter_barley');
+    final maize = pieces.singleWhere((p) => p.crop == 'crops.maize');
+    expect(south(barley), greaterThan(south(maize)));
   });
 
   test('no scraps: a small rest goes with its neighbour', () {
@@ -102,5 +111,68 @@ void main() {
     );
     expect(little.idle['p'], 300);
     expect(little.pieces.single.area, 100);
+  });
+
+  test('four ares of potatoes stay four ares, in a short block', () {
+    final plan = planFields(
+      season: 2027,
+      fields: [field(soils: false)],
+      wanted: {'crops.winter_wheat': 396, 'crops.potato': 4},
+    );
+    expect(plan.missing, isEmpty);
+    final potato = plan.pieces.singleWhere((p) => p.crop == 'crops.potato');
+    expect(potato.area, 4);
+    // 4 of 400 ares of the drawing, about 20 m by 20 m
+    expect(areaOf(potato.shape), closeTo(areaOf(_strip) / 100, 15));
+    // a short strip: about 7 m by 57 m
+    expect(length(potato), closeTo(0.00055, 0.0001));
+    final alone = planFields(
+      season: 2027,
+      fields: [field(soils: false)],
+      wanted: {'crops.potato': 4},
+    );
+    expect(alone.pieces.single.area, 4);
+    expect(alone.idle['p'], 396);
+  });
+
+  test('by a gate in a corner the early harvest comes first', () {
+    // a gate at the western end of the short northern edge
+    final pieces = halves(
+      along: true,
+      field(
+        soils: false,
+        access: ((lat: 52.006, lon: 17), (lat: 52.006, lon: 17.0002)),
+      ),
+    );
+    double west(PlanPiece p) =>
+        [for (final r in p.shape) ...r.map((x) => x.lon)].reduce(min);
+    final barley = pieces.singleWhere((p) => p.crop == 'crops.winter_barley');
+    final maize = pieces.singleWhere((p) => p.crop == 'crops.maize');
+    expect(west(barley), lessThan(west(maize)));
+  });
+
+  test('whole parcels go to one crop before any parcel is shared', () {
+    PlanField f(String id, int area, String outline) =>
+        PlanField(id: id, area: area, ground: parseOutline(outline));
+    const box = 'POLYGON((17 52,17.001 52,17.001 52.006,17 52.006,17 52))';
+    final plan = planFields(
+      season: 2027,
+      fields: [f('big', 840, box), f('a', 351, box), f('b', 328, box)],
+      wanted: {
+        'crops.winter_wheat': 433,
+        'crops.spring_barley': 405,
+        'crops.maize': 350,
+        'crops.winter_triticale': 328,
+      },
+    );
+    Map<String, Set<String>> on = {};
+    for (final p in plan.pieces) {
+      (on[p.field] ??= {}).add(p.crop);
+    }
+    expect(on['a'], {'crops.maize'});
+    expect(on['b'], {'crops.winter_triticale'});
+    expect(on['big'], {'crops.winter_wheat', 'crops.spring_barley'});
+    expect(plan.pieces.length, 4);
+    expect(plan.missing, isEmpty);
   });
 }

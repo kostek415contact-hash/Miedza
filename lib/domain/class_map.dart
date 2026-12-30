@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'class_words.dart';
 import 'geo.dart';
 import 'models.dart';
 
@@ -76,15 +77,17 @@ List<String> classChoices(String register) => {
   'RV',
   'RVI',
   'RVIz',
-  'ŁIII',
-  'ŁIV',
-  'ŁV',
-  'PsIII',
-  'PsIV',
-  'PsV',
+  for (final use in ['Ł', 'Ps'])
+    for (final number in ['I', 'II', 'III', 'IV', 'V', 'VI', 'VIz'])
+      '$use$number',
+  for (final number in ['I', 'II', 'III', 'IV', 'V', 'VI']) 'Ls$number',
   'Ls',
-  'N',
+  'Lz',
+  'Lzr',
   'Br',
+  'Wsr',
+  'W',
+  'N',
 }.toList();
 
 /// The part of the earth a picture shows.
@@ -212,7 +215,10 @@ List<(String, Point<int>)> readNames(Uint8List ink, int width, int height) {
     }
   }
   final found = <(double, String, Rectangle<int>)>[];
-  for (final (name, rows) in _words) {
+  for (final (learnt, (name, rows)) in [
+    for (final word in _words) (true, word),
+    for (final word in drawnWords) (false, word),
+  ]) {
     final w = rows.first.length, h = rows.length;
     final marks = [
       for (var y = 0; y < h; y++)
@@ -235,7 +241,10 @@ List<(String, Point<int>)> readNames(Uint8List ink, int width, int height) {
         }
         if (2 * same / (n + there) >= 0.8) {
           // of two names on one place the longer one explains more
-          final rank = same - 2.0 * (n + there - 2 * same);
+          var rank = same - 2.0 * (n + there - 2 * same);
+          // a picture of the service itself counts for more than a drawn one,
+          // which may fit a short name crossed by a line
+          if (learnt) rank += 20;
           found.add((rank, name, Rectangle(x, y, w, h)));
         }
       }
