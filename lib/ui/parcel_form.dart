@@ -197,6 +197,9 @@ class _ParcelFormState extends State<ParcelForm> {
         arable: _cadastral.text.trim() == (p?.cadastralId ?? '')
             ? parseHectares(_arable.text) ?? 0
             : 0,
+        classMap: _cadastral.text.trim() == (p?.cadastralId ?? '')
+            ? p?.classMap ?? ''
+            : '',
         eligible: _cadastral.text.trim() == (p?.cadastralId ?? '')
             ? p?.eligible ?? ''
             : '',

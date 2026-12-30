@@ -1,9 +1,13 @@
 # Zmiany
 
+## 0.62.0
+
+- Klasy gleb to teraz kolorowe pola na działkach, z nazwą klasy i hektarami. Pobierają się raz i działają bez internetu.
+- Pole z „?” albo ze złą klasą: dotknij go i wybierz właściwą.
+
 ## 0.61.5
 
 - Wniosek PDF: aplikacja czyta już tylko dane (uprawy, hektary, ekoschematy), bez mapek. Obrysy upraw pobierzesz z ARiMR albo narysujesz.
-- Klasy gleb: kafle w poprawnych proporcjach (koniec przeskakujących kresek) i ponawianie, gdy serwer nie odpowiada.
 - Numer działki na mapie jest zawsze w jej obrębie.
 - Pobieranie z ARiMR samo ponawia pytanie, gdy odpowiedź nie przychodzi, i pyta o kilka działek naraz.
 

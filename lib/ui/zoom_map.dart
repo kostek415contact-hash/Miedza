@@ -20,8 +20,6 @@ class ZoomMap extends StatefulWidget {
     required this.fit,
     required this.overlay,
     this.ortho = true,
-    this.classes = false,
-    this.classesWithin = const [],
     this.onTap,
     this.onDragStart,
     this.onDrag,
@@ -35,11 +33,6 @@ class ZoomMap extends StatefulWidget {
   final Widget Function(MapView view) overlay;
   final bool ortho;
 
-  /// The land classes of the register, drawn over everything else.
-  final bool classes;
-
-  /// The outlines the classes are shown within; everywhere when empty.
-  final List<List<List<GeoPoint>>> classesWithin;
   final void Function(Offset at, MapView view)? onTap;
 
   /// Whether a finger put down at [at] draws or moves something; if not, it
@@ -69,7 +62,6 @@ class _ZoomMapState extends State<ZoomMap> {
   final _fingers = <int>{};
 
   late final _photos = _Layer(TileCache.shared);
-  late final _classes = _Layer(TileCache.classes);
 
   MapView _viewFor(double zoom, GeoPoint? centre) =>
       _base.zoomed(zoom, centre ?? _base.centre);
@@ -103,10 +95,8 @@ class _ZoomMapState extends State<ZoomMap> {
   /// The finger is up: fetch what is seen now.
   void _settle() => setState(() {
     _moving = false;
-    for (final layer in [_photos, _classes]) {
-      layer.failed.clear();
-      layer.cache.drop();
-    }
+    _photos.failed.clear();
+    _photos.cache.drop();
   });
 
   void _step(double times) {
@@ -119,7 +109,6 @@ class _ZoomMapState extends State<ZoomMap> {
     _zoom = 1;
     _centre = null;
     _photos.failed.clear();
-    _classes.failed.clear();
   });
 
   void _arrived(_Layer layer, Tile tile, Object? error) {
@@ -243,15 +232,6 @@ class _ZoomMapState extends State<ZoomMap> {
                     const ColoredBox(color: Color(0xFF56704A)),
                     if (widget.ortho) ..._tiles(_photos),
                     widget.overlay(_view),
-                    if (widget.classes)
-                      Positioned.fill(
-                        child: ClipPath(
-                          clipper: widget.classesWithin.isEmpty
-                              ? null
-                              : _Within(_view, widget.classesWithin),
-                          child: Stack(children: _tiles(_classes)),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -272,33 +252,6 @@ class _ZoomMapState extends State<ZoomMap> {
       );
     },
   );
-}
-
-/// Cuts a layer to the inside of outlines.
-class _Within extends CustomClipper<Path> {
-  const _Within(this.view, this.outlines);
-
-  final MapView view;
-  final List<List<List<GeoPoint>>> outlines;
-
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    for (final rings in outlines) {
-      final one = Path()..fillType = PathFillType.evenOdd;
-      for (final ring in rings) {
-        one.addPolygon([
-          for (final p in ring)
-            if (view.toCanvas(p) case (final x, final y)) Offset(x, y),
-        ], true);
-      }
-      path.addPath(one, Offset.zero);
-    }
-    return path;
-  }
-
-  @override
-  bool shouldReclip(_Within old) => true;
 }
 
 /// The tiles of one source and what became of asking for them.

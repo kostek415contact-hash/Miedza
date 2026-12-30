@@ -882,7 +882,12 @@ const polish = <String, String>{
   'map.ortho_note': 'Obraz z Geoportalu (wymaga internetu)',
   'map.ortho_error': 'Nie udało się pobrać obrazu mapy',
   'map.classes': 'Klasy gleb',
-  'map.classes_note': 'Granice i oznaczenia z rejestru gruntów, w przybliżeniu',
+  'map.classes_note':
+      'Pola klas z rejestru gruntów. Dotknij pola, aby zmienić klasę.',
+  'map.class_of': 'Działka {number}: jaka to klasa? ({area})',
+  'map.class_again': 'Pobierz pola od nowa',
+  'map.class_error':
+      'Nie udało się pobrać klas. Wyłącz i włącz, aby spróbować jeszcze raz.',
   'photo.title': 'Zdjęcia',
   'photo.take': 'Zrób zdjęcie',
   'photo.pick': 'Dodaj z pliku',

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/class_shapes.dart';
 import '../data/crop_shapes.dart';
 import '../data/farm.dart';
 import '../data/uldk.dart';
+import '../domain/class_map.dart';
 import '../domain/free_ground.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
@@ -26,9 +28,34 @@ const _cropColours = [
   Color(0xFFB08968),
 ];
 
+/// From the best ground to the poorest.
+const _classColours = {
+  'RI': Color(0xFF1B5E20),
+  'RII': Color(0xFF2E7D32),
+  'RIIIa': Color(0xFF558B2F),
+  'RIIIb': Color(0xFF7CB342),
+  'RIVa': Color(0xFFC0CA33),
+  'RIVb': Color(0xFFFDD835),
+  'RV': Color(0xFFFB8C00),
+  'RVI': Color(0xFFE64A19),
+  'RVIz': Color(0xFFBF360C),
+};
+
+/// Meadows, pastures and the rest; grey when not named.
+Color _classColour(String name) =>
+    _classColours[name] ??
+    (name.isEmpty
+        ? Colors.grey
+        : name.startsWith('Ł') || name.startsWith('Ps')
+        ? const Color(0xFF26A69A)
+        : const Color(0xFF8D6E63));
+
 /// Parcel borders, what grows where and the places of photos, over the orthophoto when asked.
 class MapPage extends StatefulWidget {
-  const MapPage({super.key, required this.farm});
+  const MapPage({super.key, required this.farm, this.classes = fetchClassMap});
+
+  /// Reads the fields of the land classes of a parcel.
+  final Future<String> Function(Parcel parcel) classes;
 
   final Farm farm;
 
@@ -37,6 +64,10 @@ class MapPage extends StatefulWidget {
 }
 
 class _MapPageState extends State<MapPage> {
+  /// Parcels whose classes were asked for on this page.
+  final _asked = <String>{};
+  var _askingClasses = false, _classesFailed = false;
+
   bool _ortho = false, _loading = false, _crops = true, _classes = false;
 
   Farm get farm => widget.farm;
@@ -77,7 +108,98 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  void _tap(Offset at, MapView view) {
+  /// Reads the fields of the classes of the parcels which have none yet.
+  Future<void> _fetchClasses() async {
+    if (_askingClasses || !farm.can('parcel')) return;
+    final ids = [
+      for (final p in farm.parcels)
+        if (p.outline.isNotEmpty && p.classMap.isEmpty && _asked.add(p.id))
+          p.id,
+    ];
+    if (ids.isEmpty) return;
+    setState(() {
+      _askingClasses = true;
+      _classesFailed = false;
+    });
+    for (final id in ids) {
+      final parcel = farm.parcels.where((p) => p.id == id).firstOrNull;
+      if (parcel == null) continue;
+      try {
+        final text = await widget.classes(parcel);
+        if (!mounted) return;
+        final now = farm.parcels.where((p) => p.id == id).firstOrNull;
+        if (now != null && text.isNotEmpty) {
+          farm.saveParcel(
+            Parcel.fromJson(id, {...now.toJson(), 'class_map': text}),
+          );
+        }
+      } catch (_) {
+        if (!mounted) return;
+        // asked for again when the switch is used next
+        _asked.remove(id);
+        _classesFailed = true;
+      }
+    }
+    setState(() => _askingClasses = false);
+  }
+
+  /// A tap on a field of a class lets the user say which one it is.
+  Future<bool> _nameClass(Parcel parcel, GeoPoint at) async {
+    final shapes = readClassMap(parcel.classMap);
+    final i = shapes.indexWhere((s) => insideOutline(at, s.rings));
+    if (i < 0 || !farm.can('parcel')) return false;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              title: Text(
+                t('map.class_of', {
+                  'number': parcel.number,
+                  'area': formatArea(shapes[i].area * 100),
+                }),
+              ),
+            ),
+            for (final name in classChoices(parcel.soil))
+              ListTile(
+                leading: Icon(Icons.square, color: _classColour(name)),
+                title: Text(name),
+                selected: name == shapes[i].name,
+                onTap: () => Navigator.pop(sheet, name),
+              ),
+            ListTile(
+              leading: const Icon(Icons.refresh),
+              title: Text(t('map.class_again')),
+              onTap: () => Navigator.pop(sheet, ''),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return true;
+    final now = farm.parcels.where((p) => p.id == parcel.id).firstOrNull;
+    if (now == null) return true;
+    farm.saveParcel(
+      Parcel.fromJson(parcel.id, {
+        ...now.toJson(),
+        'class_map': chosen.isEmpty
+            ? ''
+            : classMapText([
+                for (final (j, s) in shapes.indexed)
+                  if (j == i) s.named(chosen) else s,
+              ]),
+      }),
+    );
+    if (chosen.isEmpty) {
+      _asked.remove(parcel.id);
+      await _fetchClasses();
+    }
+    return true;
+  }
+
+  Future<void> _tap(Offset at, MapView view) async {
     for (final x in farm.photos) {
       if (x.lat == null) continue;
       final (px, py) = view.toCanvas((lat: x.lat!, lon: x.lon!));
@@ -89,6 +211,10 @@ class _MapPageState extends State<MapPage> {
     final id = parcelAt(farm, view.fromCanvas(at.dx, at.dy));
     if (id.isEmpty) return;
     final parcel = farm.parcels.firstWhere((p) => p.id == id);
+    if (_classes && await _nameClass(parcel, view.fromCanvas(at.dx, at.dy))) {
+      return;
+    }
+    if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
       builder: (sheet) => SafeArea(
@@ -217,6 +343,13 @@ class _MapPageState extends State<MapPage> {
         }
         open.add((ground, patches));
       }
+      final shapes = [
+        for (final p in farm.parcels) ...readClassMap(p.classMap),
+      ];
+      final byClass = <String, int>{};
+      for (final s in shapes) {
+        byClass[s.name] = (byClass[s.name] ?? 0) + s.area;
+      }
       return Scaffold(
         appBar: AppBar(title: Text(t('map.title'))),
         // no scroll view: it would take the gestures of the map
@@ -255,11 +388,35 @@ class _MapPageState extends State<MapPage> {
                 title: Text(t('map.classes')),
                 subtitle: Text(t('map.classes_note')),
                 value: _classes,
-                onChanged: (v) => setState(() {
-                  _classes = v;
-                  _error = null;
-                }),
+                onChanged: (v) {
+                  setState(() => _classes = v);
+                  if (v) _fetchClasses();
+                },
               ),
+              if (_classes && _askingClasses) const LinearProgressIndicator(),
+              if (_classes && _classesFailed && !_askingClasses)
+                Text(t('map.class_error')),
+              if (_classes && byClass.isNotEmpty)
+                SizedBox(
+                  height: 28,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final name in byClass.keys.toList()..sort()) ...[
+                        Icon(Icons.square, color: _classColour(name), size: 18),
+                        const SizedBox(width: 4),
+                        Center(
+                          child: Text(
+                            '${name.isEmpty ? '?' : name} '
+                            '${formatArea(byClass[name]! * 100)}',
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                      ],
+                    ],
+                  ),
+                ),
               if (names.isNotEmpty)
                 SwitchListTile(
                   title: Text(t('map.crops')),
@@ -275,7 +432,7 @@ class _MapPageState extends State<MapPage> {
                   value: _crops,
                   onChanged: (v) => setState(() => _crops = v),
                 ),
-              if (_crops && names.isNotEmpty)
+              if (_crops && !_classes && names.isNotEmpty)
                 SizedBox(
                   height: 28,
                   child: ListView(
@@ -300,14 +457,12 @@ class _MapPageState extends State<MapPage> {
                     ],
                   ),
                 ),
-              if ((_ortho || _classes) && _error != null)
+              if (_ortho && _error != null)
                 Text('${t('map.ortho_error')}: $_error'),
               Expanded(
                 child: ZoomMap(
                   fit: points,
                   ortho: _ortho,
-                  classes: _classes,
-                  classesWithin: outlines.values.toList(),
                   onTap: _tap,
                   onOrthoError: (e) {
                     if (mounted && _error == null) {
@@ -323,11 +478,13 @@ class _MapPageState extends State<MapPage> {
                           if (p.excluded.isNotEmpty) parseOutline(p.excluded),
                       ],
                       photos: photos,
-                      free: open,
-                      barren: barren,
-                      narrowFree: somewhereFree,
-                      crops: _crops ? drawn : const [],
-                      somewhere: _crops ? somewhere : const {},
+                      // the classes are a view of their own
+                      classes: _classes ? shapes : const [],
+                      free: _classes ? const [] : open,
+                      barren: _classes ? const [] : barren,
+                      narrowFree: _classes ? const {} : somewhereFree,
+                      crops: _crops && !_classes ? drawn : const [],
+                      somewhere: _crops && !_classes ? somewhere : const {},
                       colors: Theme.of(context).colorScheme,
                       ortho: _ortho,
                     ),
@@ -365,6 +522,7 @@ class _Painter extends CustomPainter {
     required this.view,
     required this.outlines,
     required this.excluded,
+    required this.classes,
     required this.photos,
     required this.free,
     required this.barren,
@@ -377,6 +535,8 @@ class _Painter extends CustomPainter {
 
   final MapView view;
   final Map<String, List<List<GeoPoint>>> outlines;
+
+  final List<ClassShape> classes;
 
   /// Ground which gets no payments, hatched as on the maps of the agency.
   final List<List<List<GeoPoint>>> excluded;
@@ -501,8 +661,35 @@ class _Painter extends CustomPainter {
       }
       canvas.restore();
     }
+    for (final s in classes) {
+      final path = pathOf(s.rings);
+      canvas
+        ..drawPath(
+          path,
+          Paint()
+            ..color = _classColour(s.name).withValues(alpha: ortho ? 0.6 : 0.8),
+        )
+        ..drawPath(
+          path,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..color = Colors.white,
+        );
+    }
     for (final rings in outlines.values) {
       canvas.drawPath(pathOf(rings), edge);
+    }
+    for (final s in classes) {
+      final box = pathOf(s.rings).getBounds();
+      if (box.width > 34 && box.height > 26) {
+        final middle = pointWithin(s.rings);
+        final (x, y) = view.toCanvas(middle);
+        label(
+          '${s.name.isEmpty ? '?' : s.name}\n${formatArea(s.area * 100)}',
+          Offset(x, y),
+          small: true,
+        );
+      }
     }
     for (final (rings, _, name) in crops) {
       final box = pathOf(rings).getBounds();
@@ -514,7 +701,7 @@ class _Painter extends CustomPainter {
     for (final MapEntry(key: number, value: rings) in outlines.entries) {
       final box = pathOf(rings).getBounds();
       final here = somewhere[number];
-      final covered = crops.isNotEmpty;
+      final covered = crops.isNotEmpty || classes.isNotEmpty;
       final narrow = narrowFree[number];
       label(
         here == null || box.width < 60

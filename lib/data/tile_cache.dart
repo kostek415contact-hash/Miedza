@@ -3,7 +3,6 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import '../domain/tiles.dart';
-import 'hedge.dart';
 import 'updater.dart';
 
 /// Tiles of the orthophoto kept in memory, for all maps of the app. Only a few
@@ -17,14 +16,6 @@ class TileCache {
   }) : _fetch = fetch ?? download;
 
   static final shared = TileCache();
-
-  /// The land classes drawn over the photo.
-  static final classes = TileCache(
-    uri: classUri,
-    parallel: 3,
-    // the register now and then leaves a question hanging
-    fetch: (uri) => hedged(() => download(uri)),
-  );
 
   /// Where a tile is fetched from.
   final Uri Function(Tile tile) uri;
