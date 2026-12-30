@@ -128,3 +128,9 @@ Zasady:
 - [ ] Terminy: filtry Dopłaty, Zwierzęta, Sprzęt.
 - [ ] Ekoschematy: zestawienie według praktyk z tym, co trzeba zrobić.
 - [ ] Dziennik: „Plan na dziś”.
+
+## Pomysły
+
+- [ ] Skaner kodów kreskowych i etykiet: skan opakowania środka, nawozu lub nasion rozpoznaje produkt, dodaje go do magazynu i podpowiada w opryskach i nawożeniu.
+- [ ] Kilka stad w jednym budynku, różni właściciele: każde zwierzę należy do stada, plan budynku pokazuje, czyje jest, a rejestry i zgłoszenia są osobne dla każdego właściciela.
+- [ ] Lista przenosin: plan, które zwierzę ma trafić na które stanowisko; po przeprowadzeniu odhacza się i plan budynku sam się zmienia.

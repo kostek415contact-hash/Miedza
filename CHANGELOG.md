@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.52.0
+
+- Field work forms (spraying, fertilising, other works, harvest): an animated
+  picture on top, crops as chips, big less/more buttons at the dose, sowing rate
+  and harvest, the save and back buttons always at the bottom.
+- A stamp after a new entry, with its summary and "undo".
+- Voice entry: "Did I get it right?" shows the operation, crop, day and dose
+  taken from the sentence, to correct by tapping. A plain work is saved from
+  there; spraying, fertilising, sowing and harvest go on to the filled form.
+- Example sentences to tap.
+
 ## 0.51.0
 
 - Nowy wygląd: duże przyciski z grubą ramką, czcionka Barlow, nowe ikony.

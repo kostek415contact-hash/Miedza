@@ -67,7 +67,7 @@ void main() {
     expect(find.text('K2O: 120 kg/ha'), findsOneWidget);
     expect(find.text('Nawozu na to pole: 1000 kg'), findsOneWidget);
     // no warning about the nitrogen periods in January
-    await tap(find.text('Zapisz'));
+    await tap(find.text('Zapisz nawożenie'));
     final saved = farm.fertilisations.single;
     expect(saved.nitrogenPerHa, 0);
     expect(saved.nutrientPerHa(Nutrient.k2o), 120);
@@ -178,7 +178,8 @@ void main() {
     await type('Zawartość azotu (% N)', '34');
     await tester.pumpAndSettle();
     expect(find.text('68 kg N/ha · razem 408 kg N'), findsOneWidget);
-    await tap('Zapisz');
+    await tap('Zapisz nawożenie');
+    await tap('Gotowe');
     expect(farm.fertilisations.single.nitrogenTotal, 408);
     expect(find.text('Nawożenie'), findsOneWidget);
     expect(find.textContaining('plan: 20.07.2027'), findsOneWidget);

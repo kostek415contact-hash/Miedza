@@ -17,6 +17,7 @@ import 'label_button.dart';
 import 'mix_card.dart';
 import 'preset_bar.dart';
 import 'pre_harvest_note.dart';
+import 'stage.dart';
 import 'uses_page.dart';
 import 'weather_fields.dart';
 import 'widgets.dart';
@@ -71,6 +72,8 @@ class TreatmentForm extends StatefulWidget {
     this.treatment,
     this.copyOf,
     this.cropId,
+    this.date,
+    this.product,
   });
 
   final Farm farm;
@@ -81,6 +84,10 @@ class TreatmentForm extends StatefulWidget {
 
   /// Preselected crop for a new treatment.
   final String? cropId;
+
+  /// What a spoken sentence already said about a new treatment.
+  final DateTime? date;
+  final UsedProduct? product;
 
   @override
   State<TreatmentForm> createState() => _TreatmentFormState();
@@ -105,7 +112,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
       old?.cropId ??
       widget.cropId ??
       (_crops.length == 1 ? _crops.first.id : null);
-  late DateTime _date = old?.date ?? widget.farm.today;
+  late DateTime _date = old?.date ?? widget.date ?? widget.farm.today;
   late final _time = TextEditingController(text: old?.time);
   late final _area = TextEditingController(
     text: old != null
@@ -120,7 +127,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
   late final _wind = TextEditingController(text: old?.wind);
   late final _weatherSource = TextEditingController(text: old?.weatherSource);
   late final List<_Product> _products = from == null
-      ? [_Product()]
+      ? [_Product(widget.product)]
       : [for (final p in from!.products) _Product(p)];
 
   Crop? get _crop => _crops.where((c) => c.id == _cropId).firstOrNull;
@@ -343,7 +350,23 @@ class _TreatmentFormState extends State<TreatmentForm> {
       if (!yes || !mounted) return;
     }
     records.forEach(widget.farm.saveTreatment);
-    Navigator.pop(context);
+    if (old != null) return Navigator.pop(context);
+    final farm = widget.farm;
+    showSaved(
+      context,
+      title: '${t('work.spray')} · ${crop.name}',
+      lines: [
+        savedWhen(_date, records.fold(0, (sum, x) => sum + x.area)),
+        records.first.products.map((p) => p.name).join(', '),
+      ],
+      undo: farm.mayRemove('treatment')
+          ? () {
+              for (final x in records) {
+                farm.deleteTreatment(x.id);
+              }
+            }
+          : null,
+    );
   }
 
   Future<void> _delete() async {
@@ -438,33 +461,25 @@ class _TreatmentFormState extends State<TreatmentForm> {
                   child: Text(t('uses.of_product')),
                 ),
               ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _field(
-                    p.dose,
-                    'treatment.dose',
-                    keyboard: decimalKeyboard,
-                    formatters: decimalInput,
-                    check: (v) =>
-                        (parseDose(v!) ?? 0) > 0 ? null : t('check.dose_value'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey(p.unit),
-                    initialValue: p.unit,
-                    decoration: InputDecoration(labelText: t('treatment.unit')),
-                    items: [
-                      for (final u in _units)
-                        DropdownMenuItem(value: u, child: Text(u)),
-                    ],
-                    onChanged: (v) => setState(() => p.unit = v!),
-                  ),
-                ),
-              ],
+            _padded(
+              NumberStep(
+                controller: p.dose,
+                label: t('treatment.dose'),
+                validator: (v) =>
+                    (parseDose(v!) ?? 0) > 0 ? null : t('check.dose_value'),
+              ),
+            ),
+            _padded(
+              DropdownButtonFormField<String>(
+                key: ValueKey(p.unit),
+                initialValue: p.unit,
+                decoration: InputDecoration(labelText: t('treatment.unit')),
+                items: [
+                  for (final u in _units)
+                    DropdownMenuItem(value: u, child: Text(u)),
+                ],
+                onChanged: (v) => setState(() => p.unit = v!),
+              ),
             ),
             _field(
               p.days,
@@ -521,24 +536,23 @@ class _TreatmentFormState extends State<TreatmentForm> {
     appBar: AppBar(
       title: Text(t(old == null ? 'treatment.add' : 'treatment.edit')),
     ),
+    bottomNavigationBar: FormFooter(
+      label: widget.farm.can('treatment') ? t('treatment.save') : null,
+      onPressed: _save,
+    ),
     body: Form(
       key: _form,
       child: PageBody(
         children: [
+          const WorkScene(Scene.spray),
           if (_crops.isEmpty) _padded(Text(t('treatment.no_crops'))),
           _padded(
-            DropdownButtonFormField<String>(
-              initialValue: _cropId,
-              isExpanded: true,
-              decoration: InputDecoration(labelText: t('treatment.crop')),
-              items: [
-                for (final c in _crops)
-                  DropdownMenuItem(
-                    value: c.id,
-                    child: Text(_cropLabel(c), overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => setState(() {
+            CropPick(
+              label: t('treatment.crop'),
+              crops: _crops,
+              selected: _cropId,
+              name: _cropLabel,
+              onPick: (v) => setState(() {
                 _cropId = v;
                 _more.clear();
                 for (final p in _products) {
@@ -546,7 +560,6 @@ class _TreatmentFormState extends State<TreatmentForm> {
                 }
                 _area.text = formatHectares(_crop!.area);
               }),
-              validator: (v) => v == null ? t('error.required') : null,
             ),
           ),
           if (old == null && _same.isNotEmpty) ...[
@@ -672,8 +685,6 @@ class _TreatmentFormState extends State<TreatmentForm> {
               validator: _required,
             ),
           ),
-          if (widget.farm.can('treatment'))
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
           if (old != null) ...[
             gap,
             OutlinedButton(

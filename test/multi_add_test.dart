@@ -66,7 +66,7 @@ void main() {
     );
     await _tap(tester, find.text('Saletra wiosną'));
     await _tap(tester, find.byType(FilterChip));
-    await _tap(tester, find.widgetWithText(FilledButton, t('action.save')));
+    await _tap(tester, find.widgetWithText(FilledButton, t('fert.save')));
     // a warning about the date may be asked, depending on the day of the year
     final yes = find.text(t('check.save'));
     if (yes.evaluate().isNotEmpty) await _tap(tester, yes);
@@ -100,7 +100,7 @@ void main() {
     );
     await _tap(tester, find.text('T1 pszenica'));
     await _tap(tester, find.byType(FilterChip));
-    await _tap(tester, find.widgetWithText(FilledButton, t('action.save')));
+    await _tap(tester, find.widgetWithText(FilledButton, t('treatment.save')));
     final yes = find.text(t('check.save'));
     if (yes.evaluate().isNotEmpty) await _tap(tester, yes);
     final saved = farm.treatments;

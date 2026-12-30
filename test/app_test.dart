@@ -49,9 +49,10 @@ void main() {
     await type('Dawka', '1,5');
     await type('Karencja w dniach (z etykiety)', '35');
     await tap('chwasty');
-    await tap('Zapisz');
+    await tap('Zapisz oprysk');
     expect(find.text('Sprawdź przed zapisem'), findsOneWidget);
     await tap('Zapisz mimo to');
+    await tap('Gotowe');
     expect(farm.treatments.single.area, 420);
     expect(farm.treatments.single.eppo, 'TRZAW');
     // the recent product fills the next treatment with one tap
@@ -73,6 +74,7 @@ void main() {
     await tap('Zakończ uprawę');
     expect(find.text('Trwa karencja'), findsOneWidget);
     await tap('Zapisz');
+    await tap('Gotowe');
     expect(farm.crops.single.ended, isTrue);
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 

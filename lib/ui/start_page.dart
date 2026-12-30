@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'deadline_pages.dart';
 import 'farm_icons.dart';
+import 'heard_page.dart';
 import 'parcel_form.dart';
 import 'today_card.dart';
 import 'widgets.dart';
@@ -121,14 +122,25 @@ class StartPage extends StatelessWidget {
   }
 
   Future<void> _say(BuildContext context) async {
-    final choice = await showModalBottomSheet<Object>(
+    final said = await showModalBottomSheet<(Object, String)>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => _SaySheet(farm),
     );
-    if (choice == null || !context.mounted) return;
-    await openEntry(context, farm, choice);
+    if (said == null || !context.mounted) return;
+    final (choice, sentence) = said;
+    final field =
+        choice == 'spray' || choice == 'fertilisation' || choice is WorkKind;
+    final growing = farm.crops.any((c) => c.season == farm.season && !c.ended);
+    if (!field || !growing) return openEntry(context, farm, choice);
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            HeardPage(farm: farm, choice: choice, sentence: sentence),
+      ),
+    );
   }
 }
 
@@ -398,7 +410,14 @@ class _SaySheet extends StatefulWidget {
 }
 
 class _SaySheetState extends State<_SaySheet> {
-  var _text = '';
+  final _field = TextEditingController();
+  String get _text => _field.text;
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
 
   String _what(Object value) => value is WorkKind
       ? t('work.kind.${value.name}').toLowerCase()
@@ -409,7 +428,7 @@ class _SaySheetState extends State<_SaySheet> {
     final found = spokenEntry(_text);
     final value = found != null && mayEnter(widget.farm, found) ? found : null;
     void go() {
-      if (value != null) Navigator.pop(context, value);
+      if (value != null) Navigator.pop(context, (value, _text));
     }
 
     return Padding(
@@ -426,13 +445,28 @@ class _SaySheetState extends State<_SaySheet> {
           Text(t('say.title'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
           TextField(
+            controller: _field,
             autofocus: true,
             textInputAction: TextInputAction.go,
             decoration: InputDecoration(hintText: t('say.hint')),
-            onChanged: (v) => setState(() => _text = v),
+            onChanged: (_) => setState(() {}),
             onSubmitted: (_) => go(),
           ),
           const SizedBox(height: 12),
+          if (_text.isEmpty) ...[
+            Text(t('say.also')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final example in t('say.examples').split(';'))
+                  ActionChip(
+                    label: Text(example),
+                    onPressed: () => setState(() => _field.text = example),
+                  ),
+              ],
+            ),
+          ],
           if (_text.trim().isNotEmpty && value == null) Text(t('say.unknown')),
           if (value != null)
             FilledButton(

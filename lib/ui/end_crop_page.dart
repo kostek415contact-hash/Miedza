@@ -9,13 +9,24 @@ import '../domain/models.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
 import 'hint_boxes.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 class EndCropPage extends StatefulWidget {
-  const EndCropPage({super.key, required this.farm, required this.crop});
+  const EndCropPage({
+    super.key,
+    required this.farm,
+    required this.crop,
+    this.date,
+    this.total,
+  });
 
   final Farm farm;
   final Crop crop;
+
+  /// What a spoken sentence already said: the day and the tonnes.
+  final DateTime? date;
+  final String? total;
 
   @override
   State<EndCropPage> createState() => _EndCropPageState();
@@ -42,7 +53,16 @@ class _EndCropPageState extends State<EndCropPage> {
   }
 
   EndKind _how = EndKind.harvest;
-  late DateTime _date = widget.farm.today;
+  late DateTime _date = widget.date ?? widget.farm.today;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.total case final total?) {
+      _total.text = total;
+      _convert(total, _yield, (t) => t * 100 / widget.crop.area);
+    }
+  }
 
   @override
   void dispose() {
@@ -71,9 +91,11 @@ class _EndCropPageState extends State<EndCropPage> {
       if (!yes || !mounted) return;
     }
     if (_how == EndKind.harvest && !_end) {
-      widget.farm.saveWork(
+      final id = Store.newId();
+      final farm = widget.farm;
+      farm.saveWork(
         Work(
-          id: Store.newId(),
+          id: id,
           cropId: widget.crop.id,
           kind: WorkKind.harvest,
           date: _date,
@@ -84,7 +106,14 @@ class _EndCropPageState extends State<EndCropPage> {
           ].where((s) => s.isNotEmpty).join(', '),
         ),
       );
+      return showSaved(
+        context,
+        title: '${t('work.kind.harvest')} · ${widget.crop.name}',
+        lines: [savedWhen(_date, widget.crop.area)],
+        undo: farm.mayRemove('work') ? () => farm.deleteWork(id) : null,
+      );
     } else {
+      final farm = widget.farm, before = widget.crop;
       widget.farm.saveCrop(
         widget.crop.finish(
           _date,
@@ -93,15 +122,27 @@ class _EndCropPageState extends State<EndCropPage> {
           residue: _residue.text.trim(),
         ),
       );
+      showSaved(
+        context,
+        title: '${t('end.${_how.name}')} · ${before.name}',
+        lines: [savedWhen(_date, before.area)],
+        undo: farm.can('crop') ? () => farm.saveCrop(before) : null,
+      );
     }
-    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(t('end.title'))),
+    bottomNavigationBar: FormFooter(
+      label: widget.farm.can('crop') && widget.farm.can('work')
+          ? t(_how == EndKind.harvest && !_end ? 'end.save' : 'crop.finish')
+          : null,
+      onPressed: _tooEarly ? null : _finish,
+    ),
     body: PageBody(
       children: [
+        const WorkScene(Scene.harvest),
         Text(
           '${widget.crop.name} · ${formatHectares(widget.crop.area)} ha',
           style: Theme.of(context).textTheme.titleMedium,
@@ -128,13 +169,14 @@ class _EndCropPageState extends State<EndCropPage> {
         ),
         gap,
         if (_how == EndKind.harvest) ...[
-          TextField(
+          NumberStep(
             controller: _total,
-            keyboardType: decimalKeyboard,
-            inputFormatters: decimalInput,
-            decoration: InputDecoration(labelText: t('end.total')),
-            onChanged: (v) =>
-                _convert(v, _yield, (t) => t * 100 / widget.crop.area),
+            label: t('end.total'),
+            onChanged: () => _convert(
+              _total.text,
+              _yield,
+              (t) => t * 100 / widget.crop.area,
+            ),
           ),
           gap,
           TextField(
@@ -165,13 +207,6 @@ class _EndCropPageState extends State<EndCropPage> {
           crops: [widget.crop],
           date: _date,
         ),
-        if (widget.farm.can('crop') && widget.farm.can('work'))
-          FilledButton(
-            onPressed: _tooEarly ? null : _finish,
-            child: Text(
-              t(_how == EndKind.harvest && !_end ? 'end.save' : 'crop.finish'),
-            ),
-          ),
       ],
     ),
   );

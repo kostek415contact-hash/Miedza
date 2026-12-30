@@ -11,6 +11,7 @@ import '../domain/water_rules.dart';
 import '../l10n/strings.dart';
 import 'hint_boxes.dart';
 import 'preset_bar.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 String catalogName(CatalogFertiliser f) =>
@@ -32,11 +33,18 @@ class FertilisationForm extends StatefulWidget {
     required this.farm,
     this.entry,
     this.cropId,
+    this.date,
+    this.name,
+    this.dose,
   });
 
   final Farm farm;
   final Fertilisation? entry;
   final String? cropId;
+
+  /// What a spoken sentence already said about a new entry.
+  final DateTime? date;
+  final String? name, dose;
 
   @override
   State<FertilisationForm> createState() => _FertilisationFormState();
@@ -53,7 +61,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
   late Crop? _crop = _crops
       .where((c) => c.id == (e?.cropId ?? widget.cropId))
       .firstOrNull;
-  late DateTime _date = e?.date ?? widget.farm.today;
+  late DateTime _date = e?.date ?? widget.date ?? widget.farm.today;
   late DateTime? _ploughedOn = e?.ploughedOn;
   late FertiliserType _type = e?.type ?? FertiliserType.mineral;
   late final _name = TextEditingController(text: e?.name);
@@ -105,6 +113,18 @@ class _FertilisationFormState extends State<FertilisationForm> {
       _others[n]!.text = others[n.name] as String? ?? '';
     }
   });
+
+  @override
+  void initState() {
+    super.initState();
+    if (e != null) return;
+    if (widget.name case final name?) {
+      _name.text = name;
+      _nameChosen(name);
+    }
+    // what was said wins over the dose of the last time
+    if (widget.dose case final dose?) _dose.text = dose;
+  }
 
   @override
   void dispose() {
@@ -228,7 +248,23 @@ class _FertilisationFormState extends State<FertilisationForm> {
       if (!yes || !mounted) return;
     }
     records.forEach(widget.farm.saveFertilisation);
-    Navigator.pop(context);
+    if (e != null) return Navigator.pop(context);
+    final farm = widget.farm;
+    showSaved(
+      context,
+      title: '${t('work.fertilisation')} · ${entry.cropName}',
+      lines: [
+        savedWhen(_date, records.fold(0, (sum, x) => sum + x.area)),
+        '${entry.name} · ${entry.dose} ${entry.type.unit}',
+      ],
+      undo: farm.mayRemove('fertilisation')
+          ? () {
+              for (final x in records) {
+                farm.deleteFertilisation(x.id);
+              }
+            }
+          : null,
+    );
   }
 
   Future<void> _delete() async {
@@ -243,16 +279,6 @@ class _FertilisationFormState extends State<FertilisationForm> {
     Navigator.pop(context);
   }
 
-  Widget _number(TextEditingController controller, String label) =>
-      TextFormField(
-        controller: controller,
-        keyboardType: decimalKeyboard,
-        inputFormatters: decimalInput,
-        decoration: InputDecoration(labelText: label),
-        onChanged: (_) => setState(() {}),
-        validator: (v) => positive(v!) == null ? t('fert.positive') : null,
-      );
-
   @override
   Widget build(BuildContext context) {
     final dose = positive(_dose.text);
@@ -261,37 +287,34 @@ class _FertilisationFormState extends State<FertilisationForm> {
     final perHa = dose == null ? null : _type.perHa(dose, content);
     return Scaffold(
       appBar: AppBar(title: Text(t(e == null ? 'fert.add' : 'fert.edit'))),
+      bottomNavigationBar: FormFooter(
+        label: _crops.isNotEmpty && widget.farm.can('fertilisation')
+            ? t('fert.save')
+            : null,
+        onPressed: _save,
+      ),
       body: Form(
         key: _form,
         child: PageBody(
           children: [
+            const WorkScene(Scene.spread),
             if (_crops.isEmpty)
               Text(t('treatment.no_crops'))
             else ...[
-              DropdownButtonFormField<String>(
-                initialValue: _crop?.id,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: t('treatment.crop')),
-                items: [
-                  for (final c in _crops)
-                    DropdownMenuItem(
-                      value: c.id,
-                      child: Text(
-                        [
-                          c.plotLabel,
-                          c.name,
-                          '${formatHectares(c.area)} ha',
-                        ].where((s) => s.isNotEmpty).join(' · '),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (id) => setState(() {
+              CropPick(
+                label: t('treatment.crop'),
+                crops: _crops,
+                selected: _crop?.id,
+                name: (c) => [
+                  c.plotLabel,
+                  c.name,
+                  '${formatHectares(c.area)} ha',
+                ].where((s) => s.isNotEmpty).join(' · '),
+                onPick: (id) => setState(() {
                   _crop = _crops.firstWhere((c) => c.id == id);
                   _more.clear();
                   _area.text = formatHectares(_crop!.area);
                 }),
-                validator: (v) => v == null ? t('error.required') : null,
               ),
               gap,
               if (e == null && _crops.length > 1) ...[
@@ -392,7 +415,14 @@ class _FertilisationFormState extends State<FertilisationForm> {
                         title: Text(t(key, args)),
                       ),
                     ),
-              _number(_dose, t('fert.dose', {'unit': _type.unit})),
+              NumberStep(
+                controller: _dose,
+                label: t('fert.dose', {'unit': _type.unit}),
+                onChanged: () => setState(() {}),
+                validator: (v) =>
+                    positive(v!) == null ? t('check.dose_value') : null,
+              ),
+              gap,
               Wrap(
                 spacing: 8,
                 children: [
@@ -506,9 +536,6 @@ class _FertilisationFormState extends State<FertilisationForm> {
                     }),
                   ),
               ],
-              gap,
-              if (widget.farm.can('fertilisation'))
-                FilledButton(onPressed: _save, child: Text(t('action.save'))),
               if (e != null && widget.farm.mayRemove('fertilisation')) ...[
                 gap,
                 OutlinedButton(

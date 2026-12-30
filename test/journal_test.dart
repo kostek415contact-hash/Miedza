@@ -42,6 +42,7 @@ void main() {
     await tap(find.text('Wałowanie'));
     await tap(find.text('Zapisz'));
     expect(farm.worksOf('c').single.kind, WorkKind.rolling);
+    await tap(find.text('Gotowe'));
 
     await tap(find.text('Więcej'));
     await tap(find.text('Pola i płodozmian'));
