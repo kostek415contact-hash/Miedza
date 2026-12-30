@@ -22,7 +22,7 @@ Farm _farm() {
 }
 
 void main() {
-  testWidgets('a field work goes from the plus button to the journal', (
+  testWidgets('a field work goes from the start to the journal', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -37,12 +37,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byTooltip('Dodaj wpis'));
+    await tap(find.text('Inny wpis'));
     expect(find.text('Co robiłeś?'), findsOneWidget);
     await tap(find.text('Wałowanie'));
     await tap(find.text('Zapisz'));
     expect(farm.worksOf('c').single.kind, WorkKind.rolling);
 
+    await tap(find.text('Więcej'));
+    await tap(find.text('Pola i płodozmian'));
     await tap(find.text('Dziennik'));
     expect(find.text('Wałowanie · rzepak'), findsOneWidget);
     await tap(find.text('Opryski'));
@@ -59,7 +61,21 @@ void main() {
       addTearDown(tester.view.reset);
       final farm = _farm()..setTheme('copper');
       await tester.pumpWidget(MiedzaApp(key: UniqueKey(), farm: farm));
-      for (final place in ['Dziennik', 'Zwierzęta', 'Więcej', 'Pola']) {
+      await tester.pumpAndSettle();
+      final places = size.width < 800
+          ? [
+              'Obora',
+              'Wróć',
+              'Magazyn',
+              'Wróć',
+              'Więcej',
+              'Pola i płodozmian',
+              'Dziennik',
+              'Wróć',
+            ]
+          : ['Pola', 'Obora', 'Magazyn', 'Dziennik', 'Więcej', 'Start'];
+      for (final place in places) {
+        await tester.ensureVisible(find.text(place).last);
         await tester.tap(find.text(place).last);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$place $size');

@@ -13,9 +13,11 @@ import 'journal_page.dart';
 import 'lock_gate.dart';
 import 'map_page.dart';
 import 'more_page.dart';
+import 'start_page.dart';
 import 'sync_bar.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
+import 'warehouse_page.dart';
 
 class MiedzaApp extends StatelessWidget {
   const MiedzaApp({super.key, required this.farm, this.checkUpdates = false});
@@ -52,8 +54,12 @@ class _Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<_Shell> {
-  /// Fields are where the app starts.
-  int _index = 1;
+  _Place _place = _Place.start;
+
+  /// Where "back" leads from fields and the journal: they are opened from
+  /// "More" on the phone.
+  _Place _from = _Place.start;
+
   late final _sync = SyncStatus(
     Sync(widget.farm),
     idle: () => mounted && !Navigator.of(context).canPop(),
@@ -94,18 +100,50 @@ class _ShellState extends State<_Shell> {
     super.dispose();
   }
 
-  /// Icon (a [FarmIcon] name or Material data) and label of each place.
-  static const _places = <(Object, String)>[
-    (Icons.menu_book_outlined, 'nav.journal'),
-    ('field', 'nav.fields'),
-    ('cow', 'nav.animals'),
-    (Icons.grid_view, 'nav.more'),
-    ('map', 'map.title'),
-  ];
+  void _go(_Place place) => setState(() {
+    _from = _place == _Place.more ? _Place.more : _Place.start;
+    _place = place;
+  });
 
-  static Widget _icon(Object icon) => switch (icon) {
-    final IconData data => Icon(data),
-    final name => Builder(builder: (_) => FarmIcon(name as String, size: 26)),
+  void _back() => _go(_from);
+
+  static const _icons = {
+    _Place.start: 'harvest',
+    _Place.fields: 'field',
+    _Place.barn: 'cow',
+    _Place.stock: 'store',
+    _Place.journal: 'receipt',
+    _Place.map: 'map',
+  };
+
+  static Widget _icon(_Place place) => switch (_icons[place]) {
+    final String name => Builder(builder: (_) => FarmIcon(name, size: 28)),
+    null => const Icon(Icons.grid_view),
+  };
+
+  static String _label(_Place place) => t(switch (place) {
+    _Place.start => 'nav.start',
+    _Place.fields => 'nav.fields',
+    _Place.barn => 'nav.barn',
+    _Place.stock => 'nav.stock',
+    _Place.journal => 'nav.journal',
+    _Place.map => 'map.title',
+    _Place.more => 'nav.more',
+  });
+
+  Widget _page(Farm farm) => switch (_place) {
+    _Place.start => StartPage(farm: farm),
+    _Place.fields => FieldsPage(farm: farm),
+    _Place.barn => AnimalsPage(farm: farm),
+    _Place.stock => WarehousePage(farm: farm),
+    _Place.journal => JournalPage(farm: farm),
+    _Place.map => MapPage(farm: farm),
+    _Place.more => MorePage(
+      farm: farm,
+      sync: _sync,
+      onFields: () => _go(_Place.fields),
+      onJournal: () => _go(_Place.journal),
+    ),
   };
 
   @override
@@ -114,105 +152,115 @@ class _ShellState extends State<_Shell> {
     builder: (context, _) {
       final farm = widget.farm;
       final wide = MediaQuery.sizeOf(context).width >= 800;
-      // the map has its own place only beside the wide menu
-      if (!wide && _index == 4) _index = 1;
-      final page = [
-        JournalPage(farm: farm),
-        FieldsPage(farm: farm),
-        AnimalsPage(farm: farm),
-        MorePage(farm: farm, sync: _sync),
-        MapPage(farm: farm),
-      ][_index];
-      void select(int i) => setState(() => _index = i);
+      // prices stay hidden from accounts without them
+      if (_place == _Place.stock && !farm.seesMoney) _place = _Place.start;
       final body = Column(
         children: [
           SyncBar(status: _sync),
-          Expanded(child: page),
+          Expanded(child: _page(farm)),
         ],
       );
       final colors = Theme.of(context).colorScheme;
-      final canAdd = canAddAnything(farm);
-      final add = FloatingActionButton(
-        tooltip: t('add.action'),
-        backgroundColor: colors.tertiary,
-        foregroundColor: colors.onTertiary,
-        shape: const CircleBorder(),
-        onPressed: () => showAddSheet(context, farm),
-        child: const Icon(Icons.add, size: 32),
-      );
+      final add = _place == _Place.journal && canAddAnything(farm)
+          ? FloatingActionButton(
+              tooltip: t('add.action'),
+              backgroundColor: colors.tertiary,
+              foregroundColor: colors.onTertiary,
+              shape: const CircleBorder(),
+              onPressed: () => showAddSheet(context, farm),
+              child: const Icon(Icons.add, size: 32),
+            )
+          : null;
+      final Widget scaffold;
       if (wide) {
-        return Scaffold(
+        final places = [
+          for (final p in _Place.values)
+            if (p != _Place.stock || farm.seesMoney) p,
+        ];
+        scaffold = Scaffold(
           body: Row(
             children: [
               NavigationRail(
-                selectedIndex: _index,
-                onDestinationSelected: select,
+                selectedIndex: places.indexOf(_place),
+                onDestinationSelected: (i) => _go(places[i]),
                 labelType: NavigationRailLabelType.all,
                 indicatorColor: colors.secondaryContainer,
-                leading: canAdd ? add : null,
+                scrollable: true,
                 destinations: [
-                  for (final (icon, label) in _places)
+                  for (final p in places)
                     NavigationRailDestination(
-                      icon: _icon(icon),
-                      label: Text(t(label)),
+                      icon: _icon(p),
+                      label: Text(_label(p)),
                     ),
                 ],
               ),
               Expanded(child: body),
             ],
           ),
+          floatingActionButton: add,
         );
-      }
-      return Scaffold(
-        body: body,
-        floatingActionButton: canAdd ? add : null,
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-        bottomNavigationBar: BottomAppBar(
-          height: 72,
-          padding: EdgeInsets.zero,
-          color: colors.surfaceContainer,
-          child: Row(
+      } else {
+        final Widget bar;
+        if (_place == _Place.start) {
+          bar = Row(
             children: [
-              for (var i = 0; i < 4; i++) ...[
-                // room for the round button in the middle
-                if (i == 2) const SizedBox(width: 72),
+              for (final p in [
+                _Place.barn,
+                if (farm.seesMoney) _Place.stock,
+                _Place.more,
+              ]) ...[
+                if (p != _Place.barn) const SizedBox(width: 8),
                 Expanded(
-                  child: InkResponse(
-                    onTap: () => select(i),
-                    child: IconTheme(
-                      data: IconThemeData(
-                        color: i == _index
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                        size: 26,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          _icon(_places[i].$1),
-                          Text(
-                            t(_places[i].$2),
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: i == _index
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: i == _index
-                                  ? colors.primary
-                                  : colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
+                  child: OutlinedButton(
+                    onPressed: () => _go(p),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(64),
+                      padding: const EdgeInsets.all(4),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _icon(p),
+                        Text(
+                          _label(p),
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ],
             ],
+          );
+        } else {
+          bar = OutlinedButton.icon(
+            onPressed: _back,
+            icon: const Icon(Icons.arrow_back),
+            label: Text(t('nav.back')),
+          );
+        }
+        scaffold = Scaffold(
+          body: body,
+          floatingActionButton: add,
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+              child: bar,
+            ),
           ),
-        ),
+        );
+      }
+      return PopScope(
+        canPop: _place == _Place.start,
+        onPopInvokedWithResult: (done, _) {
+          if (!done) _back();
+        },
+        child: scaffold,
       );
     },
   );
 }
+
+/// The places of the app, in the order of the wide menu.
+enum _Place { start, fields, barn, stock, journal, map, more }

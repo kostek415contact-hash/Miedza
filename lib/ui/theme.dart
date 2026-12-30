@@ -37,7 +37,22 @@ ThemeData _theme(
         outlineVariant: Color(line),
       );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  final edge = BorderSide(color: Color(line), width: 2);
+  const action = TextStyle(
+    fontFamily: 'Barlow',
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+  );
+  OutlineInputBorder field(BorderSide side) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: side,
+  );
+  // a picked chip is filled with the colour of the text
+  final picked = WidgetStateColor.resolveWith(
+    (s) => Color(s.contains(WidgetState.selected) ? bg : text),
+  );
   return ThemeData(
+    fontFamily: 'Barlow',
     colorScheme: scheme,
     scaffoldBackgroundColor: Color(bg),
     appBarTheme: AppBarTheme(
@@ -46,6 +61,7 @@ ThemeData _theme(
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
+        fontFamily: 'Barlow',
         color: Color(text),
         fontSize: 22,
         fontWeight: FontWeight.w800,
@@ -57,28 +73,46 @@ ThemeData _theme(
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Color(line)),
+        side: edge,
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(56),
+        textStyle: action,
         shape: shape,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
+        minimumSize: const Size.fromHeight(52),
+        textStyle: action,
         foregroundColor: Color(text),
         backgroundColor: Color(card),
-        side: BorderSide(color: Color(line)),
+        side: edge,
         shape: shape,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Color(card),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      border: field(edge),
+      enabledBorder: field(edge),
+      focusedBorder: field(BorderSide(color: Color(primary), width: 3)),
+    ),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      side: edge,
+      color: WidgetStateProperty.resolveWith(
+        (s) => Color(s.contains(WidgetState.selected) ? text : card),
+      ),
+      checkmarkColor: Color(bg),
+      labelStyle: TextStyle(
+        fontFamily: 'Barlow',
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: picked,
+      ),
     ),
   );
 }
@@ -87,16 +121,16 @@ ThemeData _theme(
 final themes = <String, ThemeData>{
   'forest': _theme(
     Brightness.light,
-    bg: 0xFFF2F4F0,
+    bg: 0xFFFBF8F1,
     card: 0xFFFFFFFF,
-    text: 0xFF171B18,
-    muted: 0xFF4F5851,
-    line: 0xFFD3D8D1,
-    primary: 0xFF1E5B3A,
+    text: 0xFF17150F,
+    muted: 0xFF4C473A,
+    line: 0xFF17150F,
+    primary: 0xFF1F5C38,
     onPrimary: 0xFFFFFFFF,
-    accent: 0xFFA9551F,
+    accent: 0xFFB23F17,
     onAccent: 0xFFFFFFFF,
-    soft: 0xFFE4EFE6,
+    soft: 0xFFF1EDE1,
     warn: 0xFFFBEBDD,
   ),
   'night': _theme(

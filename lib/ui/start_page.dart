@@ -1,0 +1,446 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/farm.dart';
+import '../domain/command.dart';
+import '../domain/field_work.dart';
+import '../l10n/strings.dart';
+import 'add_sheet.dart';
+import 'deadline_pages.dart';
+import 'farm_icons.dart';
+import 'parcel_form.dart';
+import 'today_card.dart';
+import 'widgets.dart';
+import 'work_pages.dart';
+
+/// "Co dziś robisz?": what waits today and the main works around the button
+/// that takes a spoken sentence.
+class StartPage extends StatelessWidget {
+  const StartPage({super.key, required this.farm});
+
+  final Farm farm;
+
+  /// Icon, label, what it opens and the place of the circle.
+  static const _wheel = <(String, String, Object, Offset)>[
+    ('spray', 'start.spray', 'spray', Offset(0, 176)),
+    ('spread', 'start.fertilisation', 'fertilisation', Offset(24, 60)),
+    ('seed', 'start.sowing', WorkKind.sowing, Offset(131, 4)),
+    ('plow', 'start.ploughing', WorkKind.ploughing, Offset(238, 60)),
+    ('harvest', 'start.harvest', WorkKind.harvest, Offset(262, 176)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final say = canAddAnything(farm);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                  sliver: SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          t('start.title'),
+                          style: const TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _Rise(child: _Today(farm: farm)),
+                        const Spacer(),
+                        const SizedBox(height: 12),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: 362,
+                            height: 296,
+                            child: Stack(
+                              children: [
+                                for (final (icon, label, value, at) in _wheel)
+                                  if (mayEnter(farm, value))
+                                    Positioned(
+                                      left: at.dx,
+                                      top: at.dy,
+                                      child: _Circle(
+                                        size: 100,
+                                        icon: icon,
+                                        label: t(label),
+                                        onTap: () =>
+                                            openEntry(context, farm, value),
+                                      ),
+                                    ),
+                                if (say)
+                                  Positioned(
+                                    left: 103,
+                                    top: 140,
+                                    child: _Pulse(
+                                      color: colors.primary,
+                                      child: _Circle(
+                                        size: 156,
+                                        icon: 'mic',
+                                        label: t('start.say'),
+                                        main: true,
+                                        onTap: () => _say(context),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (say)
+                          TextButton.icon(
+                            onPressed: () => showAddSheet(context, farm),
+                            icon: const Icon(Icons.add),
+                            label: Text(
+                              t('start.other'),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _say(BuildContext context) async {
+    final choice = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _SaySheet(farm),
+    );
+    if (choice == null || !context.mounted) return;
+    await openEntry(context, farm, choice);
+  }
+}
+
+/// Up to three urgent things in one card.
+class _Today extends StatelessWidget {
+  const _Today({required this.farm});
+
+  final Farm farm;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final now = farm.today;
+    final today = DateTime(now.year, now.month, now.day);
+    final tasks = todayTasks(farm);
+    void open(Widget page) => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ListenableBuilder(listenable: farm, builder: (_, _) => page),
+      ),
+    );
+    Widget row(
+      Widget icon,
+      String text,
+      String? under,
+      VoidCallback onTap, {
+      Color? color,
+    }) => InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Row(
+          children: [
+            icon,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                  if (under != null)
+                    Text(
+                      under,
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+    final empty = farm.parcels.isEmpty && farm.can('parcel');
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Text(
+              tasks.isEmpty
+                  ? t('start.nothing')
+                  : t('start.today', {'count': tasks.length}),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (empty)
+            row(
+              const FarmIcon('map', size: 28),
+              t('start.first'),
+              null,
+              () => open(ParcelForm(farm: farm)),
+            ),
+          for (final task in tasks.take(3))
+            row(
+              Icon(
+                task.date.isBefore(today)
+                    ? Icons.warning_amber
+                    : task.work
+                    ? Icons.agriculture
+                    : Icons.notifications_active_outlined,
+                color: task.date.isBefore(today) ? colors.tertiary : null,
+              ),
+              task.text,
+              formatDate(task.date),
+              () => open(
+                task.work
+                    ? WorkPage(farm: farm, cropId: task.cropId)
+                    : DeadlinesPage(farm: farm),
+              ),
+              color: task.date.isBefore(today) ? colors.tertiary : null,
+            ),
+          row(
+            const Icon(Icons.event),
+            t('start.more'),
+            null,
+            () => open(DeadlinesPage(farm: farm)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Circle extends StatelessWidget {
+  const _Circle({
+    required this.size,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.main = false,
+  });
+
+  final double size;
+  final String icon, label;
+  final VoidCallback onTap;
+  final bool main;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = main ? colors.onPrimary : colors.onSurface;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: main ? colors.primary : colors.surfaceContainer,
+        shape: CircleBorder(
+          side: main
+              ? BorderSide.none
+              : BorderSide(color: colors.outlineVariant, width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: size,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  FarmIcon(icon, size: main ? 44 : 34, color: ink),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: main ? 22 : 16,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Comes in from below, once.
+class _Rise extends StatelessWidget {
+  const _Rise({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 1, end: 0),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOut,
+          child: child,
+          builder: (_, left, child) => Opacity(
+            opacity: 1 - left,
+            child: Transform.translate(
+              offset: Offset(0, 16 * left),
+              child: child,
+            ),
+          ),
+        );
+}
+
+/// A ring that breathes a few times and then rests.
+class _Pulse extends StatelessWidget {
+  const _Pulse({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 3),
+          duration: const Duration(milliseconds: 5400),
+          child: child,
+          builder: (_, v, child) {
+            final wave = 1 - (2 * (v % 1) - 1).abs();
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.2),
+                    spreadRadius: 9 * wave,
+                  ),
+                ],
+              ),
+              child: child,
+            );
+          },
+        );
+}
+
+/// The kinds a sentence can point at, the narrower ones first.
+const _kinds = <String, Object>{
+  'paper': 'paper',
+  'photo': 'photo',
+  'note': 'note',
+  'animal': 'animal',
+  'spray': 'spray',
+  'fertilisation': 'fertilisation',
+  'harvest': WorkKind.harvest,
+  'sowing': WorkKind.sowing,
+  'ploughing': WorkKind.ploughing,
+  'cultivation': WorkKind.cultivation,
+  'harrowing': WorkKind.harrowing,
+  'rolling': WorkKind.rolling,
+  'mowing': WorkKind.mowing,
+};
+
+/// The entry a sentence means, or null.
+Object? spokenEntry(String sentence) =>
+    _kinds[entryOf(sentence, {
+      for (final kind in _kinds.keys) kind: t('say.words.$kind').split(','),
+    })];
+
+/// A field for a sentence; the keyboard of the phone turns speech into text.
+class _SaySheet extends StatefulWidget {
+  const _SaySheet(this.farm);
+
+  final Farm farm;
+
+  @override
+  State<_SaySheet> createState() => _SaySheetState();
+}
+
+class _SaySheetState extends State<_SaySheet> {
+  var _text = '';
+
+  String _what(Object value) => value is WorkKind
+      ? t('work.kind.${value.name}').toLowerCase()
+      : t('say.what.$value');
+
+  @override
+  Widget build(BuildContext context) {
+    final found = spokenEntry(_text);
+    final value = found != null && mayEnter(widget.farm, found) ? found : null;
+    void go() {
+      if (value != null) Navigator.pop(context, value);
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t('say.title'), style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          TextField(
+            autofocus: true,
+            textInputAction: TextInputAction.go,
+            decoration: InputDecoration(hintText: t('say.hint')),
+            onChanged: (v) => setState(() => _text = v),
+            onSubmitted: (_) => go(),
+          ),
+          const SizedBox(height: 12),
+          if (_text.trim().isNotEmpty && value == null) Text(t('say.unknown')),
+          if (value != null)
+            FilledButton(
+              onPressed: go,
+              child: Text(t('say.open', {'what': _what(value)})),
+            ),
+        ],
+      ),
+    );
+  }
+}

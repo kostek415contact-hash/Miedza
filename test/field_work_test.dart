@@ -50,6 +50,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tap(find.text('Więcej'));
+    await tap(find.text('Pola i płodozmian'));
+    await tap(find.text('Pola'));
     await tap(find.text('żyto'));
     await tap(find.text('Kolejność prac'));
     await tap(find.text('Dodaj nawożenie'));
@@ -164,6 +167,9 @@ void main() {
     Future<void> type(String label, String value) =>
         tester.enterText(find.widgetWithText(TextFormField, label), value);
 
+    await tap('Więcej');
+    await tap('Pola i płodozmian');
+    await tap('Pola');
     await tap('rzepak');
     await tap('Kolejność prac');
     await tap('Dodaj nawożenie');

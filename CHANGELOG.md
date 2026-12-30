@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.51.0
+
+- Nowy wygląd: duże przyciski z grubą ramką, czcionka Barlow, nowe ikony.
+- Start „Co dziś robisz?”: pilne sprawy w jednej karcie, prace w kółku i przycisk „Powiedz” (mówisz przez mikrofon na klawiaturze, aplikacja otwiera właściwy formularz).
+- Na dole Obora, Magazyn i Więcej; pozostałe ekrany mają przycisk „Wróć”.
+- „Więcej” w czterech rozwijanych grupach; „Pola” i „Dziennik” są w grupie „Pola i płodozmian”.
+
 ## 0.50.0
 
 - Rysowanie uprawy na mapie: punkty przyciągają się do narożników i boków sąsiednich upraw i działek, a bok biegnie po łagodnie wygiętej granicy. Można to wyłączyć.

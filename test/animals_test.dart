@@ -102,7 +102,7 @@ void main() {
     addTearDown(tester.view.reset);
     final farm = Farm(Store.memory(), clock: () => DateTime(2027, 3, 1));
     await tester.pumpWidget(MiedzaApp(farm: farm));
-    await tester.tap(find.text('Zwierzęta'));
+    await tester.tap(find.text('Obora'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dodaj zdarzenie'));
     await tester.pumpAndSettle();

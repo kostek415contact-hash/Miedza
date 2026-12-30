@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'deadline_pages.dart';
 import 'documents_page.dart';
+import 'farm_icons.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
 import 'machines_page.dart';
@@ -24,12 +25,21 @@ import 'sync_page.dart';
 import 'warehouse_page.dart';
 import 'widgets.dart';
 
-/// Every part of the app that has no place on the bottom bar.
+/// Every other part of the app, in four drawers.
 class MorePage extends StatelessWidget {
-  const MorePage({super.key, required this.farm, required this.sync});
+  const MorePage({
+    super.key,
+    required this.farm,
+    required this.sync,
+    required this.onFields,
+    required this.onJournal,
+  });
 
   final Farm farm;
   final SyncStatus sync;
+
+  /// Fields and the journal are places of the shell and stay up to date.
+  final VoidCallback onFields, onJournal;
 
   @override
   Widget build(BuildContext context) {
@@ -54,15 +64,50 @@ class MorePage extends StatelessWidget {
       appBar: AppBar(title: Text(t('nav.more'))),
       body: PageBody(
         children: [
-          TileGrid(
-            children: [
-              tile('map', null, 'map.title', () => MapPage(farm: farm)),
-              tile(
-                '',
-                Icons.event,
-                'due.title',
-                () => DeadlinesPage(farm: farm),
+          if (farm.seesMoney)
+            _Drawer(
+              title: t('more.money'),
+              icon: 'receipt',
+              open: true,
+              tiles: [
+                tile(
+                  '',
+                  Icons.savings_outlined,
+                  'profit.title',
+                  () => ProfitPage(farm: farm),
+                ),
+                tile(
+                  '',
+                  Icons.receipt_long,
+                  'paper.title',
+                  () => DocumentsPage(farm: farm),
+                ),
+                tile(
+                  '',
+                  Icons.inventory_2_outlined,
+                  'stock.title',
+                  () => WarehousePage(farm: farm),
+                ),
+                tile(
+                  '',
+                  Icons.download,
+                  'export.title',
+                  () => ExportPage(farm: farm),
+                ),
+              ],
+            ),
+          _Drawer(
+            title: t('more.fields'),
+            icon: 'map',
+            open: !farm.seesMoney,
+            tiles: [
+              MenuTile(icon: 'field', label: t('nav.fields'), onTap: onFields),
+              MenuTile(
+                icon: 'receipt',
+                label: t('nav.journal'),
+                onTap: onJournal,
               ),
+              tile('map', null, 'map.title', () => MapPage(farm: farm)),
               tile(
                 '',
                 Icons.fact_check_outlined,
@@ -77,27 +122,29 @@ class MorePage extends StatelessWidget {
               ),
               tile('spread', null, 'plan.title', () => PlanPage(farm: farm)),
               tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
-              if (farm.seesMoney)
-                tile(
-                  '',
-                  Icons.inventory_2_outlined,
-                  'stock.title',
-                  () => WarehousePage(farm: farm),
-                ),
-              if (farm.seesMoney)
-                tile(
-                  '',
-                  Icons.receipt_long,
-                  'paper.title',
-                  () => DocumentsPage(farm: farm),
-                ),
-              if (farm.seesMoney)
-                tile(
-                  '',
-                  Icons.savings_outlined,
-                  'profit.title',
-                  () => ProfitPage(farm: farm),
-                ),
+              if (farm.sees('photo'))
+                tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
+              if (farm.sees('note'))
+                tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
+              tile(
+                'harvest',
+                null,
+                'history.title',
+                () => HistoryPage(farm: farm),
+              ),
+            ],
+          ),
+          _Drawer(
+            title: t('more.work'),
+            icon: 'tractor',
+            open: false,
+            tiles: [
+              tile(
+                '',
+                Icons.event,
+                'due.title',
+                () => DeadlinesPage(farm: farm),
+              ),
               if (farm.sees('machine'))
                 tile(
                   '',
@@ -105,28 +152,11 @@ class MorePage extends StatelessWidget {
                   'machine.title',
                   () => MachinesPage(farm: farm),
                 ),
-              if (farm.sees('note'))
-                tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
-              if (farm.sees('photo'))
-                tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
-              tile(
-                'harvest',
-                null,
-                'history.title',
-                () => HistoryPage(farm: farm),
-              ),
               tile(
                 '',
-                Icons.download,
-                'export.title',
-                () => ExportPage(farm: farm),
-              ),
-              tile('', Icons.sync, 'sync.title', () => SyncPage(status: sync)),
-              tile(
-                '',
-                Icons.lock_outline,
-                'security.title',
-                () => SecurityPage(sync: sync.sync),
+                Icons.menu_book_outlined,
+                'norms.title',
+                () => const NormsPage(),
               ),
               tile(
                 '',
@@ -139,11 +169,19 @@ class MorePage extends StatelessWidget {
                       : null,
                 ),
               ),
+            ],
+          ),
+          _Drawer(
+            title: t('more.settings'),
+            icon: Icons.settings_outlined,
+            open: false,
+            tiles: [
+              tile('', Icons.sync, 'sync.title', () => SyncPage(status: sync)),
               tile(
                 '',
-                Icons.menu_book_outlined,
-                'norms.title',
-                () => const NormsPage(),
+                Icons.lock_outline,
+                'security.title',
+                () => SecurityPage(sync: sync.sync),
               ),
               tile(
                 '',
@@ -157,4 +195,42 @@ class MorePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One drawer: a large row that opens to its tiles.
+class _Drawer extends StatelessWidget {
+  const _Drawer({
+    required this.title,
+    required this.icon,
+    required this.tiles,
+    required this.open,
+  });
+
+  final String title;
+
+  /// A [FarmIcon] name or a Material [IconData].
+  final Object icon;
+  final List<Widget> tiles;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      initiallyExpanded: open,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      minTileHeight: 68,
+      leading: switch (icon) {
+        final IconData data => Icon(data, size: 30),
+        final name => FarmIcon(name as String, size: 30),
+      },
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+      ),
+      childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      children: [TileGrid(children: tiles)],
+    ),
+  );
 }

@@ -61,6 +61,14 @@ Future<void> showAddSheet(BuildContext context, Farm farm) async {
     builder: (context) => _AddSheet(farm),
   );
   if (choice == null || !context.mounted) return;
+  await openEntry(context, farm, choice);
+}
+
+/// Whether this account may add such an entry.
+bool mayEnter(Farm farm, Object choice) => _allowed(farm, choice);
+
+/// The form of one kind of entry: a [WorkKind] or a name from the list below.
+Future<void> openEntry(BuildContext context, Farm farm, Object choice) async {
   void open(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   switch (choice) {
