@@ -12,6 +12,7 @@ import '../data/store.dart';
 import '../domain/application_gml.dart';
 import '../domain/application_info.dart';
 import '../domain/crop_catalog.dart';
+import '../domain/declared_crops.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/schemes.dart';
@@ -312,6 +313,24 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
             c.areaOn(parcel!.id) > 0,
       );
       if (exists) continue;
+      // one downloaded from the agency takes the letter and is not added again
+      final downloaded = unlettered(
+        farm.crops,
+        season: farm.season,
+        parcelId: parcel.id,
+        area: d.area,
+        name: name,
+        translate: t,
+      );
+      if (downloaded != null) {
+        farm.saveCrop(
+          Crop.fromJson(downloaded.id, {
+            ...downloaded.toJson(),
+            'plotLabel': d.label,
+          }),
+        );
+        continue;
+      }
       final key = cropCatalog.keys.where((k) => t(k) == name).firstOrNull;
       farm.saveCrop(
         Crop(

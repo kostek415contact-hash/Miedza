@@ -38,6 +38,7 @@ class Farm extends ChangeNotifier {
     bigText = saved?['bigText'] as bool? ?? false;
     motion = saved?['motion'] as bool? ?? true;
     water = saved?['water'] as String? ?? '200';
+    agencyAddress = saved?['agencyAddress'] as String? ?? '';
     rotationCrops = {
       for (final k in saved?['rotationCrops'] as List? ?? const []) '$k',
     };
@@ -121,6 +122,10 @@ class Farm extends ChangeNotifier {
 
   /// Spray liquid in litres per hectare and the sprayer's tank, as typed.
   late String water, tank;
+
+  /// Where the declared crops are asked for, if not at the usual address;
+  /// "{year}" stands for the year.
+  late String agencyAddress;
 
   DateTime get today {
     final now = _clock();
@@ -846,10 +851,16 @@ class Farm extends ChangeNotifier {
     store.put('setting', 'app', _settings());
   }
 
+  void setAgencyAddress(String value) {
+    agencyAddress = value;
+    _saveSettings();
+  }
+
   void _saveSettings() => _put('setting', 'app', _settings());
 
   Map<String, Object?> _settings() => {
     'season': season,
+    'agencyAddress': agencyAddress,
     'theme': theme,
     'autoUpdate': autoUpdate,
     'bigText': bigText,

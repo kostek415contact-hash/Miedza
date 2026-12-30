@@ -78,4 +78,37 @@ void main() {
     expect(() => readAgencyCrops('<html/>'), throwsFormatException);
     expect(() => readAgencyCrops('{}'), throwsFormatException);
   });
+
+  test('finds the downloaded crop which a plot of the application is', () {
+    const crop = Crop(
+      id: 'c',
+      name: 'Pszenica ozima',
+      season: 2026,
+      parts: [CropPart('p', 100)],
+    );
+    Crop? find(String name, {int season = 2026}) => unlettered(
+      [crop],
+      season: season,
+      parcelId: 'p',
+      area: 101,
+      name: name,
+      translate: (key) => key,
+    );
+    expect(find('pszenica ozima')?.id, 'c');
+    expect(find('Rzepak ozimy'), isNull);
+    expect(find('Pszenica ozima', season: 2025), isNull);
+  });
+
+  test('asks at an address typed by hand', () {
+    final q = agencyCropsQuery(
+      parseOutline(parcel(100).outline),
+      2027,
+      'https://example.org/{year}/wfs?typeNames=a:b_{year}',
+    );
+    expect(q.host, 'example.org');
+    expect(q.path, '/2027/wfs');
+    expect(q.queryParameters['typeNames'], 'a:b_2027');
+    expect(usableAgencyAddress(agencyDefaultAddress), isTrue);
+    expect(usableAgencyAddress('http://example.org?typeNames=a'), isFalse);
+  });
 }

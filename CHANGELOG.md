@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.61.1
+
+- Nowy ekran „Integracje” (Więcej → Ustawienia i kopia): można tam zmienić adres usługi ARiMR, gdyby agencja go zmieniła.
+- Import wniosku po pobraniu upraw z ARiMR nie dodaje ich drugi raz.
+
 ## 0.61.0
 
 - Pola: nowy przycisk „Uprawy z ARiMR” pobiera zadeklarowane uprawy z Twoich działek (od 2025 r.) razem z obrysami i powierzchnią z publicznej mapy agencji. Uprawom, które już są w aplikacji, poprawia obrys.

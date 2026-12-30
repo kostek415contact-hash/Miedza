@@ -12,6 +12,7 @@ import 'documents_page.dart';
 import 'farm_icons.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
+import 'integrations_page.dart';
 import 'machines_page.dart';
 import 'map_page.dart';
 import 'notify_page.dart';
@@ -190,6 +191,13 @@ class MorePage extends StatelessWidget {
             open: false,
             tiles: [
               tile('', Icons.sync, 'sync.title', () => SyncPage(status: sync)),
+              if (farm.can('crop'))
+                tile(
+                  '',
+                  Icons.hub_outlined,
+                  'integrations.title',
+                  () => IntegrationsPage(farm: farm),
+                ),
               tile(
                 '',
                 Icons.lock_outline,

@@ -162,3 +162,30 @@ String? catalogKey(String name, String Function(String key) translate) {
           .where((k) => lower.startsWith('${translate(k).toLowerCase()} '))
           .firstOrNull;
 }
+
+/// The crop without a plot letter, as one downloaded from the agency, which a
+/// plot of the application is: a main crop of the same plant on the parcel,
+/// the closest in area.
+Crop? unlettered(
+  List<Crop> crops, {
+  required int season,
+  required String parcelId,
+  required Ares area,
+  required String name,
+  required String Function(String key) translate,
+}) {
+  final key = catalogKey(name, translate);
+  final found = [
+    for (final c in crops)
+      if (c.season == season &&
+          c.kind == CropKind.main &&
+          c.plotLabel.isEmpty &&
+          c.areaOn(parcelId) > 0 &&
+          (c.name.toLowerCase() == name.toLowerCase() ||
+              (key != null && catalogKey(c.name, translate) == key)))
+        c,
+  ];
+  int off(Crop c) => (c.areaOn(parcelId) - area).abs();
+  found.sort((a, b) => off(a).compareTo(off(b)));
+  return found.firstOrNull;
+}

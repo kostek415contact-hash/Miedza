@@ -78,7 +78,11 @@ class AgencyCropsPage extends StatefulWidget {
   });
 
   final Farm farm;
-  final Future<List<AgencyCrop>> Function(List<String> outlines, int year)
+  final Future<List<AgencyCrop>> Function(
+    List<String> outlines,
+    int year,
+    String address,
+  )
   fetch;
 
   @override
@@ -107,9 +111,11 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
     });
     final parcels = farm.parcels.where((p) => p.outline.isNotEmpty).toList();
     try {
-      final all = await widget.fetch([
-        for (final p in parcels) p.outline,
-      ], year);
+      final all = await widget.fetch(
+        [for (final p in parcels) p.outline],
+        year,
+        farm.agencyAddress,
+      );
       if (!mounted) return;
       setState(() => _found = ownCrops(all, parcels));
     } catch (_) {
