@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.61.4
+
+- Uprawy z ARiMR narysowane skośnie do granicy dochodzą teraz do niej na całej długości (pobierz je ponownie).
+
 ## 0.61.3
 
 - Mapa pokazuje, gdzie jest wolne (żółte paski z powierzchnią) i co jest nieuprawne (szare).

@@ -142,4 +142,30 @@ void main() {
     expect(Parcel.fromJson('p', p.toJson()).arable, 329);
     expect(const Parcel(id: 'q', number: '2', area: 100).usable, 100);
   });
+
+  test('a crop drawn askew to the border reaches it along the whole side', () {
+    GeoPoint at(double x, double y) =>
+        (lat: 52 + y / 111320, lon: 19 + x / 68540);
+    final parcel = Parcel(
+      id: 'p',
+      number: '1',
+      area: 600,
+      outline: outlineText([
+        [at(0, 0), at(100, 0), at(100, 600), at(0, 600)],
+      ]),
+    );
+    final drawn = [
+      [at(50, -1), at(101.8, 0), at(96.5, 598), at(50, 600)],
+    ];
+    final moved = onBorders(drawn, [parcel], reach: agencyDrawingReach).single;
+    expect(moved[1].lon, closeTo(at(100, 0).lon, 1e-7));
+    expect(moved[2].lon, closeTo(at(100, 0).lon, 1e-7));
+    expect(moved[2].lat, closeTo(at(0, 600).lat, 1e-7));
+    // a strip three metres wide along the border stays a strip
+    final strip = [
+      [at(96, 100), at(100, 100), at(100, 200), at(96, 200)],
+    ];
+    final kept = onBorders(strip, [parcel], reach: agencyDrawingReach).single;
+    expect(kept.first.lon, closeTo(at(96, 0).lon, 1e-7));
+  });
 }

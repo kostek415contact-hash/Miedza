@@ -10,7 +10,14 @@
 
 ## Do zrobienia
 
-- Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Do zrobienia: powierzchnia kwalifikowana (MKO) i elementy krajobrazu z usług LPIS.
+- Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Powierzchnia uprawna (MKO) i wolne miejsce na mapie w 0.61.3.
+
+Dane z internetu (wybrane 2026-12-30):
+
+- [ ] IMGW: ostrzeżenia meteorologiczne dla powiatu gospodarstwa (pogoda już jest).
+- [ ] IUNG: zagrożenie suszą dla gminy i upraw (monitoring suszy).
+- [ ] GUGiK: spadki terenu z numerycznego modelu terenu, na mapie i w płodozmianie.
+- [ ] Zdjęcia satelitarne Copernicus: kondycja upraw (NDVI) na mapie. Wymaga darmowego konta i klucza, wpisywanych w Integracjach.
 
 W tej kolejności:
 

@@ -195,16 +195,31 @@ Crop? unlettered(
 /// metres: the agency's borders and those of the land register differ a little.
 const agencyReach = 2.5;
 
-/// [rings] with the corners near a border of [parcels] moved onto it.
-Rings onBorders(Rings rings, List<Parcel> parcels) {
+/// The reach for declared crops, which are often drawn askew to the border.
+const agencyDrawingReach = 4.5;
+
+/// [rings] with the corners near a border of [parcels] moved onto it. A shape
+/// whose size a long reach would change much, as a narrow strip along a border,
+/// is pulled from [agencyReach] only.
+Rings onBorders(
+  Rings rings,
+  List<Parcel> parcels, {
+  double reach = agencyReach,
+}) {
   final borders = [
     for (final p in parcels)
       if (parseOutline(p.outline) case final r when r.isNotEmpty) r,
   ];
-  return [
+  Rings pulled(double from) => [
     for (final ring in rings)
-      [for (final p in ring) snapToBorders(p, borders, agencyReach) ?? p],
+      [for (final p in ring) snapToBorders(p, borders, from) ?? p],
   ];
+  final found = pulled(reach);
+  if (reach <= agencyReach) return found;
+  final before = areaOf(rings);
+  return (areaOf(found) - before).abs() > before * 0.05
+      ? pulled(agencyReach)
+      : found;
 }
 
 /// Reads the reference areas: by feature, the cadastral id and square metres.

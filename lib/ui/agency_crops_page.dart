@@ -41,7 +41,7 @@ int saveAgencyCrops(Farm farm, List<OwnCrop> chosen, int year) {
       onBorders(own.crop.rings, [
         for (final p in farm.parcels)
           if (own.parts.any((part) => part.parcelId == p.id)) p,
-      ]),
+      ], reach: agencyDrawingReach),
     );
     if (old != null && taken.add(old.id)) {
       farm.saveCrop(
