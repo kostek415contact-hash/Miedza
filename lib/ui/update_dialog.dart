@@ -382,9 +382,46 @@ class _ProgressDialog extends StatelessWidget {
                     ),
                   ),
                 gap,
-                LinearProgressIndicator(value: step.done),
+                if (step.args['got'] case final got?) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        t('update.mb', {'got': got}),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          step.args['total'] == null
+                              ? ''
+                              : t('update.mb_of', {
+                                  'total': step.args['total']!,
+                                }),
+                        ),
+                      ),
+                      if (step.done case final done?)
+                        Text(
+                          '${(done * 100).floor()}%',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                LinearProgressIndicator(
+                  value: step.done,
+                  minHeight: 12,
+                  borderRadius: BorderRadius.circular(99),
+                ),
                 const SizedBox(height: 6),
-                Text(t(step.key, step.args)),
+                // the numbers above say it all for a whole package
+                if (!step.key.startsWith('update.downloading'))
+                  Text(t(step.key, step.args)),
               ],
             );
           },

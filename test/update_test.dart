@@ -27,6 +27,14 @@ void main() {
     expect(downloadProgress(1048576, -1).done, isNull);
   });
 
+  test('the parts report megabytes, with the total when known', () {
+    final p = partsProgress(1048576, 4194304, 1, 2);
+    expect((p.args['got'], p.args['total'], p.done), ('1,0', '4,0', 0.25));
+    final unknown = partsProgress(1048576, 0, 2, 4);
+    expect(unknown.args.containsKey('total'), isFalse);
+    expect(unknown.done, 0.25);
+  });
+
   test('only the changed files are fetched', () async {
     final root = Directory.systemTemp.createTempSync('miedza-parts');
     addTearDown(() => root.deleteSync(recursive: true));
@@ -40,7 +48,7 @@ void main() {
       '${hash('added')} - lib/added\n',
     );
     final fetched = <String>[];
-    await assembleFiles(list, old, target, (h) async {
+    await assembleFiles(list, old, target, (h, _) async {
       fetched.add(h);
       return gzip.encode(utf8.encode(h == hash('new') ? 'new' : 'added'));
     });
@@ -49,7 +57,7 @@ void main() {
     expect(File('${target.path}/changed').readAsStringSync(), 'new');
     expect(File('${target.path}/lib/added').readAsStringSync(), 'added');
     await expectLater(
-      assembleFiles(list, old, target, (_) async => gzip.encode([1])),
+      assembleFiles(list, old, target, (_, _) async => gzip.encode([1])),
       throwsFormatException,
     );
     expect(() => parseFileList('${hash('x')} - ../x'), throwsFormatException);

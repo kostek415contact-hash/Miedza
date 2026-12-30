@@ -13,6 +13,7 @@ import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'cut_page.dart';
 import 'make_room.dart';
+import 'stage.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
@@ -80,7 +81,7 @@ class _ShapeState extends State<CropShapePage> {
     final p = view.fromCanvas(at.dx, at.dy);
     // a split line has to start and end outside the field
     if (!_snap || _mode != _Mode.draw) return p;
-    final (x, y) = Flat(p).toMetres(view.fromCanvas(at.dx + 18, at.dy));
+    final (x, y) = Flat(p).toMetres(view.fromCanvas(at.dx + 30, at.dy));
     return snapToBorders(p, borders, sqrt(x * x + y * y)) ?? p;
   }
 
@@ -127,7 +128,13 @@ class _ShapeState extends State<CropShapePage> {
     listenable: farm,
     builder: (context, _) {
       final crop = _crop;
-      if (crop == null) return const Scaffold();
+      if (crop == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: Center(child: Text(t('crop.gone'))),
+          bottomNavigationBar: const FormFooter(),
+        );
+      }
       final theme = Theme.of(context);
       final shape = widget.draft == null ? farm.geometryOf(crop) : null;
       final grounds = [
@@ -194,10 +201,11 @@ class _ShapeState extends State<CropShapePage> {
     );
     final cancel = button('shape.cancel', () => _switch(_Mode.view));
     if (_mode == _Mode.draw) {
-      final parts = _points.length < 3
-          ? const <CropPart>[]
-          : _partsOf([_points]);
-      final drawn = _points.length < 3 ? 0.0 : areaOf([_points]);
+      final (fit, round) = _points.length < 3
+          ? (const <List<GeoPoint>>[], const <(Crop, double)>[])
+          : farm.fitted(crop, [_points]);
+      final parts = fit.isEmpty ? const <CropPart>[] : _partsOf(fit);
+      final drawn = fit.isEmpty ? 0.0 : areaOf(fit);
       final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
       return [
         Wrap(
@@ -252,7 +260,15 @@ class _ShapeState extends State<CropShapePage> {
             onChanged: (v) => setState(() => _snap = v),
           ),
         ),
-        for (final p in parts) ...[Text(_part(p)), ?_tooMuch(context, crop, p)],
+        for (final (other, m) in round)
+          Text(
+            t('overlap.round', {'name': other.name, 'area': formatArea(m)}),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        for (final p in parts) ...[
+          Text(_part(p)),
+          ?_tooMuch(context, crop, p, fit),
+        ],
         // more than the rounding of the parts
         if (parts.isNotEmpty && outside > 200)
           Text(t('area.outside', {'area': formatArea(outside)})),
@@ -261,8 +277,8 @@ class _ShapeState extends State<CropShapePage> {
           parts.isEmpty
               ? null
               : widget.draft == null
-              ? () => _draw(crop, parts)
-              : () => Navigator.pop(context, (parts, wktOf([_points]))),
+              ? () => _draw(crop, parts, fit)
+              : () => Navigator.pop(context, (parts, wktOf(fit))),
           true,
         ),
         undo,
@@ -367,15 +383,15 @@ class _ShapeState extends State<CropShapePage> {
   }
 
   /// Said when the drawing and the other crops need more than the parcel has.
-  Widget? _tooMuch(BuildContext context, Crop crop, CropPart part) {
+  Widget? _tooMuch(BuildContext context, Crop crop, CropPart part, Rings fit) {
     final parcel = farm.allParcels.firstWhere((x) => x.id == part.parcelId);
     final used = peakUsage(parcel.id, [
       for (final c in farm.crops)
         if (c.id != crop.id && c.season == crop.season && !c.ended)
           c.kind == crop.kind &&
                   farm.geometryOf(c) != null &&
-                  areaOf(farm.geometryOf(c)!, [_points]) >= 100
-              ? farm.giveUp(c, [_points]) ?? c
+                  areaOf(farm.geometryOf(c)!, fit) >= 100
+              ? farm.giveUp(c, fit) ?? c
               : c,
       Crop(
         id: crop.id,
@@ -487,12 +503,12 @@ class _ShapeState extends State<CropShapePage> {
     );
   }
 
-  Future<void> _draw(Crop crop, List<CropPart> parts) async {
+  Future<void> _draw(Crop crop, List<CropPart> parts, Rings fit) async {
     final others = await makeRoomFor(
       context,
       farm,
       crop,
-      [_points],
+      fit,
       title: t('shape.draw.save'),
       question: t('shape.draw.question', {
         'old': formatHectares(crop.area),
@@ -506,7 +522,7 @@ class _ShapeState extends State<CropShapePage> {
       Crop.fromJson(crop.id, {
         ...crop.toJson(),
         'parts': [for (final p in parts) p.toJson()],
-        'shape': wktOf([_points]),
+        'shape': wktOf(fit),
       }),
     );
     _switch(_Mode.view);

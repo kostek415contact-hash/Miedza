@@ -73,8 +73,9 @@ Future<void> assembleFiles(
   List<PartFile> files,
   Directory installed,
   Directory target,
-  Future<List<int>> Function(String sha256sum) fetch, [
+  Future<List<int>> Function(String sha256sum, OnProgress onPart) fetch, [
   OnProgress? onProgress,
+  Future<int> Function(String sha256sum)? sizeOf,
 ]) async {
   final changed = <PartFile>[];
   for (final f in files) {
@@ -88,16 +89,40 @@ Future<void> assembleFiles(
       changed.add(f);
     }
   }
+  // the sizes are only for showing how far it got: without them it goes on
+  var total = 0;
+  if (sizeOf != null) {
+    try {
+      for (final f in changed) {
+        final size = await sizeOf(f.sha256sum);
+        if (size <= 0) throw const FormatException('size');
+        total += size;
+      }
+    } catch (_) {
+      total = 0;
+    }
+  }
+  var before = 0;
   for (var i = 0; i < changed.length; i++) {
     final f = changed[i];
-    onProgress?.call(
-      Progress(
-        'update.parts',
-        args: {'n': i + 1, 'total': changed.length},
-        done: i / changed.length,
-      ),
-    );
-    final bytes = gzip.decode(await fetch(f.sha256sum));
+    var here = 0;
+    void report(int bytes) {
+      here = bytes;
+      onProgress?.call(
+        partsProgress(before + here, total, i + 1, changed.length),
+      );
+    }
+
+    report(0);
+    final packed = await fetch(f.sha256sum, (p) {
+      if (p.received case final bytes?) {
+        report(bytes);
+      } else {
+        onProgress?.call(p);
+      }
+    });
+    before += packed.length > here ? packed.length : here;
+    final bytes = gzip.decode(packed);
     if (sha256.convert(bytes).toString() != f.sha256sum) {
       throw const FormatException('damaged part');
     }
@@ -167,24 +192,60 @@ Future<String> findChanges(Update u) async {
 /// A step to show to the user: a text key with its values. [done] goes from
 /// 0 to 1 and is null when it cannot be counted.
 class Progress {
-  const Progress(this.key, {this.args = const {}, this.done});
+  const Progress(this.key, {this.args = const {}, this.done, this.received});
   final String key;
+
+  /// Bytes fetched so far, while downloading.
+  final int? received;
   final Map<String, Object> args;
   final double? done;
 }
 
 typedef OnProgress = void Function(Progress);
 
+String _mb(int b) => (b / 1048576).toStringAsFixed(1).replaceAll('.', ',');
+
 Progress downloadProgress(int received, int total) {
-  String mb(int b) => (b / 1048576).toStringAsFixed(1).replaceAll('.', ',');
   if (total <= 0) {
-    return Progress('update.downloading', args: {'got': mb(received)});
+    return Progress(
+      'update.downloading',
+      args: {'got': _mb(received)},
+      received: received,
+    );
   }
   return Progress(
     'update.downloading_of',
-    args: {'got': mb(received), 'total': mb(total)},
+    args: {'got': _mb(received), 'total': _mb(total)},
     done: (received / total).clamp(0.0, 1.0),
+    received: received,
   );
+}
+
+/// How far the update taken in parts got; [total] is 0 when not known.
+Progress partsProgress(int received, int total, int n, int count) => Progress(
+  'update.parts',
+  args: {
+    'got': _mb(received),
+    if (total > 0) 'total': _mb(total),
+    'n': n,
+    'count': count,
+  },
+  done: total > 0 ? (received / total).clamp(0.0, 1.0) : (n - 1) / count,
+);
+
+/// The length of a file on the server, without fetching it.
+Future<int> _sizeOf(Uri uri) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final request = await client.headUrl(uri);
+    request.headers.set(HttpHeaders.userAgentHeader, 'Miedza/$appVersion');
+    request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+    final response = await request.close().timeout(const Duration(seconds: 10));
+    await response.drain<void>();
+    return response.statusCode == 200 ? response.contentLength : 0;
+  } finally {
+    client.close(force: true);
+  }
 }
 
 /// An error with a text key that can be shown to the user.
@@ -309,8 +370,9 @@ Future<void> installUpdate(Update u, [OnProgress? onProgress]) async {
         parseFileList(utf8.decode(list)),
         Directory(_linuxInstallDir),
         bundle,
-        (hash) => download(Uri.parse('$release/part-$hash.gz')),
+        (hash, onPart) => download(Uri.parse('$release/part-$hash.gz'), onPart),
         onProgress,
+        (hash) => _sizeOf(Uri.parse('$release/part-$hash.gz')),
       );
       assembled = true;
     } catch (_) {

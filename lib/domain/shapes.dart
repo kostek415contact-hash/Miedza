@@ -84,6 +84,20 @@ double areaOf(Rings shape, [Rings? within]) {
   return sum * step;
 }
 
+/// What of [shape] lies on [grounds]; all of it when it touches none.
+Rings onGround(Rings shape, List<Rings> grounds) {
+  if (shape.isEmpty) return shape;
+  Rings? kept;
+  for (final ground in grounds) {
+    if (areaOf(shape, ground) < 20) continue;
+    // one parcel at a time, so that neighbours do not cancel each other out
+    final outside = without(shape, ground);
+    final inside = outside.isEmpty ? shape : without(shape, outside);
+    kept = [...?kept, ...inside];
+  }
+  return kept ?? shape;
+}
+
 /// What is left of [shape] without [cut]. Holes come out as rings of their
 /// own, the way [areaOf] and the maps read them.
 Rings without(Rings shape, Rings cut) {

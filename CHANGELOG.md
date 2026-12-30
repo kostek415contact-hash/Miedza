@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.55.2
+
+- Rysunek uprawy sam przycina się do granic działki i omija mniejsze uprawy, które leżą w środku.
+- Punkty mocniej przyciągają się do granic.
+- Po usunięciu uprawy wracasz do listy pól zamiast na czarny ekran.
+- Aktualizacja pokazuje pobrane i wszystkie MB oraz procent.
+
 ## 0.55.1
 
 - Uprawy nie nakładają się na siebie: narysowana uprawa odejmuje swój kawałek od tej, na której leży (po potwierdzeniu).

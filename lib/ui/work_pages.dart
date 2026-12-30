@@ -124,6 +124,19 @@ class WorkPage extends StatelessWidget {
   void _open(BuildContext context, Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
+  /// The form of the crop; a deleted crop takes its card with it.
+  Future<void> _edit(BuildContext context, Crop crop) async {
+    final navigator = Navigator.of(context);
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => CropForm(farm: farm, crop: crop),
+      ),
+    );
+    if (context.mounted && !farm.crops.any((c) => c.id == cropId)) {
+      navigator.pop();
+    }
+  }
+
   /// What kind of work is to be written down.
   Future<void> _record(BuildContext context) async {
     final page = await showModalBottomSheet<Widget>(
@@ -175,7 +188,14 @@ class WorkPage extends StatelessWidget {
     listenable: farm,
     builder: (context, _) {
       final crop = farm.crops.where((c) => c.id == cropId).firstOrNull;
-      if (crop == null) return const Scaffold();
+      // deleted here or on another device: never a page with no way out
+      if (crop == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: Center(child: Text(t('crop.gone'))),
+          bottomNavigationBar: const FormFooter(),
+        );
+      }
       final theme = Theme.of(context);
       final steps = cropSteps(farm, crop);
       final here = [
@@ -215,8 +235,7 @@ class WorkPage extends StatelessWidget {
               IconButton(
                 tooltip: t('crop.edit'),
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () =>
-                    _open(context, CropForm(farm: farm, crop: crop)),
+                onPressed: () => _edit(context, crop),
               ),
           ],
         ),

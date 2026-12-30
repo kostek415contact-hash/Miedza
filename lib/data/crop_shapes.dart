@@ -34,6 +34,25 @@ extension CropShapes on Farm {
           if (areaOf(shape, other) case final m when m >= 100) (c, m),
   ];
 
+  /// A drawing of [crop] as it is to be kept: cut to the borders of the
+  /// parcels, and around the smaller crops it takes in. The smaller of two
+  /// crops keeps its ground, so a field drawn around a strip goes round it.
+  (Rings, List<(Crop, double)>) fitted(Crop crop, Rings drawn) {
+    var shape = onGround(drawn, [
+      for (final p in parcels)
+        if (p.outline.isNotEmpty) parseOutline(p.outline),
+    ]);
+    final round = <(Crop, double)>[];
+    for (final (other, m) in covered(crop, shape)) {
+      final ground = geometryOf(other)!;
+      if (areaOf(ground) < areaOf(shape)) {
+        shape = without(shape, ground);
+        round.add((other, m));
+      }
+    }
+    return (shape, round);
+  }
+
   /// What [old] looks like after giving up [shape]; null when nothing of it
   /// would be left.
   Crop? giveUp(Crop old, Rings shape) {

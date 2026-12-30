@@ -65,6 +65,29 @@ void main() {
     });
   }
 
+  test('a field drawn around a strip goes round it, cut to the parcel', () {
+    final farm = make();
+    farm.deleteCrop(farm.crops.single);
+    const strip =
+        'POLYGON((17.0008 52.0002,17.0012 52.0002,17.0012 52.0008,17.0008 52.0008,17.0008 52.0002))';
+    farm.saveCrop(potato(strip));
+    final (fit, round) = farm.fitted(
+      const Crop(
+        id: 'w',
+        name: 'pszenica',
+        season: 2027,
+        parts: [CropPart('p', 1)],
+      ),
+      // wider than the parcel on every side
+      parseOutline(
+        'POLYGON((16.999 51.999,17.003 51.999,17.003 52.002,16.999 52.002,16.999 51.999))',
+      ),
+    );
+    expect(round.single.$1.name, 'ziemniak');
+    final parcel = areaOf(parseOutline(farm.parcels.single.outline));
+    expect(areaOf(fit), closeTo(parcel - areaOf(parseOutline(strip)), 30));
+  });
+
   test('nothing is left of a crop covered whole', () {
     final farm = make();
     final drawn = parseOutline(ground);
