@@ -211,7 +211,10 @@ class NumberStep extends StatelessWidget {
 
 /// The main action and "back", always in the same place at the bottom.
 class FormFooter extends StatelessWidget {
-  const FormFooter({super.key, this.label, this.onPressed});
+  const FormFooter({super.key, this.label, this.onPressed, this.back = true});
+
+  /// False on a page of the menu, which has nowhere to go back to.
+  final bool back;
 
   /// No label: the account may only look.
   final String? label;
@@ -231,13 +234,14 @@ class FormFooter extends StatelessWidget {
             children: [
               if (label != null) ...[
                 FilledButton(onPressed: onPressed, child: Text(label!)),
-                const SizedBox(height: 8),
+                if (back) const SizedBox(height: 8),
               ],
-              OutlinedButton.icon(
-                onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.arrow_back),
-                label: Text(t('nav.back')),
-              ),
+              if (back)
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text(t('nav.back')),
+                ),
             ],
           ),
         ),

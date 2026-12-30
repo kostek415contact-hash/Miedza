@@ -14,6 +14,7 @@ import '../l10n/strings.dart';
 import 'fields_page.dart' show SeasonPicker;
 import 'records_page.dart' show savePdf;
 import 'soil_pages.dart';
+import 'stage.dart';
 import 'widgets.dart';
 
 part 'rotation_map_page.dart';
@@ -112,7 +113,7 @@ class _CropTable extends StatelessWidget {
                 SizedBox(
                   width: 56,
                   child: Text(
-                    p.number,
+                    p.name.isEmpty ? p.number : p.name,
                     style: label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

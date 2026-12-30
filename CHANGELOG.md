@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.54.0
+
+- Moje pola: rysunek pól z kolorami upraw, lista upraw, „Dodaj działkę” zawsze na dole.
+- Karta uprawy: rysunek, powierzchnia, gleba i pH, prace po kolei, „Zakończ uprawę” i „+ Zapisz pracę” (praca, oprysk albo nawożenie).
+- Mapa uprawy: zaznaczanie przez „Narysuj”, „Cała działka” lub „Prostokąt”; podział i łączenie przez „Linia”, „Kwadrat w środku”, „Połącz pola”.
+- Zdjęcia i notatki na jednym ekranie, z wyborem uprawy.
+- Płodozmian automatyczny: ekran „Co zasiać?” z oceną planu i przyciskiem przyjęcia na dole.
+
 ## 0.53.0
 
 - Obora: karta „Zajmij się”, szukanie po numerze, ekran „Zgłoszenia”, nowy wygląd karty zwierzęcia, leczenia i sprzedaży.

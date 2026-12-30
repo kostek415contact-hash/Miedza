@@ -12,7 +12,6 @@ import 'history_page.dart';
 import 'info_pages.dart';
 import 'machines_page.dart';
 import 'map_page.dart';
-import 'notes_page.dart';
 import 'notify_page.dart';
 import 'photo_pages.dart';
 import 'plan_page.dart';
@@ -122,10 +121,13 @@ class MorePage extends StatelessWidget {
               ),
               tile('spread', null, 'plan.title', () => PlanPage(farm: farm)),
               tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
-              if (farm.sees('photo'))
-                tile('cam', null, 'photo.title', () => PhotosPage(farm: farm)),
-              if (farm.sees('note'))
-                tile('', Icons.mic, 'note.title', () => NotesPage(farm: farm)),
+              if (farm.sees('photo') || farm.sees('note'))
+                tile(
+                  'cam',
+                  null,
+                  'fieldnotes.title',
+                  () => PhotosPage(farm: farm),
+                ),
               tile(
                 'harvest',
                 null,

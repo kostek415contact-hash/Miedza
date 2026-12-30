@@ -53,8 +53,8 @@ void main() {
     await tap(find.text('Więcej'));
     await tap(find.text('Pola i płodozmian'));
     await tap(find.text('Pola'));
-    await tap(find.text('żyto'));
-    await tap(find.text('Kolejność prac'));
+    await tap(find.textContaining('żyto · '));
+    await tap(find.text('+ Zapisz pracę'));
     await tap(find.text('Dodaj nawożenie'));
     await tap(find.text('Baza nawozów'));
     await tester.enterText(
@@ -170,8 +170,9 @@ void main() {
     await tap('Więcej');
     await tap('Pola i płodozmian');
     await tap('Pola');
-    await tap('rzepak');
-    await tap('Kolejność prac');
+    await tester.tap(find.textContaining('rzepak · '));
+    await tester.pumpAndSettle();
+    await tap('+ Zapisz pracę');
     await tap('Dodaj nawożenie');
     await type('Nawóz', 'saletra');
     await type('Dawka kg/ha', '200');

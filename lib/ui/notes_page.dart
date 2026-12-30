@@ -8,52 +8,6 @@ import '../domain/business.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
 
-class NotesPage extends StatelessWidget {
-  const NotesPage({super.key, required this.farm});
-
-  final Farm farm;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: farm,
-    builder: (context, _) {
-      final notes = farm.notes;
-      final names = {for (final c in farm.crops) c.id: c.name};
-      return Scaffold(
-        appBar: AppBar(title: Text(t('note.title'))),
-        body: PageBody(
-          children: [
-            if (farm.can('note'))
-              FilledButton.icon(
-                onPressed: () => openNote(context, farm),
-                icon: const Icon(Icons.mic),
-                label: Text(t('note.add')),
-              ),
-            gap,
-            if (notes.isEmpty)
-              Text(t('note.empty'), textAlign: TextAlign.center),
-            for (final n in notes)
-              Card(
-                child: ListTile(
-                  leading: Icon(n.audio.isEmpty ? Icons.notes : Icons.mic),
-                  title: Text(
-                    n.text.isEmpty ? t('note.recording') : n.text,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    [formatDate(n.date), ?names[n.cropId]].join(' · '),
-                  ),
-                  onTap: () => openNote(context, farm, n),
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
-}
-
 void openNote(BuildContext context, Farm farm, [Note? note]) => Navigator.push(
   context,
   MaterialPageRoute<void>(

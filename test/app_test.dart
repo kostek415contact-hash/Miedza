@@ -69,13 +69,16 @@ void main() {
       findsOneWidget,
     );
 
-    await tap('A · pszenica ozima');
+    await tester.tap(find.textContaining('A · pszenica ozima ·'));
+    await tester.pumpAndSettle();
     await tap('Zakończ uprawę');
     await tap('Zakończ uprawę');
     expect(find.text('Trwa karencja'), findsOneWidget);
     await tap('Zapisz');
     await tap('Gotowe');
     expect(farm.crops.single.ended, isTrue);
+    // back from the card of the ended crop to the fields
+    await tap('Wróć');
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 
     await tap('Wróć');

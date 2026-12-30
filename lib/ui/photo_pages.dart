@@ -6,6 +6,8 @@ import '../data/store.dart';
 import '../domain/geo.dart';
 import '../domain/photo.dart';
 import '../l10n/strings.dart';
+import 'notes_page.dart';
+import 'stage.dart';
 import 'widgets.dart';
 import '../domain/autofill.dart';
 
@@ -39,12 +41,23 @@ void openPhoto(BuildContext context, Farm farm, FieldPhoto photo) =>
       ),
     );
 
-/// All photos, or those of one parcel.
-class PhotosPage extends StatelessWidget {
+/// Photos and notes, or the photos of one parcel.
+class PhotosPage extends StatefulWidget {
   const PhotosPage({super.key, required this.farm, this.parcelId});
 
   final Farm farm;
   final String? parcelId;
+
+  @override
+  State<PhotosPage> createState() => _PhotosState();
+}
+
+class _PhotosState extends State<PhotosPage> {
+  Farm get farm => widget.farm;
+  String? get parcelId => widget.parcelId;
+
+  /// The crop whose entries are shown; empty for all.
+  var _crop = '';
 
   Future<void> _add(
     BuildContext context,
@@ -74,34 +87,75 @@ class PhotosPage extends StatelessWidget {
     listenable: farm,
     builder: (context, _) {
       final numbers = {for (final p in farm.allParcels) p.id: p.number};
+      // the notes belong to crops, so a page of one parcel shows photos only
+      final withNotes = parcelId == null && farm.sees('note');
+      final withPhotos = farm.sees('photo');
+      final crops = [
+        if (parcelId == null)
+          for (final c in farm.crops)
+            if (c.season == farm.season && !c.ended) c,
+      ];
+      final chosen = crops.where((c) => c.id == _crop).firstOrNull;
       final photos = [
         for (final x in farm.photos)
-          if (parcelId == null || x.parcelId == parcelId) x,
+          if (withPhotos &&
+              (parcelId == null || x.parcelId == parcelId) &&
+              (chosen == null || chosen.areaOn(x.parcelId) > 0))
+            x,
       ];
+      final notes = [
+        for (final n in farm.notes)
+          if (withNotes && (chosen == null || n.cropId == chosen.id)) n,
+      ];
+      final names = {for (final c in farm.crops) c.id: c.name};
+      final canPhoto = farm.can('photo');
+      final main = !canPhoto
+          ? null
+          : hasCamera
+          ? (label: 'photo.take', source: takePhoto)
+          : (label: 'photo.pick', source: pickPhoto);
       return Scaffold(
-        appBar: AppBar(title: Text(t('photo.title'))),
+        appBar: AppBar(
+          title: Text(t(parcelId == null ? 'fieldnotes.title' : 'photo.title')),
+        ),
         body: PageBody(
           children: [
-            if (hasCamera) ...[
-              if (farm.can('photo'))
-                FilledButton.icon(
-                  onPressed: () => _add(context, takePhoto),
-                  icon: const Icon(Icons.photo_camera),
-                  label: Text(t('photo.take')),
-                ),
+            if (crops.length > 1) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final c in crops)
+                    ChoiceChip(
+                      label: Text('${c.plotLabel} ${c.name}'.trim()),
+                      selected: c.id == _crop,
+                      onSelected: (on) =>
+                          setState(() => _crop = on ? c.id : ''),
+                    ),
+                ],
+              ),
               gap,
             ],
-            if (farm.can('photo'))
-              OutlinedButton.icon(
-                onPressed: () => _add(context, pickPhoto),
-                icon: const Icon(Icons.folder_open),
-                label: Text(t('photo.pick')),
+            if (photos.isEmpty && notes.isEmpty)
+              Text(
+                t(withNotes ? 'fieldnotes.empty' : 'photo.empty'),
+                textAlign: TextAlign.center,
               ),
-            gap,
-            Text(t('photo.not_arimr')),
-            gap,
-            if (photos.isEmpty)
-              Text(t('photo.empty'), textAlign: TextAlign.center),
+            for (final n in notes)
+              Card(
+                child: ListTile(
+                  leading: Icon(n.audio.isEmpty ? Icons.notes : Icons.mic),
+                  title: Text(
+                    n.text.isEmpty ? t('note.recording') : n.text,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    [formatDate(n.date), ?names[n.cropId]].join(' · '),
+                  ),
+                  onTap: () => openNote(context, farm, n),
+                ),
+              ),
             for (final x in photos)
               Card(
                 child: ListTile(
@@ -124,7 +178,27 @@ class PhotosPage extends StatelessWidget {
                   onTap: () => openPhoto(context, farm, x),
                 ),
               ),
+            gap,
+            if (withNotes && farm.can('note')) ...[
+              OutlinedButton.icon(
+                onPressed: () => openNote(context, farm),
+                icon: const Icon(Icons.mic),
+                label: Text(t('note.add')),
+              ),
+              gap,
+            ],
+            if (canPhoto && hasCamera)
+              OutlinedButton.icon(
+                onPressed: () => _add(context, pickPhoto),
+                icon: const Icon(Icons.folder_open),
+                label: Text(t('photo.pick')),
+              ),
+            if (withPhotos) Text(t('photo.not_arimr')),
           ],
+        ),
+        bottomNavigationBar: FormFooter(
+          label: main == null ? null : t(main.label),
+          onPressed: main == null ? null : () => _add(context, main.source),
         ),
       );
     },

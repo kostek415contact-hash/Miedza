@@ -9,7 +9,7 @@ import 'package:miedza/domain/models.dart';
 import 'package:miedza/ui/document_form.dart';
 import 'package:miedza/ui/documents_page.dart';
 import 'package:miedza/ui/machines_page.dart';
-import 'package:miedza/ui/notes_page.dart';
+import 'package:miedza/ui/photo_pages.dart';
 import 'package:miedza/ui/profit_page.dart';
 import 'package:miedza/ui/warehouse_page.dart';
 
@@ -145,7 +145,7 @@ void main() {
       (WarehousePage(farm: farm), '1000 kg'),
       (ProfitPage(farm: farm), 'Wynik na 1 ha'),
       (MachinesPage(farm: farm), 'Ursus C-360'),
-      (NotesPage(farm: farm), 'Kret'),
+      (PhotosPage(farm: farm), 'Kret'),
     ]) {
       await tester.pumpWidget(MaterialApp(home: page));
       await tester.pumpAndSettle();

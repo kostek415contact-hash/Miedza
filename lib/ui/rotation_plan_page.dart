@@ -9,10 +9,19 @@ class RotationPlanPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
-    builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('rotation.auto'))),
-      body: PageBody(children: _content(context)),
-    ),
+    builder: (context, _) {
+      final (content, planned) = _content(context);
+      return Scaffold(
+        appBar: AppBar(title: Text(t('rotation.what'))),
+        body: PageBody(children: content),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('crop') && planned.isNotEmpty
+              ? t('rotation.save')
+              : null,
+          onPressed: () => _save(context, planned),
+        ),
+      );
+    },
   );
 
   Variant get _variant => Variant.values.byName(
@@ -21,7 +30,7 @@ class RotationPlanPage extends StatelessWidget {
 
   bool get _catch => farm.rotationRule('farm')['noCatch'] != true;
 
-  List<Widget> _content(BuildContext context) {
+  (List<Widget>, List<Crop>) _content(BuildContext context) {
     final theme = Theme.of(context);
     final parcels = farm.parcels;
     final plan = _planOf(farm, _variant);
@@ -52,92 +61,102 @@ class RotationPlanPage extends StatelessWidget {
             _crop(year.key, p, 'crops.mustard', CropKind.catchCrop),
     ];
     final all = [...farm.crops, ...planned];
-    return [
-      for (final v in Variant.values) _variantCard(context, v),
-      Text(t('rotation.years')),
-      const SizedBox(height: 6),
-      SegmentedButton<int>(
-        segments: [
-          for (var n = 1; n <= 5; n++)
-            ButtonSegment(value: n, label: Text('$n')),
-        ],
-        selected: {farm.rotationYears},
-        onSelectionChanged: (v) => farm.setRotationPlan(years: v.single),
-      ),
-      gap,
-      if (parcels.isEmpty)
-        Text(t('rotation.no_parcels'))
-      else
-        _CropTable(
-          years: plan.keys.toList(),
-          parcels: parcels,
-          cell: (year, p) {
-            final key = plan[year]!
-                .where((f) => f.parcel.id == p.id)
-                .firstOrNull
-                ?.key;
-            final pinned = farm.rotationPins[year]?[p.id];
-            return (
-              key: key ?? _historyOf(farm, p.id)[year],
-              marked: pinned != null,
-              icon: pinned != null
-                  ? Icons.push_pin
-                  : (catches[year]?.contains(p.id) ?? false)
-                  ? Icons.grass
-                  : null,
-              tap: () => _pin(context, year, p, pinned),
-            );
-          },
-        ),
-      Text(t('rotation.pin.hint'), style: theme.textTheme.bodySmall),
-      if (catches.values.any((c) => c.isNotEmpty))
-        Text(t('rotation.catch.legend'), style: theme.textTheme.bodySmall),
-      gap,
-      _fromData(context),
+    final met = [
       for (final year in plan.keys)
-        ..._season(context, year, plan[year]!, catches[year] ?? {}, all),
-      Text(t('rotation.rough'), style: theme.textTheme.bodySmall),
-      gap,
-      _inputs(context, farm),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.map_outlined),
-              label: Text(t('rotation.map')),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => RotationMapPage(farm: farm, plan: plan),
-                ),
+        gaec7(year, all, cropKey, lineage: farm.lineage).met,
+    ].every((x) => x);
+    return (
+      [
+        for (final v in Variant.values) _variantCard(context, v),
+        Text(t('rotation.years')),
+        const SizedBox(height: 6),
+        SegmentedButton<int>(
+          segments: [
+            for (var n = 1; n <= 5; n++)
+              ButtonSegment(value: n, label: Text('$n')),
+          ],
+          selected: {farm.rotationYears},
+          onSelectionChanged: (v) => farm.setRotationPlan(years: v.single),
+        ),
+        gap,
+        if (parcels.isEmpty)
+          Text(t('rotation.no_parcels'))
+        else
+          _CropTable(
+            years: plan.keys.toList(),
+            parcels: parcels,
+            cell: (year, p) {
+              final key = plan[year]!
+                  .where((f) => f.parcel.id == p.id)
+                  .firstOrNull
+                  ?.key;
+              final pinned = farm.rotationPins[year]?[p.id];
+              return (
+                key: key ?? _historyOf(farm, p.id)[year],
+                marked: pinned != null,
+                icon: pinned != null
+                    ? Icons.push_pin
+                    : (catches[year]?.contains(p.id) ?? false)
+                    ? Icons.grass
+                    : null,
+                tap: () => _pin(context, year, p, pinned),
+              );
+            },
+          ),
+        if (parcels.isNotEmpty)
+          Card(
+            child: ListTile(
+              leading: Icon(met ? Icons.check_circle : Icons.warning_amber),
+              title: Text(
+                t(met ? 'rotation.plan.met' : 'rotation.plan.not_met'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: Text(t('rotation.pdf')),
-              onPressed: () => _pdf(context, plan, catches),
+        Text(t('rotation.pin.hint'), style: theme.textTheme.bodySmall),
+        if (catches.values.any((c) => c.isNotEmpty))
+          Text(t('rotation.catch.legend'), style: theme.textTheme.bodySmall),
+        gap,
+        _fromData(context),
+        for (final year in plan.keys)
+          ..._season(context, year, plan[year]!, catches[year] ?? {}, all),
+        Text(t('rotation.rough'), style: theme.textTheme.bodySmall),
+        gap,
+        _inputs(context, farm),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.map_outlined),
+                label: Text(t('rotation.map')),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RotationMapPage(farm: farm, plan: plan),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.tune),
-        label: Text(t('rotation.settings')),
-        onPressed: () =>
-            _open(context, farm, () => RotationSettingsPage(farm: farm)),
-      ),
-      gap,
-      if (farm.can('crop'))
-        FilledButton.icon(
-          icon: const Icon(Icons.check),
-          label: Text(t('rotation.save')),
-          onPressed: planned.isEmpty ? null : () => _save(context, planned),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(t('rotation.pdf')),
+                onPressed: () => _pdf(context, plan, catches),
+              ),
+            ),
+          ],
         ),
-    ];
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.tune),
+          label: Text(t('rotation.settings')),
+          onPressed: () =>
+              _open(context, farm, () => RotationSettingsPage(farm: farm)),
+        ),
+      ],
+      planned,
+    );
   }
 
   /// A variant with its money and humus, picked by tapping.

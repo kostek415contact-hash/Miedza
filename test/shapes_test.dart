@@ -91,7 +91,7 @@ void main() {
         home: CropShapePage(farm: farm, cropId: 'w'),
       ),
     );
-    await tester.tap(find.widgetWithText(FilledButton, 'Podziel linią'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Linia'));
     await tester.pumpAndSettle();
     final map = tester.getRect(find.byType(ZoomMap));
     await tester.tapAt(Offset(map.center.dx, map.top + 3));

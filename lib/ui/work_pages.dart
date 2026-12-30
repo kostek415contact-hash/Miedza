@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/crop_shapes.dart';
 import '../data/farm.dart';
 import '../data/store.dart';
 import '../domain/autofill.dart';
@@ -9,8 +10,12 @@ import '../domain/models.dart';
 import '../domain/sowing.dart';
 import '../domain/treatment.dart';
 import '../l10n/strings.dart';
+import 'crop_form.dart';
+import 'end_crop_page.dart';
 import 'fertilisation_form.dart';
+import 'field_map.dart';
 import 'hint_boxes.dart';
+import 'shape_page.dart';
 import 'stage.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
@@ -109,7 +114,7 @@ List<FieldStep> cropSteps(Farm farm, Crop crop) {
   return [for (final i in order) steps[i]];
 }
 
-/// Everything done and planned on one crop.
+/// The card of one crop: where it is, what was done and what is planned.
 class WorkPage extends StatelessWidget {
   const WorkPage({super.key, required this.farm, required this.cropId});
 
@@ -119,64 +124,155 @@ class WorkPage extends StatelessWidget {
   void _open(BuildContext context, Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
 
+  /// What kind of work is to be written down.
+  Future<void> _record(BuildContext context) async {
+    final page = await showModalBottomSheet<Widget>(
+      context: context,
+      builder: (sheet) {
+        Widget choice(String key, IconData icon, Widget page) => ListTile(
+          leading: Icon(icon),
+          title: Text(t(key)),
+          onTap: () => Navigator.pop(sheet, page),
+        );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (farm.can('work'))
+                choice(
+                  'work.add',
+                  Icons.agriculture,
+                  WorkForm(farm: farm, cropId: cropId),
+                ),
+              if (farm.can('treatment'))
+                choice(
+                  'treatment.add',
+                  Icons.water_drop_outlined,
+                  TreatmentForm(farm: farm, cropId: cropId),
+                ),
+              if (farm.can('fertilisation'))
+                choice(
+                  'fert.add',
+                  Icons.grain,
+                  FertilisationForm(farm: farm, cropId: cropId),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (page != null && context.mounted) _open(context, page);
+  }
+
+  IconData _icon(Widget? page) => switch (page) {
+    TreatmentForm() => Icons.water_drop_outlined,
+    FertilisationForm() => Icons.grain,
+    _ => Icons.agriculture,
+  };
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) {
       final crop = farm.crops.where((c) => c.id == cropId).firstOrNull;
       if (crop == null) return const Scaffold();
+      final theme = Theme.of(context);
       final steps = cropSteps(farm, crop);
+      final here = [
+        for (final part in crop.parts)
+          for (final p in farm.allParcels)
+            if (p.id == part.parcelId) p,
+      ];
+      final soil = [
+        for (final s in farm.soilTests)
+          if (here.any((p) => p.id == s.parcelId)) s,
+      ]..sort((a, b) => b.date.compareTo(a.date));
+      final chips = [
+        '${formatHectares(crop.area)} ha',
+        if (soil.isNotEmpty) t('soil.category.${soil.first.category.name}'),
+        if (soil.isNotEmpty && soil.first.ph.isNotEmpty) 'pH ${soil.first.ph}',
+      ];
+      final canRecord =
+          farm.can('work') ||
+          farm.can('treatment') ||
+          farm.can('fertilisation');
       return Scaffold(
-        appBar: AppBar(title: Text('${t('work.title')} · ${crop.name}')),
-        body: PageBody(
-          children: [
-            if (steps.isEmpty)
-              Text(t('work.empty'), textAlign: TextAlign.center),
-            for (var i = 0; i < steps.length; i++)
-              Card(
-                child: ListTile(
-                  leading: Text('${i + 1}'),
-                  title: Text(steps[i].title),
-                  subtitle: Text(
-                    [
-                      steps[i].done
-                          ? formatDate(steps[i].date)
-                          : t('work.planned', {
-                              'date': formatDate(steps[i].date),
-                            }),
-                      ...steps[i].notes,
-                    ].join('\n'),
-                  ),
-                  trailing: Icon(steps[i].done ? Icons.check : Icons.schedule),
-                  onTap: steps[i].page == null
-                      ? null
-                      : () => _open(context, steps[i].page!),
-                ),
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${crop.plotLabel} ${crop.name}'.trim()),
+              Text(
+                t('fields.parcel', {
+                  'numbers': here.map((p) => p.number).join(', '),
+                }),
+                style: theme.textTheme.bodySmall,
               ),
-            gap,
-            if (farm.can('work'))
-              FilledButton(
+            ],
+          ),
+          actions: [
+            if (farm.can('crop'))
+              IconButton(
+                tooltip: t('crop.edit'),
+                icon: const Icon(Icons.edit_outlined),
                 onPressed: () =>
-                    _open(context, WorkForm(farm: farm, cropId: cropId)),
-                child: Text(t('work.add')),
-              ),
-            gap,
-            if (farm.can('treatment'))
-              OutlinedButton(
-                onPressed: () =>
-                    _open(context, TreatmentForm(farm: farm, cropId: cropId)),
-                child: Text(t('treatment.add')),
-              ),
-            gap,
-            if (farm.can('fertilisation'))
-              OutlinedButton(
-                onPressed: () => _open(
-                  context,
-                  FertilisationForm(farm: farm, cropId: cropId),
-                ),
-                child: Text(t('fert.add')),
+                    _open(context, CropForm(farm: farm, crop: crop)),
               ),
           ],
+        ),
+        body: PageBody(
+          children: [
+            if (farm.geometryOf(crop) != null)
+              FieldMap(
+                farm: farm,
+                crop: crop,
+                height: 150,
+                onTap: () =>
+                    _open(context, CropShapePage(farm: farm, cropId: crop.id)),
+              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [for (final c in chips) Chip(label: Text(c))],
+            ),
+            gap,
+            if (steps.isEmpty)
+              Text(t('work.empty'), textAlign: TextAlign.center),
+            for (final step in steps)
+              Card(
+                child: ListTile(
+                  leading: Icon(_icon(step.page)),
+                  title: Text(
+                    step.title,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    [
+                      step.done
+                          ? formatDate(step.date)
+                          : t('work.planned', {'date': formatDate(step.date)}),
+                      ...step.notes,
+                    ].join('\n'),
+                  ),
+                  trailing: Icon(step.done ? Icons.check : Icons.schedule),
+                  onTap: step.page == null
+                      ? null
+                      : () => _open(context, step.page!),
+                ),
+              ),
+            if (!crop.ended && farm.can('crop')) ...[
+              gap,
+              OutlinedButton(
+                onPressed: () =>
+                    _open(context, EndCropPage(farm: farm, crop: crop)),
+                child: Text(t('crop.finish')),
+              ),
+            ],
+          ],
+        ),
+        bottomNavigationBar: FormFooter(
+          label: canRecord ? t('work.record') : null,
+          onPressed: () => _record(context),
         ),
       );
     },

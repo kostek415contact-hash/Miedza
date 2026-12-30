@@ -7,6 +7,7 @@ import 'package:miedza/data/sync_status.dart';
 import 'package:miedza/ui/fertilisation_list.dart';
 import 'package:miedza/ui/info_pages.dart';
 import 'package:miedza/ui/notes_page.dart';
+import 'package:miedza/ui/photo_pages.dart';
 import 'package:miedza/ui/roles_page.dart';
 
 /// Pages which no other test opens: they must at least build on a narrow phone.
@@ -23,7 +24,7 @@ void main() {
         farm: farm,
         sync: SyncStatus(sync, idle: () => true),
       ),
-      NotesPage(farm: farm),
+      PhotosPage(farm: farm),
       NoteForm(farm: farm),
       RolesPage(sync: sync),
       Scaffold(

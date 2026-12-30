@@ -11,6 +11,7 @@ import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/shapes.dart';
 import '../l10n/strings.dart';
+import 'cut_page.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
@@ -44,6 +45,9 @@ class _ShapeState extends State<CropShapePage> {
 
   /// Whether a drawing is pulled to the borders around it.
   var _snap = true;
+
+  /// How the area is marked: point by point, or by two corners.
+  var _rectangle = false;
 
   Farm get farm => widget.farm;
 
@@ -81,8 +85,41 @@ class _ShapeState extends State<CropShapePage> {
 
   void _switch(_Mode mode) => setState(() {
     _mode = mode;
+    _rectangle = false;
     _points.clear();
   });
+
+  /// The border of the parcel the crop is on, to mark all of it at once.
+  List<GeoPoint> _wholeParcel(Crop crop) {
+    for (final part in crop.parts) {
+      for (final p in farm.allParcels) {
+        if (p.id != part.parcelId || p.outline.isEmpty) continue;
+        final ring = parseOutline(p.outline).first;
+        return ring.first == ring.last
+            ? ring.sublist(0, ring.length - 1)
+            : ring;
+      }
+    }
+    return const [];
+  }
+
+  /// Two tapped corners make a rectangle; a third tap starts it anew.
+  void _corner(GeoPoint p) => setState(() {
+    if (_points.length != 1) {
+      _points
+        ..clear()
+        ..add(p);
+      return;
+    }
+    final a = _points.single;
+    _points.addAll([(lat: a.lat, lon: p.lon), p, (lat: p.lat, lon: a.lon)]);
+  });
+
+  Widget _chip(String key, bool selected, VoidCallback? onTap) => ChoiceChip(
+    label: Text(t(key)),
+    selected: selected,
+    onSelected: onTap == null ? null : (_) => onTap(),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -162,18 +199,58 @@ class _ShapeState extends State<CropShapePage> {
       final drawn = _points.length < 3 ? 0.0 : areaOf([_points]);
       final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
       return [
-        Text(t(widget.draft == null ? 'shape.draw.hint' : 'shape.pick.hint')),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(t('shape.snap')),
-          value: _snap,
-          onChanged: (v) => setState(() => _snap = v),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _chip('shape.chip.draw', !_rectangle, () {
+              setState(() {
+                _rectangle = false;
+                _points.clear();
+              });
+            }),
+            _chip(
+              'shape.chip.whole',
+              false,
+              _wholeParcel(crop).isEmpty
+                  ? null
+                  : () => setState(() {
+                      _rectangle = false;
+                      _points
+                        ..clear()
+                        ..addAll(_wholeParcel(crop));
+                    }),
+            ),
+            _chip('shape.chip.rectangle', _rectangle, () {
+              setState(() {
+                _rectangle = true;
+                _points.clear();
+              });
+            }),
+          ],
+        ),
+        gap,
+        Text(
+          t(
+            _rectangle
+                ? 'shape.rectangle.hint'
+                : widget.draft == null
+                ? 'shape.draw.hint'
+                : 'shape.pick.hint',
+          ),
         ),
         if (drawn > 0)
           Text(
             t('area.marked', {'area': formatArea(drawn)}),
-            style: Theme.of(context).textTheme.titleLarge,
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
+        Card(
+          child: SwitchListTile(
+            title: Text(t('shape.snap')),
+            value: _snap,
+            onChanged: (v) => setState(() => _snap = v),
+          ),
+        ),
         for (final p in parts) ...[Text(_part(p)), ?_tooMuch(context, crop, p)],
         // more than the rounding of the parts
         if (parts.isNotEmpty && outside > 200)
@@ -199,18 +276,57 @@ class _ShapeState extends State<CropShapePage> {
         button('shape.draw', () => _switch(_Mode.draw), true),
       ];
     }
+    final chips = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        _chip(
+          'shape.chip.line',
+          _mode == _Mode.split,
+          () => _switch(_Mode.split),
+        ),
+        _chip('shape.chip.square', false, () {
+          final parcel = farm.parcels
+              .where((p) => crop.areaOn(p.id) > 0)
+              .firstOrNull;
+          if (parcel == null) return;
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => CutPage(farm: farm, parcel: parcel),
+            ),
+          );
+        }),
+        _chip(
+          'shape.chip.merge',
+          _mode == _Mode.merge,
+          _neighbours(crop, shape).isEmpty ? null : () => _switch(_Mode.merge),
+        ),
+      ],
+    );
+    Widget piece(String key, Rings rings, String note) => Card(
+      child: ListTile(
+        title: Text(
+          t(key, {'area': formatArea(areaOf(rings))}),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(note),
+      ),
+    );
     if (_mode == _Mode.split) {
       final pieces = splitShape(shape, _points);
       return [
+        chips,
+        gap,
         Text(t('shape.split.hint')),
-        if (pieces != null)
-          Text(
-            t('shape.split.areas', {
-              'a': formatArea(areaOf(pieces.$1)),
-              'b': formatArea(areaOf(pieces.$2)),
-            }),
-            style: Theme.of(context).textTheme.titleMedium,
+        if (pieces != null) ...[
+          piece(
+            'shape.part.a',
+            pieces.$1,
+            t('shape.part.stays', {'name': crop.name}),
           ),
+          piece('shape.part.b', pieces.$2, t('shape.part.new')),
+        ],
         button(
           'shape.finish',
           pieces == null ? null : () => _split(crop, pieces),
@@ -221,17 +337,13 @@ class _ShapeState extends State<CropShapePage> {
       ];
     }
     if (_mode == _Mode.merge) {
-      return [Text(t('shape.merge.hint')), cancel];
+      return [chips, gap, Text(t('shape.merge.hint')), cancel];
     }
     return [
       if (crop.ended)
         Text(t('shape.ended'))
       else ...[
-        button('shape.split', () => _switch(_Mode.split), true),
-        button(
-          'shape.merge',
-          _neighbours(crop, shape).isEmpty ? null : () => _switch(_Mode.merge),
-        ),
+        chips,
         if (_neighbours(crop, shape).isEmpty) Text(t('shape.merge.none')),
         button('shape.redraw', () => _switch(_Mode.draw)),
       ],
@@ -296,7 +408,9 @@ class _ShapeState extends State<CropShapePage> {
       ],
       onTap: (at, view) {
         final p = view.fromCanvas(at.dx, at.dy);
-        if (drawing) {
+        if (drawing && _rectangle) {
+          _corner(_placed(at, view, _borders(crop)));
+        } else if (drawing) {
           final borders = _borders(crop);
           final placed = _placed(at, view, borders);
           setState(() {
