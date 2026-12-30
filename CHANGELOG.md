@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.64.0
+
+- Klasy ziemi: pola z „?” są po aktualizacji odczytywane jeszcze raz same (wystarczy włączyć klasy na mapie). Nazwy już przypisane zostają.
+- Planer pól: przypinanie rośliny do działki (pinezka przy roślinie).
+- Planer pól: kilka wariantów do wyboru: „Jak zwykle”, „Pod ziemię”, „Najmniej dzielenia”.
+- Planer pól: uczy się z poprzednich sezonów, jak dzielisz działki i gdzie zwykle masz małe uprawy.
+
 ## 0.63.2
 
 - Planer pól: pasy wzdłuż działki, równo z jej bokami (bez skosów). Najpierw całe działki pod jedną roślinę, dopiero potem dzielenie. Przełącznik „W poprzek” daje zwarte kawałki. Małe uprawy (np. ziemniaki) to krótki wąski pasek przy wjeździe, między dwiema dużymi.

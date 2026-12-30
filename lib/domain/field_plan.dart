@@ -11,6 +11,10 @@ import 'models.dart';
 import 'rotation.dart';
 import 'shapes.dart';
 
+/// What a plan leans towards: how the farmer split his parcels before, the
+/// ground, or as few pieces as can be.
+enum PlanStyle { habit, soil, whole }
+
 /// A parcel to be planned.
 class PlanField {
   const PlanField({
@@ -21,6 +25,8 @@ class PlanField {
     this.history = const {},
     this.access,
     this.before = const {},
+    this.shares = const [],
+    this.grown = const {},
   });
 
   final String id;
@@ -41,6 +47,12 @@ class PlanField {
 
   /// Crops an earlier plan of this season put here; they like to stay.
   final Set<String> before;
+
+  /// How the parcel was last shared, as parts of the whole.
+  final List<double> shares;
+
+  /// Crops which grew here in earlier seasons.
+  final Set<String> grown;
 }
 
 /// One crop on one parcel.
@@ -373,6 +385,8 @@ FieldPlan planFields({
   required Map<String, Ares> wanted,
   Ares least = 30,
   bool along = true,
+  PlanStyle style = PlanStyle.habit,
+  Map<String, String> pinned = const {},
 }) {
   final strips = [
     for (final f in fields)
@@ -402,10 +416,17 @@ FieldPlan planFields({
     for (final MapEntry(key: crop, value: wish) in left.entries) {
       if (wish < 1) continue;
       final smallest = min(least, wanted[crop]!).toDouble();
+      final pin = pinned[crop];
       for (final s in strips) {
         final (lo, hi) = free[s]!;
         final room = hi - lo;
         if (room < 1) continue;
+        // a pin to a parcel which is not there holds nothing
+        if (pin != null &&
+            pin != s.field.id &&
+            strips.any((x) => x.field.id == pin)) {
+          continue;
+        }
         final near = max(min(least.toDouble(), room / 10), 0.5);
         // the wish and the ground all but the same; a scrap left over joins
         // the crop at the end, unless something small still takes it
@@ -419,14 +440,28 @@ FieldPlan planFields({
         final untouched = room >= s.field.area - 0.5;
         for (final (a, b) in [(lo, lo + take), (hi - take, hi)]) {
           final value = s.soil(a, b), need = soilNeed(crop);
+          final share = take / s.field.area;
+          final usual =
+              style == PlanStyle.habit &&
+              share < 0.95 &&
+              s.field.shares.any((x) => (x - share).abs() <= 0.08);
+          // a small plot goes where it used to be
+          final spot =
+              style == PlanStyle.habit &&
+              wanted[crop]! < least &&
+              s.field.grown.contains(crop);
+          final ground = style == PlanStyle.soil ? 60 : 15;
           final score =
+              (pin != null ? 1000 : 0) +
+              (usual ? 60 : 0) +
+              (spot ? 250 : 0) +
               // a whole parcel first, then a crop in one piece
               (fits ? (untouched ? 200.0 : 120.0) : 0) +
               (!fits && wish <= room ? 40 : 0) +
               60 * take / s.field.area +
               take / 100 -
-              15 * max(0.0, need - value) -
-              3 * max(0.0, value - need) +
+              ground * max(0.0, need - value) -
+              ground / 5 * max(0.0, value - need) +
               rotation(s, crop) / 2 +
               (s.field.before.contains(crop) ? 40 : 0);
           if (best == null || score > best.$5) best = (s, crop, a, b, score);

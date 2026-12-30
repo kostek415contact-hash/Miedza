@@ -46,6 +46,40 @@ List<ClassShape> readClassMap(String text) {
   }
 }
 
+/// [old] with its unnamed fields named as a [fresh] reading has them there.
+/// Names already given, by hand or by an earlier reading, are kept.
+List<ClassShape> fillNames(List<ClassShape> old, List<ClassShape> fresh) => [
+  for (final s in old)
+    s.name.isNotEmpty ? s : s.named(_nameOver(s.rings, fresh)),
+];
+
+/// The name which most of the ground of [rings] has in [shapes].
+String _nameOver(List<List<GeoPoint>> rings, List<ClassShape> shapes) {
+  final points = [for (final r in rings) ...r];
+  if (points.isEmpty) return '';
+  final west = points.map((p) => p.lon).reduce(min);
+  final east = points.map((p) => p.lon).reduce(max);
+  final south = points.map((p) => p.lat).reduce(min);
+  final north = points.map((p) => p.lat).reduce(max);
+  final votes = <String, int>{};
+  const grid = 24;
+  for (var i = 0; i < grid; i++) {
+    for (var j = 0; j < grid; j++) {
+      final at = (
+        lon: west + (east - west) * (i + 0.5) / grid,
+        lat: south + (north - south) * (j + 0.5) / grid,
+      );
+      if (!insideOutline(at, rings)) continue;
+      final name =
+          shapes.where((s) => insideOutline(at, s.rings)).firstOrNull?.name ??
+          '';
+      votes[name] = (votes[name] ?? 0) + 1;
+    }
+  }
+  if (votes.isEmpty) return '';
+  return votes.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+}
+
 /// The pieces with [area] of the parcel shared out by their size, so that they
 /// add up to it to the are. The biggest come first.
 List<ClassShape> shapesOf(List<ClassPiece> pieces, Ares area) {

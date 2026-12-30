@@ -11,6 +11,7 @@ import '../domain/models.dart';
 import '../domain/photo.dart';
 import '../domain/shapes.dart';
 import '../l10n/strings.dart';
+import '../version.dart';
 import 'parcel_balance.dart';
 import 'photo_pages.dart';
 import 'widgets.dart';
@@ -108,12 +109,16 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
-  /// Reads the fields of the classes of the parcels which have none yet.
+  /// Reads the fields of the classes of the parcels which have none yet, and
+  /// once in each version those with a field left unnamed, as a newer version
+  /// may read more names.
   Future<void> _fetchClasses() async {
     if (_askingClasses || !farm.can('parcel')) return;
     final ids = [
       for (final p in farm.parcels)
-        if (p.outline.isNotEmpty && p.classMap.isEmpty && _asked.add(p.id))
+        if (p.outline.isNotEmpty &&
+            (p.classMap.isEmpty || _unnamed(p)) &&
+            _asked.add(p.id))
           p.id,
     ];
     if (ids.isEmpty) return;
@@ -129,9 +134,17 @@ class _MapPageState extends State<MapPage> {
         if (!mounted) return;
         final now = farm.parcels.where((p) => p.id == id).firstOrNull;
         if (now != null && text.isNotEmpty) {
-          farm.saveParcel(
-            Parcel.fromJson(id, {...now.toJson(), 'class_map': text}),
-          );
+          final kept = now.classMap.isEmpty
+              ? text
+              : classMapText(
+                  fillNames(readClassMap(now.classMap), readClassMap(text)),
+                );
+          if (kept != now.classMap) {
+            farm.saveParcel(
+              Parcel.fromJson(id, {...now.toJson(), 'class_map': kept}),
+            );
+          }
+          farm.store.setLocal('classes_read_$id', appVersion);
         }
       } catch (_) {
         if (!mounted) return;
@@ -142,6 +155,10 @@ class _MapPageState extends State<MapPage> {
     }
     setState(() => _askingClasses = false);
   }
+
+  bool _unnamed(Parcel p) =>
+      farm.store.local('classes_read_${p.id}') != appVersion &&
+      readClassMap(p.classMap).any((s) => s.name.isEmpty);
 
   /// A tap on a field of a class lets the user say which one it is.
   Future<bool> _nameClass(Parcel parcel, GeoPoint at) async {

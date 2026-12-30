@@ -19,7 +19,14 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
   /// Crop key to the hectares wished for.
   final _wanted = <String, TextEditingController>{};
   final _least = TextEditingController(text: formatHectares(30));
-  FieldPlan? _plan;
+
+  /// The plans to choose from and which of them is shown.
+  var _variants = <(PlanStyle, FieldPlan)>[];
+  var _chosen = 0;
+  FieldPlan? get _plan => _variants.elementAtOrNull(_chosen)?.$2;
+
+  /// Crop key to the parcel it has to go to.
+  late final Map<String, String> _pinned = _readPins();
   var _marking = false;
   var _along = true;
 
@@ -57,6 +64,49 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
     super.dispose();
   }
 
+  Map<String, String> _readPins() {
+    try {
+      final text = farm.store.local('plan_pins');
+      if (text.isNotEmpty) {
+        return Map<String, String>.from(jsonDecode(text) as Map);
+      }
+    } on Object {
+      // written by another version
+    }
+    return {};
+  }
+
+  void _pin(String crop, String parcel) {
+    setState(() {
+      parcel.isEmpty ? _pinned.remove(crop) : _pinned[crop] = parcel;
+      _variants = [];
+    });
+    farm.store.setLocal('plan_pins', jsonEncode(_pinned));
+  }
+
+  /// How a parcel was shared in the last season before the planned one which
+  /// says anything, and all which grew on it.
+  (List<double>, Set<String>) _past(Parcel p) {
+    final seasons = <int, List<Crop>>{};
+    for (final c in farm.crops) {
+      if (c.season < _season && c.kind == CropKind.main && c.areaOn(p.id) > 0) {
+        (seasons[c.season] ??= []).add(c);
+      }
+    }
+    if (seasons.isEmpty || p.usable == 0) return (const [], const {});
+    final last = seasons[seasons.keys.reduce((a, b) => a > b ? a : b)]!;
+    return (
+      [
+        for (final c in last)
+          if (c.areaOn(p.id) * 20 >= p.usable) c.areaOn(p.id) / p.usable,
+      ],
+      {
+        for (final list in seasons.values)
+          for (final c in list) cropKey(c.name),
+      },
+    );
+  }
+
   List<Parcel> get _drawn => [
     for (final p in farm.parcels)
       if (p.outline.isNotEmpty) p,
@@ -77,6 +127,8 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
     for (final p in _drawn)
       PlanField(
         id: p.id,
+        shares: _past(p).$1,
+        grown: _past(p).$2,
         area: p.usable,
         ground: parseOutline(p.eligible.isEmpty ? p.outline : p.eligible),
         classes: [for (final s in readClassMap(p.classMap)) (s.name, s.rings)],
@@ -98,15 +150,29 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
       final area = parseHectares(e.value.text);
       if (area != null && area > 0) wanted[e.key] = area;
     }
-    setState(
-      () => _plan = planFields(
+    final fields = _fields;
+    final seen = <String>{};
+    final variants = <(PlanStyle, FieldPlan)>[];
+    for (final style in PlanStyle.values) {
+      final plan = planFields(
         season: _season,
-        fields: _fields,
+        fields: fields,
         wanted: wanted,
         least: parseHectares(_least.text) ?? 30,
         along: _along,
-      ),
-    );
+        style: style,
+        pinned: _pinned,
+      );
+      // the same plan twice is no choice
+      final same = [
+        for (final p in plan.pieces) '${p.field} ${p.crop} ${p.area}',
+      ]..sort();
+      if (seen.add(same.join(';'))) variants.add((style, plan));
+    }
+    setState(() {
+      _variants = variants;
+      _chosen = 0;
+    });
   }
 
   /// The point of an outline nearest to a tap, within reach of a finger.
@@ -146,7 +212,7 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
     );
     setState(() {
       _first = null;
-      _plan = null;
+      _variants = [];
     });
   }
 
@@ -272,7 +338,7 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                   selected: {_season},
                   onSelectionChanged: (v) => setState(() {
                     _season = v.first;
-                    _plan = null;
+                    _variants = [];
                   }),
                 ),
                 gap,
@@ -283,7 +349,13 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                       children: [
                         Icon(Icons.square, color: rotationColor(key)),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(t(key))),
+                        Expanded(
+                          child: Text(
+                            numbers[_pinned[key]] == null
+                                ? t(key)
+                                : '${t(key)} → ${numbers[_pinned[key]]}',
+                          ),
+                        ),
                         SizedBox(
                           width: 110,
                           child: TextField(
@@ -294,12 +366,34 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                             decoration: const InputDecoration(suffixText: 'ha'),
                           ),
                         ),
+                        PopupMenuButton<String>(
+                          icon: Icon(
+                            _pinned[key] == null
+                                ? Icons.push_pin_outlined
+                                : Icons.push_pin,
+                          ),
+                          tooltip: t('planner.pin'),
+                          onSelected: (id) => _pin(key, id),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: '',
+                              child: Text(t('planner.pin_none')),
+                            ),
+                            for (final p in parcels)
+                              PopupMenuItem(
+                                value: p.id,
+                                child: Text(
+                                  t('parcel.title', {'number': p.number}),
+                                ),
+                              ),
+                          ],
+                        ),
                         IconButton(
                           icon: const Icon(Icons.close),
                           tooltip: t('planner.remove'),
                           onPressed: () => setState(() {
                             _wanted.remove(key);
-                            _plan = null;
+                            _variants = [];
                           }),
                         ),
                       ],
@@ -341,7 +435,7 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                   selected: {_along},
                   onSelectionChanged: (v) {
                     _along = v.first;
-                    if (_plan == null) {
+                    if (_variants.isEmpty) {
                       setState(() {});
                     } else {
                       _lay();
@@ -363,6 +457,21 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                 ),
                 if (plan != null) ...[
                   gap,
+                  if (_variants.length > 1)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var i = 0; i < _variants.length; i++)
+                          ChoiceChip(
+                            label: Text(
+                              t('planner.style.${_variants[i].$1.name}'),
+                            ),
+                            selected: i == _chosen,
+                            onSelected: (_) => setState(() => _chosen = i),
+                          ),
+                      ],
+                    ),
                   for (final e in plan.missing.entries)
                     Text(
                       t('planner.missing', {

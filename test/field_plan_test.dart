@@ -175,4 +175,32 @@ void main() {
     expect(plan.pieces.length, 4);
     expect(plan.missing, isEmpty);
   });
+
+  test('a pin holds, habit keeps the small plot where it was', () {
+    const box = 'POLYGON((17 52,17.001 52,17.001 52.006,17 52.006,17 52))';
+    PlanField f(String id, {Set<String> grown = const {}}) =>
+        PlanField(id: id, area: 400, ground: parseOutline(box), grown: grown);
+    final pinned = planFields(
+      season: 2027,
+      fields: [f('a'), f('b')],
+      wanted: {'crops.maize': 400, 'crops.winter_rye': 400},
+      pinned: {'crops.maize': 'b'},
+    );
+    expect(
+      pinned.pieces.singleWhere((p) => p.crop == 'crops.maize').field,
+      'b',
+    );
+    final habit = planFields(
+      season: 2027,
+      fields: [
+        f('a'),
+        f('b', grown: {'crops.potato'}),
+      ],
+      wanted: {'crops.potato': 4, 'crops.winter_rye': 796},
+    );
+    expect(
+      habit.pieces.singleWhere((p) => p.crop == 'crops.potato').field,
+      'b',
+    );
+  });
 }

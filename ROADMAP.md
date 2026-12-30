@@ -10,6 +10,12 @@
 
 ## Do zrobienia
 
+- [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat
+- [ ] Planer: przesuwanie granicy palcem z hektarami na żywo
+- [ ] Planer: pasy jako wielokrotność szerokości siewnika i opryskiwacza
+- [ ] Planer: potrzeby kukurydzy i zbóż z liczby zwierząt
+- [ ] Planer: po zapisie ilość nasion, nawozów i terminy siewu
+
 - [ ] Przypomnienia dla wszystkich ekoschematów: do kiedy trzeba zasiać (np. międzyplon ozimy) i od kiedy wolno już uprawiać lub usunąć; dla każdej praktyki z jej terminami, jako powiadomienie i w terminach.
 
 - Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Powierzchnia uprawna (MKO) i wolne miejsce na mapie w 0.61.3.
