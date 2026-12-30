@@ -6,6 +6,7 @@ import '../data/store.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/declared_crops.dart';
 import '../domain/geo.dart';
+import '../domain/shapes.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
@@ -80,7 +81,11 @@ class AgencyCropsPage extends StatefulWidget {
     super.key,
     required this.farm,
     this.fetch = fetchAgencyCrops,
+    this.eligible = fetchEligible,
   });
+
+  final Future<Map<String, (Ares, Rings)>> Function(List<String> outlines)
+  eligible;
 
   final Farm farm;
   final Future<List<AgencyCrop>> Function(
@@ -102,6 +107,7 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
   ];
   late int _year = _years.firstOrNull ?? firstAgencyYear;
   List<OwnCrop>? _found;
+  List<String> _arable = const [];
   final _skipped = <String>{};
   bool _busy = false;
   String? _error;
@@ -113,6 +119,7 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
       _error = null;
       _found = null;
       _skipped.clear();
+      _arable = const [];
     });
     final parcels = farm.parcels.where((p) => p.outline.isNotEmpty).toList();
     try {
@@ -123,11 +130,47 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
       );
       if (!mounted) return;
       setState(() => _found = ownCrops(all, parcels));
+      await _askArable(parcels);
     } catch (e) {
       // the reason as it is, so that a picture of the screen says what failed
       if (mounted) setState(() => _error = '${t('agency.error')}\n$e');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The arable areas come from another service: without them the crops are
+  /// still there.
+  Future<void> _askArable(List<Parcel> parcels) async {
+    if (!farm.can('parcel')) return;
+    try {
+      final areas = await widget.eligible([for (final p in parcels) p.outline]);
+      if (!mounted) return;
+      final lines = <String>[];
+      for (final p in parcels) {
+        final (area, shape) =
+            areas[p.cadastralId] ?? (0, const <List<GeoPoint>>[]);
+        if (area <= 0) continue;
+        farm.saveParcel(
+          Parcel.fromJson(p.id, {
+            ...p.toJson(),
+            'arable': area,
+            'eligible': outlineText(onBorders(shape, [p])),
+          }),
+        );
+        lines.add(
+          t('agency.arable', {
+            'number': p.number,
+            'area': formatHectares(area),
+            'whole': formatHectares(p.area),
+          }),
+        );
+      }
+      setState(() => _arable = lines);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _arable = ['${t('agency.arable_error')}\n$e']);
+      }
     }
   }
 
@@ -192,6 +235,7 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
           ],
           if (_error case final e?)
             Text(e, style: TextStyle(color: theme.colorScheme.error)),
+          for (final line in _arable) Text(line),
           if (found != null && found.isEmpty) Text(t('agency.none')),
           if (found != null)
             for (final own in found)

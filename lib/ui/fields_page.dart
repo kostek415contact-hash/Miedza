@@ -299,8 +299,10 @@ class _ParcelRow extends StatelessWidget {
       if (parseOutline(parcel.excluded) case final ground
           when ground.isNotEmpty)
         t('area.excluded', {'area': formatArea(areaOf(ground))}),
-      if (used > 0 && used < parcel.area)
-        t('area.free', {'area': formatArea((parcel.area - used) * 100)}),
+      if (parcel.usable < parcel.area)
+        t('area.arable', {'area': formatArea(parcel.usable * 100)}),
+      if (used > 0 && used < parcel.usable)
+        t('area.free', {'area': formatArea((parcel.usable - used) * 100)}),
     ].where((s) => s.isNotEmpty).join(' · ');
     return Card(
       clipBehavior: Clip.antiAlias,

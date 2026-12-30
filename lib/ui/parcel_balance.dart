@@ -23,11 +23,20 @@ class ParcelBalance extends StatelessWidget {
               'used': formatHectares(used),
               'area': formatHectares(parcel.area),
             })
-          : t('area.balance', {
-              'area': formatHectares(parcel.area),
-              'used': formatHectares(used),
-              'free': formatArea((parcel.area - used) * 100),
-            }),
+          : t(
+              parcel.usable < parcel.area
+                  ? 'area.balance_arable'
+                  : 'area.balance',
+              {
+                'arable': formatHectares(parcel.usable),
+                'area': formatHectares(parcel.area),
+                'used': formatHectares(used),
+                // a crop may reach past what the agency counts as arable
+                'free': formatArea(
+                  parcel.usable > used ? (parcel.usable - used) * 100 : 0,
+                ),
+              },
+            ),
       style: over
           ? TextStyle(color: Theme.of(context).colorScheme.error)
           : null,

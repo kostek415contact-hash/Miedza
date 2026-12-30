@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/crop_shapes.dart';
 import '../data/farm.dart';
 import '../data/uldk.dart';
+import '../domain/free_ground.dart';
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/photo.dart';
@@ -177,12 +178,44 @@ class _MapPageState extends State<MapPage> {
         }
       }
       final whole = farm.parcels.fold(0, (sum, p) => sum + p.area);
+      // free ground is counted from what can be farmed
+      final usable = farm.parcels.fold(0, (sum, p) => sum + p.usable);
       var used = 0;
       for (final p in farm.parcels) {
         used += peakUsage(
           p.id,
           farm.crops.where((c) => c.season == farm.season),
         );
+      }
+      // free ground, where it is known what lies on the parcel
+      final somewhereFree = <String, String>{};
+      final open = <(Rings, List<FreePatch>)>[];
+      final barren = <(Rings, Rings)>[];
+      for (final p in farm.parcels) {
+        final outline = outlines[p.number];
+        if (outline == null) continue;
+        final eligible = parseOutline(p.eligible);
+        if (eligible.isNotEmpty) barren.add((outline, eligible));
+        if (!_crops || somewhere.containsKey(p.number) || names.isEmpty) {
+          continue;
+        }
+        final ground = eligible.isEmpty ? outline : eligible;
+        // the figure of the parcel, the same as in the list of parcels
+        final left =
+            p.usable -
+            peakUsage(p.id, farm.crops.where((c) => c.season == farm.season));
+        if (left <= 0) continue;
+        final patches = shareFree(
+          freeGround(ground, [for (final c in drawn) c.$1]),
+          left,
+        );
+        // too narrow to point at: said beside the number of the parcel
+        if (patches.isEmpty) {
+          somewhereFree[p.number] = t('map.free_here', {
+            'area': formatArea(left * 100),
+          });
+        }
+        open.add((ground, patches));
       }
       return Scaffold(
         appBar: AppBar(title: Text(t('map.title'))),
@@ -235,7 +268,7 @@ class _MapPageState extends State<MapPage> {
                       'area': '${formatHectares(whole)} ha',
                       'used': '${formatHectares(used)} ha',
                       'free': formatArea(
-                        whole > used ? (whole - used) * 100 : 0,
+                        usable > used ? (usable - used) * 100 : 0,
                       ),
                     }),
                   ),
@@ -254,6 +287,15 @@ class _MapPageState extends State<MapPage> {
                         const SizedBox(width: 4),
                         Center(child: Text(name)),
                         const SizedBox(width: 14),
+                      ],
+                      const Icon(Icons.texture, color: _freeColour, size: 18),
+                      const SizedBox(width: 4),
+                      Center(child: Text(t('map.free'))),
+                      const SizedBox(width: 14),
+                      if (barren.isNotEmpty) ...[
+                        const Icon(Icons.square, color: Colors.grey, size: 18),
+                        const SizedBox(width: 4),
+                        Center(child: Text(t('map.barren'))),
                       ],
                     ],
                   ),
@@ -281,6 +323,9 @@ class _MapPageState extends State<MapPage> {
                           if (p.excluded.isNotEmpty) parseOutline(p.excluded),
                       ],
                       photos: photos,
+                      free: open,
+                      barren: barren,
+                      narrowFree: somewhereFree,
                       crops: _crops ? drawn : const [],
                       somewhere: _crops ? somewhere : const {},
                       colors: Theme.of(context).colorScheme,
@@ -313,12 +358,17 @@ class _MapPageState extends State<MapPage> {
   );
 }
 
+const _freeColour = Color(0xFFFFC107);
+
 class _Painter extends CustomPainter {
   _Painter({
     required this.view,
     required this.outlines,
     required this.excluded,
     required this.photos,
+    required this.free,
+    required this.barren,
+    required this.narrowFree,
     required this.crops,
     required this.somewhere,
     required this.colors,
@@ -332,6 +382,15 @@ class _Painter extends CustomPainter {
   final List<List<List<GeoPoint>>> excluded;
   final List<FieldPhoto> photos;
   final List<(Rings, Color, String)> crops;
+
+  /// Arable ground of a parcel and the pieces of it with nothing sown.
+  final List<(Rings, List<FreePatch>)> free;
+
+  /// Outline and arable part of a parcel; the rest of it cannot be farmed.
+  final List<(Rings, Rings)> barren;
+
+  /// Free ground of a parcel which lies in strips only.
+  final Map<String, String> narrowFree;
 
   /// Crops of a parcel whose place on it is not known.
   final Map<String, List<String>> somewhere;
@@ -382,6 +441,38 @@ class _Painter extends CustomPainter {
     for (final rings in outlines.values) {
       canvas.drawPath(pathOf(rings), fill);
     }
+    for (final (outline, eligible) in barren) {
+      canvas.drawPath(
+        Path.combine(
+          PathOperation.difference,
+          pathOf(outline),
+          pathOf(eligible),
+        ),
+        Paint()..color = Colors.grey.withValues(alpha: 0.7),
+      );
+    }
+    for (final (ground, patches) in free) {
+      if (patches.isEmpty) continue;
+      var rest = pathOf(ground);
+      for (final (rings, _, _) in crops) {
+        rest = Path.combine(PathOperation.difference, rest, pathOf(rings));
+      }
+      final box = rest.getBounds();
+      final stripe = Paint()
+        ..color = _freeColour
+        ..strokeWidth = 2;
+      canvas
+        ..save()
+        ..clipPath(rest);
+      for (var x = box.left - box.height; x < box.right; x += 7) {
+        canvas.drawLine(
+          Offset(x, box.bottom),
+          Offset(x + box.height, box.top),
+          stripe,
+        );
+      }
+      canvas.restore();
+    }
     for (final (rings, colour, _) in crops) {
       canvas.drawPath(
         pathOf(rings),
@@ -424,10 +515,24 @@ class _Painter extends CustomPainter {
       final box = pathOf(rings).getBounds();
       final here = somewhere[number];
       final covered = crops.isNotEmpty;
+      final narrow = narrowFree[number];
       label(
-        here == null || box.width < 60 ? number : '$number\n${here.join('\n')}',
+        here == null || box.width < 60
+            ? [number, ?narrow].join('\n')
+            : '$number\n${here.join('\n')}',
         covered ? box.topCenter + const Offset(0, 10) : box.center,
       );
+    }
+    for (final (_, patches) in free) {
+      for (final patch in patches) {
+        final (x, y) = view.toCanvas(patch.middle);
+        label(
+          t('map.free_here', {'area': formatArea(patch.area * 100)}),
+          // below the line where the names of crops lie
+          Offset(x, y + 30),
+          small: true,
+        );
+      }
     }
     for (final x in photos) {
       final (px, py) = view.toCanvas((lat: x.lat!, lon: x.lon!));

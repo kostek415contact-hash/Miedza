@@ -31,7 +31,7 @@ String nextPlotLabel(Iterable<Crop> season) {
 /// Area of [parcel] not taken by unfinished crops of [season]; may be zero.
 Ares freeArea(Parcel parcel, Iterable<Crop> season) {
   final free =
-      parcel.area - peakUsage(parcel.id, season.where((c) => !c.ended));
+      parcel.usable - peakUsage(parcel.id, season.where((c) => !c.ended));
   return free > 0 ? free : 0;
 }
 

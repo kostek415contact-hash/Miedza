@@ -206,3 +206,25 @@ Rings onBorders(Rings rings, List<Parcel> parcels) {
       [for (final p in ring) snapToBorders(p, borders, agencyReach) ?? p],
   ];
 }
+
+/// Reads the reference areas: by feature, the cadastral id and square metres.
+/// Throws FormatException for any other answer.
+Map<String, (String, double, Rings)> readEligible(String body) {
+  final Object? json = jsonDecode(body);
+  if (json case {'features': final List<Object?> features}) {
+    return {
+      for (final feature in features)
+        if (feature case {
+          'id': final String id,
+          'geometry': {'type': final String type, 'coordinates': final List c},
+          'properties': {
+            'id_dz_ref': final String parcel,
+            'pow': final Object pow,
+          },
+        })
+          if (double.tryParse('$pow'.split(' ').first) case final area?)
+            id: (parcel, area, _rings(type, c)),
+    };
+  }
+  throw const FormatException('not a feature collection');
+}

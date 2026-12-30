@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.61.3
+
+- Mapa pokazuje, gdzie jest wolne (żółte paski z powierzchnią) i co jest nieuprawne (szare).
+- Powierzchnia uprawna działki (bez zabudowań, rowów i zadrzewień) pobierana z ARiMR razem z uprawami, z możliwością ręcznej poprawki. „Wolne” liczy się od niej.
+
 ## 0.61.2
 
 - Uprawy pobrane z ARiMR są dociągane do granic działek (przy różnicy do 2,5 m). Żeby poprawić już zapisane, pobierz je jeszcze raz.

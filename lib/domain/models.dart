@@ -54,6 +54,8 @@ class Parcel {
     this.outline = '',
     this.soil = '',
     this.excluded = '',
+    this.eligible = '',
+    this.arable = 0,
     this.origin = const [],
     this.retired,
   });
@@ -73,6 +75,8 @@ class Parcel {
     outline: j['outline'] as String? ?? '',
     soil: j['soil'] as String? ?? '',
     excluded: j['excluded'] as String? ?? '',
+    eligible: j['eligible'] as String? ?? '',
+    arable: j['arable'] as int? ?? 0,
     origin: [for (final x in j['origin'] as List? ?? const []) '$x'],
     retired: j['retired'] as int?,
   );
@@ -101,6 +105,16 @@ class Parcel {
   /// The ground on it that gets no payments, WKT in WGS84.
   final String excluded;
 
+  /// The shape of what can be farmed, from the agency; empty when unknown.
+  final String eligible;
+
+  /// The ground on it which can be farmed, without buildings, ditches and
+  /// trees; 0 when not known.
+  final Ares arable;
+
+  /// What the crops have to share.
+  Ares get usable => arable > 0 && arable < area ? arable : area;
+
   /// Parcels this one was split from or merged out of.
   final List<String> origin;
 
@@ -121,6 +135,8 @@ class Parcel {
     'outline': outline,
     if (soil.isNotEmpty) 'soil': soil,
     if (excluded.isNotEmpty) 'excluded': excluded,
+    if (eligible.isNotEmpty) 'eligible': eligible,
+    if (arable > 0) 'arable': arable,
     if (origin.isNotEmpty) 'origin': origin,
     'retired': ?retired,
   };

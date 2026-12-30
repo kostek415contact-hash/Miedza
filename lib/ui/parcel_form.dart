@@ -36,6 +36,9 @@ class _ParcelFormState extends State<ParcelForm> {
   late final _area = TextEditingController(
     text: p == null ? '' : formatHectares(p!.area),
   );
+  late final _arable = TextEditingController(
+    text: (p?.arable ?? 0) > 0 ? formatHectares(p!.arable) : '',
+  );
   late final _precinct = TextEditingController(
     text: p?.precinct ?? onlyValue(_others.map((x) => x.precinct)),
   );
@@ -51,6 +54,7 @@ class _ParcelFormState extends State<ParcelForm> {
     for (final c in [
       _number,
       _area,
+      _arable,
       _precinct,
       _commune,
       _cadastral,
@@ -190,6 +194,12 @@ class _ParcelFormState extends State<ParcelForm> {
         water: _water,
         slope: _slope,
         soil: _soil.text.trim(),
+        arable: _cadastral.text.trim() == (p?.cadastralId ?? '')
+            ? parseHectares(_arable.text) ?? 0
+            : 0,
+        eligible: _cadastral.text.trim() == (p?.cadastralId ?? '')
+            ? p?.eligible ?? ''
+            : '',
         excluded: _cadastral.text.trim() == (p?.cadastralId ?? '')
             ? p?.excluded ?? ''
             : '',
@@ -285,6 +295,12 @@ class _ParcelFormState extends State<ParcelForm> {
                 capitalization: TextCapitalization.words,
               ),
             ),
+          _field(
+            _arable,
+            'parcel.arable',
+            keyboard: decimalKeyboard,
+            formatters: decimalInput,
+          ),
           _field(
             _cadastral,
             'parcel.cadastral_id',

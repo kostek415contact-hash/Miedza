@@ -127,4 +127,19 @@ void main() {
     expect(moved.first.lat, closeTo(corner.lat, 0.000001));
     expect(moved.last, far);
   });
+
+  test('reads the arable area and shares only it among crops', () {
+    final found = readEligible(
+      '{"features":[{"id":"m.1","geometry":{"type":"Polygon","coordinates":'
+      '[[[500000,500000],[500100,500000],[500100,500100],[500000,500000]]]},'
+      '"properties":{"id_dz_ref":"000000_0.0001.1","pow":"32857 m2"}}]}',
+    );
+    expect(found['m.1']!.$1, '000000_0.0001.1');
+    expect(found['m.1']!.$2, 32857.0);
+    expect(found['m.1']!.$3.single.length, 3);
+    const p = Parcel(id: 'p', number: '1', area: 398, arable: 329);
+    expect(p.usable, 329);
+    expect(Parcel.fromJson('p', p.toJson()).arable, 329);
+    expect(const Parcel(id: 'q', number: '2', area: 100).usable, 100);
+  });
 }

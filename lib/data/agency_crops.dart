@@ -5,6 +5,8 @@ import 'dart:math';
 
 import '../domain/declared_crops.dart';
 import '../domain/geo.dart';
+import '../domain/shapes.dart';
+import '../domain/models.dart';
 import '../version.dart';
 
 /// The first year of declarations the agency publishes.
@@ -114,4 +116,33 @@ Future<List<int>> _get(Uri uri) async {
   } finally {
     client.close(force: true);
   }
+}
+
+/// The largest area of each parcel which can be farmed, by cadastral id, from
+/// the reference data of the agency.
+Uri eligibleQuery(List<List<GeoPoint>> outline) => agencyCropsQuery(
+  outline,
+  0,
+  'https://geoportal-w1.arimr.gov.pl/geoserver/lpis_public/mko_jpo/wfs'
+  '?typeNames=lpis_public:mko_jpo',
+);
+
+Future<Map<String, (Ares, Rings)>> fetchEligible(List<String> outlines) async {
+  final found = <String, (String, double, Rings)>{};
+  for (final outline in outlines) {
+    final rings = parseOutline(outline);
+    if (rings.isEmpty) continue;
+    final bytes = await _ask(eligibleQuery(rings));
+    found.addAll(readEligible(utf8.decode(bytes)));
+  }
+  final metres = <String, double>{};
+  final shapes = <String, Rings>{};
+  for (final (parcel, area, rings) in found.values) {
+    metres[parcel] = (metres[parcel] ?? 0) + area;
+    shapes.putIfAbsent(parcel, () => []).addAll(rings);
+  }
+  return {
+    for (final e in metres.entries)
+      e.key: ((e.value / 100).round(), shapes[e.key]!),
+  };
 }
