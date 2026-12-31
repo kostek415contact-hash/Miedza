@@ -33,6 +33,16 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > android/miedza.p12
           printf 'storeFile=miedza.p12\nstorePassword=%s\nkeyAlias=miedza\n' "$KEYSTORE_PASSWORD" > android/key.properties
+      # the download of the NDK breaks off now and then: try it three times
+      - name: Android NDK
+        run: |
+          ndk=28.2.13676358
+          for i in 1 2 3; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null && exit 0
+            rm -rf "$ANDROID_HOME/ndk/$ndk"
+            sleep 20
+          done
+          exit 1
       - run: flutter build apk --release
       - run: flutter build linux --release
       - name: Pack

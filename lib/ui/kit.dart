@@ -1,3 +1,5 @@
+import 'dart:math' show pi, sin;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/strings.dart';
@@ -388,4 +390,46 @@ class StepBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Swells [beats] times and then rests, so that nothing moves for ever.
+class Pulse extends StatelessWidget {
+  const Pulse({super.key, required this.child, this.beats = 4});
+
+  final Widget child;
+  final int beats;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: beats.toDouble()),
+          duration: Duration(milliseconds: 1100 * beats),
+          child: child,
+          builder: (_, v, child) => Transform.scale(
+            scale: 1 + 0.07 * sin((v % 1) * pi),
+            child: child,
+          ),
+        );
+}
+
+/// A short swing of a picture as it appears.
+class Wiggle extends StatelessWidget {
+  const Wiggle({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 800),
+          child: child,
+          builder: (_, v, child) => Transform.rotate(
+            // two swings, each smaller than the one before
+            angle: 0.22 * (1 - v) * sin(v * 4 * pi),
+            child: child,
+          ),
+        );
 }

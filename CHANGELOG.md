@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.76.0
+
+- „Dane z internetu” jako karty.
+- Animacje: stanowisko z karencją pulsuje, ikony na kaflach poruszają się przy otwarciu (wyłącza je „Ruchome obrazki”).
+- Komputer: „Zaznacz uprawę” pod mapą w „Moje pola”.
+- Linux: zdjęcie lub PDF można upuścić na okno nowego dokumentu.
+- Budowa na GitHubie ponawia pobieranie NDK, gdy się urwie.
+
 ## 0.75.0
 
 Pozostałe ekrany w nowym układzie:

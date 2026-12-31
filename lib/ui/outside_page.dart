@@ -14,6 +14,7 @@ import 'links.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 import 'stage.dart';
+import 'mock.dart';
 
 String _tenths(num v) => v.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -101,14 +102,6 @@ class _OutsideState extends State<OutsidePage> {
     }
   });
 
-  Widget _title(String key) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 6),
-    child: Text(
-      t(key),
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-    ),
-  );
-
   Widget _error(String? text) => text == null
       ? const SizedBox()
       : Text(
@@ -136,28 +129,22 @@ class _OutsideState extends State<OutsidePage> {
         children: [
           if (_busy) const LinearProgressIndicator(),
           if (places.isEmpty) Text(t('outside.no_place')),
-          _title('outside.warnings'),
-          OutlinedButton(
-            onPressed: _busy || places.isEmpty ? null : _loadWarnings,
-            child: Text(t('outside.check')),
+          InfoCard(
+            title: t('outside.warnings'),
+            sub: _warnings?.isEmpty ?? false
+                ? t('outside.no_warnings')
+                : t('outside.tap'),
+            trailing: '›',
+            onTap: _busy || places.isEmpty ? null : _loadWarnings,
           ),
           _error(_warningError),
-          if (_warnings case final list?) ...[
-            if (list.isEmpty) Text(t('outside.no_warnings')),
-            for (final w in list)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.warning_amber),
-                  title: Text(
-                    t('outside.warning', {'event': w.event, 'level': w.level}),
-                  ),
-                  subtitle: Text(
-                    '${_moment(w.from)} – ${_moment(w.to)}\n${w.text}',
-                  ),
-                ),
-              ),
-          ],
-          _title('outside.drought'),
+          for (final w in _warnings ?? const <Warning>[])
+            InfoCard(
+              warn: true,
+              leading: const Icon(Icons.warning_amber),
+              title: t('outside.warning', {'event': w.event, 'level': w.level}),
+              sub: '${_moment(w.from)} – ${_moment(w.to)}\n${w.text}',
+            ),
           if (places.length > 1)
             Wrap(
               spacing: 6,
@@ -183,18 +170,22 @@ class _OutsideState extends State<OutsidePage> {
                   ),
               ],
             ),
-          OutlinedButton(
-            onPressed: _busy || _commune.isEmpty ? null : _loadDrought,
-            child: Text(t('outside.check')),
+          InfoCard(
+            title: t('outside.drought'),
+            sub: _drought?.isEmpty ?? false
+                ? t('outside.no_drought')
+                : t('outside.tap'),
+            trailing: '›',
+            onTap: _busy || _commune.isEmpty ? null : _loadDrought,
           ),
           _error(_droughtError),
           if (_droughtError != null && _commune.isNotEmpty)
             SelectableText('${droughtPage(farm.today.year, _commune)}'),
-          if (_drought case final list?) ...[
-            if (list.isEmpty) Text(t('outside.no_drought')),
+          if (_drought case final list? when list.isNotEmpty) ...[
             for (final d in list)
-              Text(
-                t('outside.drought_line', {
+              InfoCard(
+                warn: true,
+                title: t('outside.drought_line', {
                   'crop': d.crop,
                   'category': d.category,
                   'from': formatDate(
@@ -208,29 +199,35 @@ class _OutsideState extends State<OutsidePage> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
-          _title('outside.slopes'),
-          OutlinedButton(
-            onPressed: _busy || drawn.isEmpty ? null : _loadSlopes,
-            child: Text(t('outside.measure')),
+          InfoCard(
+            title: t('outside.slopes'),
+            sub: t(drawn.isEmpty ? 'outside.no_borders' : 'outside.tap'),
+            trailing: '›',
+            onTap: _busy || drawn.isEmpty ? null : _loadSlopes,
           ),
           _error(_slopeError),
           for (final p in drawn)
             if (_slopeOf(p.id) case final s?)
-              Text(
-                t('outside.slope_line', {
+              InfoCard(
+                title: t('outside.slope_line', {
                   'number': p.number,
                   'mean': _tenths(s['mean'] as num),
                   'max': _tenths(s['max'] as num),
                   'drop': _tenths((s['high'] as num) - (s['low'] as num)),
                 }),
               ),
-          _title('outside.satellite'),
-          _Satellite(
-            farm: farm,
-            parcels: drawn,
-            error: _ndviError,
-            busy: _busy,
-            run: (action) => _run((e) => _ndviError = e, action),
+          Fold(
+            title: t('outside.satellite'),
+            open: farm.store.local('copernicus').isNotEmpty,
+            children: [
+              _Satellite(
+                farm: farm,
+                parcels: drawn,
+                error: _ndviError,
+                busy: _busy,
+                run: (action) => _run((e) => _ndviError = e, action),
+              ),
+            ],
           ),
         ],
       ),

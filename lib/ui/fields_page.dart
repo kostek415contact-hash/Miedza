@@ -98,6 +98,7 @@ class FieldsPage extends StatelessWidget {
           final map = FieldMap.possible(farm)
               ? FieldMap(
                   farm: farm,
+                  height: box.maxWidth >= 900 ? 420 : 200,
                   onTap: () => _open(context, MapPage(farm: farm)),
                 )
               : null;
@@ -200,13 +201,27 @@ class FieldsPage extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 3, child: map),
-                    const SizedBox(width: 16),
                     Expanded(
                       flex: 2,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: list,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          map,
+                          if (farm.can('crop') && parcels.isNotEmpty)
+                            FilledButton(
+                              onPressed: () =>
+                                  _open(context, CropForm(farm: farm)),
+                              child: Text(t('shape.pick')),
+                            ),
+                        ],
                       ),
                     ),
                   ],

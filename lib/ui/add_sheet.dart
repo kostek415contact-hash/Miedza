@@ -16,6 +16,7 @@ import 'work_pages.dart';
 import 'mock.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 const workIcons = {
   WorkKind.ploughing: 'plow',
@@ -292,14 +293,16 @@ class MenuTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                switch (icon) {
-                  final IconData data => Icon(data, size: 30, color: color),
-                  final name => FarmIcon(
-                    name as String,
-                    size: 32,
-                    color: color,
-                  ),
-                },
+                Wiggle(
+                  child: switch (icon) {
+                    final IconData data => Icon(data, size: 30, color: color),
+                    final name => FarmIcon(
+                      name as String,
+                      size: 32,
+                      color: color,
+                    ),
+                  },
+                ),
                 const SizedBox(height: 6),
                 Text(
                   label,

@@ -110,7 +110,7 @@ class _TokenState extends State<_Token> {
       borderRadius: BorderRadius.circular(10),
       onTap: widget.onTap,
       onHover: (v) => setState(() => _hover = v),
-      child: box,
+      child: sick ? Pulse(child: box) : box,
     );
     final feedback = Material(color: Colors.transparent, child: box);
     final left = Opacity(opacity: 0.3, child: box);

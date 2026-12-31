@@ -16,6 +16,25 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Files dragged onto the window go to Dart as a list of paths.
+static void drop_cb(GtkWidget* widget, GdkDragContext* context, gint x, gint y,
+                    GtkSelectionData* data, guint info, guint time,
+                    gpointer channel) {
+  g_auto(GStrv) uris = gtk_selection_data_get_uris(data);
+  g_autoptr(FlValue) paths = fl_value_new_list();
+  for (gint i = 0; uris != nullptr && uris[i] != nullptr; i++) {
+    g_autofree gchar* path = g_filename_from_uri(uris[i], nullptr, nullptr);
+    if (path != nullptr) {
+      fl_value_append_take(paths, fl_value_new_string(path));
+    }
+  }
+  if (fl_value_get_length(paths) > 0) {
+    fl_method_channel_invoke_method(FL_METHOD_CHANNEL(channel), "files", paths,
+                                    nullptr, nullptr, nullptr);
+  }
+  gtk_drag_finish(context, TRUE, FALSE, time);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -57,6 +76,18 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlMethodChannel* drop = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)), "miedza/drop",
+      FL_METHOD_CODEC(codec));
+  gtk_drag_dest_set(GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL, nullptr, 0,
+                    GDK_ACTION_COPY);
+  gtk_drag_dest_add_uri_targets(GTK_WIDGET(view));
+  // the channel lives as long as the view
+  g_signal_connect_data(view, "drag-data-received", G_CALLBACK(drop_cb), drop,
+                        reinterpret_cast<GClosureNotify>(g_object_unref),
+                        static_cast<GConnectFlags>(0));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

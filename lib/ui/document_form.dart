@@ -23,6 +23,7 @@ import 'live_scan_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
 import 'mock.dart';
+import 'file_drop.dart';
 
 class DocumentForm extends StatefulWidget {
   const DocumentForm({
@@ -278,7 +279,14 @@ class _DocumentFormState extends State<DocumentForm> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    if (canDrop) listenForDrop(_dropped);
+  }
+
+  @override
   void dispose() {
+    if (canDrop) stopDrop();
     _number.dispose();
     _party.dispose();
     super.dispose();
@@ -303,11 +311,33 @@ class _DocumentFormState extends State<DocumentForm> {
   Future<void> _file() async {
     final file = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
+      allowedExtensions: _kinds,
     );
     if (file == null) return;
-    final bytes = await file.readAsBytes();
-    final extension = file.name.split('.').last.toLowerCase();
+    await _attach(file.name, await file.readAsBytes());
+  }
+
+  static const _kinds = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+
+  /// The first dropped file of a kind the form takes.
+  Future<void> _dropped(List<String> paths) async {
+    for (final path in paths) {
+      if (!_kinds.contains(path.split('.').last.toLowerCase())) continue;
+      try {
+        await _attach(path, await File(path).readAsBytes());
+      } on FileSystemException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('file.error', {'error': e.message}))),
+          );
+        }
+      }
+      return;
+    }
+  }
+
+  Future<void> _attach(String name, Uint8List bytes) async {
+    final extension = name.split('.').last.toLowerCase();
     if (!mounted) return;
     setState(() => _picked = (extension, bytes));
     if (_lines.isEmpty && canRead(extension)) await _readFile();
@@ -414,6 +444,27 @@ class _DocumentFormState extends State<DocumentForm> {
               onSelectionChanged: (v) => setState(() => _kind = v.first),
             ),
             gap,
+            if (canDrop) ...[
+              Container(
+                height: isWide(context) ? 220 : 90,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outline,
+                    width: 2,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.file_download_outlined, size: 40),
+                    Text(t('paper.drop')),
+                  ],
+                ),
+              ),
+              gap,
+            ],
             if (!count && Platform.isAndroid) ...[
               FilledButton.icon(
                 style: FilledButton.styleFrom(
