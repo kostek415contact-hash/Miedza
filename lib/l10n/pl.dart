@@ -2837,7 +2837,7 @@ const polish = <String, String>{
   'assistant.engine.forget':
       'Własny silnik: {path}. Dotknij, żeby wrócić do pobieranego.',
   'assistant.gpu': 'Licz na karcie graficznej',
-  'assistant.gpu.hint': 'Szybciej, wymaga sterowników Vulkan. Po zmianie pobierz silnik jeszcze raz.',
+  'assistant.gpu.hint': 'Szybciej. Pobierany silnik używa Vulkan (po zmianie pobierz go jeszcze raz); własny musi być zbudowany z obsługą karty.',
   'assistant.on': 'Asystent włączony na tym urządzeniu',
   'assistant.on.hint': 'Po wyłączeniu znika z menu, a model się nie uruchamia.',
   'assistant.missing.crop':
@@ -2847,7 +2847,7 @@ const polish = <String, String>{
   'assistant.missing.sown': 'Brak daty siewu: {list}.',
   'terms.title': 'Warunki korzystania',
   'terms.ask.title': 'Zanim zaczniesz',
-  'terms.ask': 'Miedza pomaga prowadzić ewidencję, ale za wpisy, zgłoszenia i zabiegi odpowiadasz Ty. Terminy, dawki i przepisy sprawdzaj na etykiecie i w urzędzie. Dane zostają u Ciebie.',
+  'terms.ask': 'Miedza pomaga prowadzić ewidencję, ale może zawierać błędy. Autor nie odpowiada za błędne dane, wyliczenia, terminy ani za to, co z aplikacji wydrukujesz, wyeksportujesz lub wyślesz, w zakresie, na jaki pozwala prawo. Dane zostają u Ciebie.',
   'terms.accept': 'Rozumiem i akceptuję',
   'terms.use.title': 'Używanie programu',
   'terms.use': 'Gotowych wydań możesz używać we własnym gospodarstwie i w pracy. Kopiowanie i zmienianie programu wymaga zgody autora (plik LICENSE).',
@@ -2874,11 +2874,16 @@ const polish = <String, String>{
   'privacy.people': 'Jeśli wpisujesz pracowników, właścicieli zwierząt albo kontrahentów, to Ty decydujesz o ich danych i możesz mieć obowiązki z RODO, np. poinformować te osoby. Wpisuj tylko to, co potrzebne.',
   'privacy.rights.title': 'Usuwanie',
   'privacy.rights': 'Dane możesz poprawić, usunąć albo wyczyścić w całości w ustawieniach. Kopie zapasowe usuń osobno.',
-  'pdf.disclaimer': 'Sporządzono w programie Miedza z wpisów użytkownika.',
+  'pdf.disclaimer':
+      'Z wpisów użytkownika programu Miedza. Sprawdź przed wysłaniem.',
   'mix.check_label':
       'Wyliczenie z wpisanej dawki. Przed zabiegiem porównaj z etykietą.',
   'assistant.generated': 'Odpowiedź AI, może być błędna.',
   'assistant.model.own': 'Mam własny plik modelu (.gguf)',
   'assistant.model.forget':
       'Własny model: {path}. Dotknij, żeby wrócić do pobieranego.',
+  'terms.check': 'Sprawdzę dane przed wysłaniem lub złożeniem i sam odpowiadam za ich treść.',
+  'terms.errors.title': 'Błędy i wysyłane dokumenty',
+  'terms.errors': 'Program może zawierać błędy. Przed wysłaniem lub złożeniem gdziekolwiek wydruku, pliku czy zgłoszenia (np. do ARiMR, inspekcji, kontrahenta) sprawdź jego treść ze stanem faktycznym. Za wysłane dane odpowiada ten, kto je wysyła. Autor nie odpowiada za skutki błędnych danych, także wynikających z błędu programu, w zakresie, na jaki pozwala prawo.',
+  'assistant.engine.found': 'Znaleziony silnik: {path}',
 };

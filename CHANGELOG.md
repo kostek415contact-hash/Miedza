@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.80.2
+
+- Asystent sam szuka llama-server: w PATH i w typowych folderach (llama.cpp i .unsloth w katalogu domowym, ~/.local/bin), i pokazuje, który znalazł.
+
+## 0.80.1
+
+- Warunki mówią wprost o błędach i o dokumentach wysyłanych z aplikacji; przy akceptacji trzeba zaznaczyć, że dane sprawdza się przed wysłaniem. Warunki pokażą się jeszcze raz.
+
 ## 0.80.0
 
 - Warunki korzystania przy pierwszym uruchomieniu i informacja o prywatności („O programie”).

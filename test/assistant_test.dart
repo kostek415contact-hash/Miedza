@@ -101,6 +101,15 @@ void main() {
     expect(await findOnPath(path, 'other'), isNull);
   });
 
+  test('finds a server built in the home folder', () async {
+    final home = Directory.systemTemp.createTempSync();
+    addTearDown(() => home.deleteSync(recursive: true));
+    File('${home.path}/.unsloth/llama.cpp/build/bin/llama-server')
+        .createSync(recursive: true);
+    final found = await findInFolders(usualPlaces(home.path), 'llama-server');
+    expect(found, contains('.unsloth'));
+  });
+
   test('a broken download goes on where it stopped', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     String? range;

@@ -69,6 +69,36 @@ Future<String?> findOnPath(String path, String name) async {
   return null;
 }
 
+/// Where llama.cpp usually ends up when built or unpacked by hand. A program
+/// started from the menu often does not see these in PATH.
+List<String> usualPlaces(String home) => [
+  if (home.isNotEmpty) ...[
+    for (final base in [
+      'llama.cpp',
+      '.unsloth/llama.cpp',
+      'Pobrane/llama.cpp',
+      'Downloads/llama.cpp',
+    ]) ...[
+      p.join(home, base, 'build', 'bin'),
+      p.join(home, base, 'build', 'bin', 'Release'),
+      p.join(home, base),
+    ],
+    p.join(home, '.local', 'bin'),
+  ],
+  '/usr/local/bin',
+  '/usr/bin',
+  '/opt/llama.cpp/bin',
+];
+
+/// The first file called [name] in [folders].
+Future<String?> findInFolders(Iterable<String> folders, String name) async {
+  for (final dir in folders) {
+    final file = File(p.join(dir, name));
+    if (await file.exists()) return file.path;
+  }
+  return null;
+}
+
 typedef Received = void Function(int bytes, int? total);
 
 /// Saves [url] into [to], going on from what an earlier try left behind.
@@ -154,7 +184,14 @@ class AiEngine {
         if (f is File && p.basename(f.path) == _binaryName) return f.path;
       }
     }
-    return findOnPath(Platform.environment['PATH'] ?? '', _binaryName);
+    return await findOnPath(Platform.environment['PATH'] ?? '', _binaryName) ??
+        await findInFolders(
+          usualPlaces(
+            Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ??
+                '',
+          ),
+          _binaryName,
+        );
   }
 
   Future<void> downloadModel(AiModel model, [Received? onBytes]) async {

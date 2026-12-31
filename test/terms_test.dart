@@ -28,6 +28,12 @@ void main() {
     );
     askForTerms(context, farm);
     await tester.pumpAndSettle();
+    // without the box ticked the button does nothing
+    await tester.tap(find.text(t('terms.accept')));
+    await tester.pumpAndSettle();
+    expect(farm.store.local('terms'), isNot(termsVersion));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.tap(find.text(t('terms.accept')));
     await tester.pumpAndSettle();
     expect(farm.store.local('terms'), termsVersion);

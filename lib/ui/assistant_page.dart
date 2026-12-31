@@ -35,7 +35,10 @@ class _AssistantState extends State<AssistantPage> {
   final _generated = <int>{};
   StreamSubscription<String>? _answer;
   var _has = <AiModel>{};
-  var _engineThere = false;
+
+  /// The server which will be started.
+  String? _found;
+  bool get _engineThere => _found != null;
   String? _busy;
   double? _progress;
 
@@ -70,11 +73,11 @@ class _AssistantState extends State<AssistantPage> {
         for (final m in AiModel.values)
           if (await _engine.hasModel(m, file: _file)) m,
       };
-      final there = await _engine.serverPath(_own) != null;
+      final found = await _engine.serverPath(_own);
       if (mounted) {
         setState(() {
           _has = has;
-          _engineThere = there;
+          _found = found;
         });
       }
     } on Object {
@@ -205,6 +208,8 @@ class _AssistantState extends State<AssistantPage> {
             ? null
             : (v) => _set('ai_gpu', v ? 'on' : 'off'),
       ),
+      if (_own.isEmpty && _found != null)
+        Text(t('assistant.engine.found', {'path': _found!})),
       if (_own.isEmpty)
         OutlinedButton.icon(
           icon: Icon(_engineThere ? Icons.check : Icons.download),

@@ -6,9 +6,18 @@ import 'stage.dart';
 import 'widgets.dart';
 
 /// Raised when the terms change in substance, so that they are shown again.
-const termsVersion = '1';
+const termsVersion = '2';
 
-const _terms = ['use', 'duty', 'advice', 'ai', 'data', 'sources', 'liability'];
+const _terms = [
+  'use',
+  'duty',
+  'errors',
+  'advice',
+  'ai',
+  'data',
+  'sources',
+  'liability',
+];
 const _privacy = ['where', 'what', 'out', 'people', 'rights'];
 
 /// The terms of use, or the privacy notice.
@@ -49,41 +58,53 @@ Iterable<String> termsKeys() => [
 /// Asks once on every device, and again after the terms change.
 Future<void> askForTerms(BuildContext context, Farm farm) async {
   if (farm.store.local('terms') == termsVersion) return;
+  var checked = false;
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: Text(t('terms.ask.title')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(t('terms.ask')),
-              for (final privacy in [false, true])
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => TermsPage(privacy: privacy),
-                    ),
-                  ),
-                  child: Text(t(privacy ? 'privacy.title' : 'terms.title')),
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(t('terms.ask.title')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(t('terms.ask')),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(t('terms.check')),
+                  value: checked,
+                  onChanged: (v) => setState(() => checked = v ?? false),
                 ),
-            ],
+                for (final privacy in [false, true])
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => TermsPage(privacy: privacy),
+                      ),
+                    ),
+                    child: Text(t(privacy ? 'privacy.title' : 'terms.title')),
+                  ),
+              ],
+            ),
           ),
+          actions: [
+            FilledButton(
+              onPressed: !checked
+                  ? null
+                  : () {
+                      farm.store.setLocal('terms', termsVersion);
+                      Navigator.pop(context);
+                    },
+              child: Text(t('terms.accept')),
+            ),
+          ],
         ),
-        actions: [
-          FilledButton(
-            onPressed: () {
-              farm.store.setLocal('terms', termsVersion);
-              Navigator.pop(context);
-            },
-            child: Text(t('terms.accept')),
-          ),
-        ],
       ),
     ),
   );
