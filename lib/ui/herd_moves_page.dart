@@ -177,6 +177,9 @@ class _MovesState extends State<MovesPage> {
     });
   }
 
+  static Widget _marked(bool first, Widget card) =>
+      first ? TourMark('movelist.list', child: card) : card;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
@@ -203,35 +206,39 @@ class _MovesState extends State<MovesPage> {
         ),
         body: PageBody(
           children: [
-            if (planned.isEmpty) Text(t('moves.none')),
+            if (planned.isEmpty)
+              TourMark('movelist.list', child: Text(t('moves.none'))),
             for (final a in planned)
-              Card(
-                child: ListTile(
-                  leading: FarmIcon(kindIcon(a.kind)),
-                  title: Text('${animalLabel(a)} · ${a.tag}'),
-                  subtitle: Text(
-                    '${a.building.isEmpty ? t('herd.place.none') : whereIs(farm, a.building, a.place)}'
-                    ' → ${whereIs(farm, a.toBuilding, a.toPlace)}',
-                  ),
-                  trailing: !farm.can('animal')
-                      ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: t('moves.done'),
-                              icon: const Icon(Icons.check),
-                              onPressed: () => finishMove(context, farm, a),
-                            ),
-                            IconButton(
-                              tooltip: t('action.delete'),
-                              icon: const Icon(Icons.close),
-                              onPressed: () => farm.saveAnimal(
-                                a.change({'to_building': '', 'to_place': ''}),
+              _marked(
+                a == planned.first,
+                Card(
+                  child: ListTile(
+                    leading: FarmIcon(kindIcon(a.kind)),
+                    title: Text('${animalLabel(a)} · ${a.tag}'),
+                    subtitle: Text(
+                      '${a.building.isEmpty ? t('herd.place.none') : whereIs(farm, a.building, a.place)}'
+                      ' → ${whereIs(farm, a.toBuilding, a.toPlace)}',
+                    ),
+                    trailing: !farm.can('animal')
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: t('moves.done'),
+                                icon: const Icon(Icons.check),
+                                onPressed: () => finishMove(context, farm, a),
                               ),
-                            ),
-                          ],
-                        ),
+                              IconButton(
+                                tooltip: t('action.delete'),
+                                icon: const Icon(Icons.close),
+                                onPressed: () => farm.saveAnimal(
+                                  a.change({'to_building': '', 'to_place': ''}),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                 ),
               ),
             if (farm.can('animal')) ...[
@@ -240,23 +247,26 @@ class _MovesState extends State<MovesPage> {
                 t('moves.plan'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              DropdownButtonFormField<String>(
-                key: ValueKey('animal$_animal'),
-                initialValue: chosen?.id,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: t('moves.animal')),
-                items: [
-                  for (final a in here)
-                    DropdownMenuItem(
-                      value: a.id,
-                      child: Text('${animalLabel(a)} · ${a.tag}'),
-                    ),
-                ],
-                onChanged: (v) => setState(() {
-                  _animal = v;
-                  _building = null;
-                  _place = null;
-                }),
+              TourMark(
+                'movelist.form',
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('animal$_animal'),
+                  initialValue: chosen?.id,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: t('moves.animal')),
+                  items: [
+                    for (final a in here)
+                      DropdownMenuItem(
+                        value: a.id,
+                        child: Text('${animalLabel(a)} · ${a.tag}'),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() {
+                    _animal = v;
+                    _building = null;
+                    _place = null;
+                  }),
+                ),
               ),
               DropdownButtonFormField<String>(
                 key: ValueKey('building$_animal$_building'),

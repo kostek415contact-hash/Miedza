@@ -7,6 +7,7 @@ import '../domain/soil.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
 import 'stage.dart';
+import 'tour.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -53,28 +54,34 @@ class SoilPage extends StatelessWidget {
         body: PageBody(
           children: [
             if (farm.can('soil_test'))
-              FilledButton(
-                onPressed: () => _open(context, SoilForm(farm: farm)),
-                child: Text(t('soil.add')),
+              TourMark(
+                'soil.add',
+                child: FilledButton(
+                  onPressed: () => _open(context, SoilForm(farm: farm)),
+                  child: Text(t('soil.add')),
+                ),
               ),
             gap,
             if (tests.isEmpty)
               Text(t('soil.empty'), textAlign: TextAlign.center),
             for (final x in tests)
-              Card(
-                child: ListTile(
-                  title: Text(
-                    '${t('parcel.title', {'number': numbers[x.parcelId]!})} · '
-                    '${formatDate(x.date)}',
+              _marked(
+                x == tests.first,
+                Card(
+                  child: ListTile(
+                    title: Text(
+                      '${t('parcel.title', {'number': numbers[x.parcelId]!})} · '
+                      '${formatDate(x.date)}',
+                    ),
+                    subtitle: Text(
+                      [
+                        t('soil.category.${x.category.name}'),
+                        ...soilReading(x),
+                        if (x.old(farm.today)) t('soil.old'),
+                      ].join('\n'),
+                    ),
+                    onTap: () => _open(context, SoilForm(farm: farm, test: x)),
                   ),
-                  subtitle: Text(
-                    [
-                      t('soil.category.${x.category.name}'),
-                      ...soilReading(x),
-                      if (x.old(farm.today)) t('soil.old'),
-                    ].join('\n'),
-                  ),
-                  onTap: () => _open(context, SoilForm(farm: farm, test: x)),
                 ),
               ),
           ],
@@ -83,6 +90,9 @@ class SoilPage extends StatelessWidget {
     },
   );
 }
+
+Widget _marked(bool first, Widget card) =>
+    first ? TourMark('soil.list', child: card) : card;
 
 class SoilForm extends StatefulWidget {
   const SoilForm({super.key, required this.farm, this.test});

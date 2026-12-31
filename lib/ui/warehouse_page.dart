@@ -139,15 +139,21 @@ class WarehousePage extends StatelessWidget {
                   label: t('stock.scan'),
                   onTap: () => go(BarcodePage(farm: farm)),
                 ),
-                RowButton(
-                  icon: const Icon(Icons.receipt_long),
-                  label: t('paper.title'),
-                  onTap: () => go(DocumentsPage(farm: farm)),
+                TourMark(
+                  'stock.papers',
+                  child: RowButton(
+                    icon: const Icon(Icons.receipt_long),
+                    label: t('paper.title'),
+                    onTap: () => go(DocumentsPage(farm: farm)),
+                  ),
                 ),
-                RowButton(
-                  icon: const Icon(Icons.savings_outlined),
-                  label: t('profit.title'),
-                  onTap: () => go(ProfitPage(farm: farm)),
+                TourMark(
+                  'stock.money',
+                  child: RowButton(
+                    icon: const Icon(Icons.savings_outlined),
+                    label: t('profit.title'),
+                    onTap: () => go(ProfitPage(farm: farm)),
+                  ),
                 ),
                 RowButton(
                   icon: const Icon(Icons.sell_outlined),

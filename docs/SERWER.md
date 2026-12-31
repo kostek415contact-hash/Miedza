@@ -2,12 +2,7 @@
 
 [← Miedza](../README.md) · [Instalacja](#1-wejdź-do-kontenera) · [Logowanie](#3-zaloguj-się-w-aplikacji) · [Kopie](#kopie-zapasowe) · [Zabezpieczenia](#zabezpieczenia)
 
-```mermaid
-flowchart LR
-  T["📱 Telefon"] <-->|"dom lub VPN"| S[("Kontener miedza<br>port 8095")]
-  K["💻 Komputer"] <--> S
-  S --> B["Kopie codzienne"] --> D["Druga kopia"]
-```
+<p align="center"><img src="img/serwer.png" alt="Urządzenia łączą się z kontenerem, który robi kopie" width="85%"></p>
 
 Od 0.41.0 panel serwera jest w aplikacji. Na serwerze zainstalowanym wcześniej
 uruchom raz jeszcze polecenie z punktu 2 i przy pytaniu o e-mail naciśnij Enter.

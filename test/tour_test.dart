@@ -3,55 +3,111 @@ import 'package:material_ui/material_ui.dart';
 import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/demo_shell.dart';
 import 'package:miedza/ui/herd_plan.dart';
 import 'package:miedza/ui/kit.dart';
 import 'package:miedza/ui/tour_screens.dart';
 
-void main() {
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 15; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 15; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Goes through the guide to its end and returns the steps seen.
+Future<Set<String>> walk(WidgetTester tester) async {
+  final seen = <String>{};
+  for (var i = 0; i < 100; i++) {
+    for (final tour in tours.values) {
+      for (final (id, _) in tour) {
+        if (find.text(t('tour.$id.title')).evaluate().isNotEmpty &&
+            find.text(t('tour.$id.text')).evaluate().isNotEmpty) {
+          seen.add(id);
+        }
+      }
     }
+    final button = find.byKey(const ValueKey('tour next'));
+    if (button.evaluate().isEmpty) break;
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: '$i after $seen');
+  }
+  return seen;
+}
+
+void main() {
+  Future<void> open(WidgetTester tester, String tour, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        key: ValueKey(tour),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => startTour(context, tour),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await settle(tester);
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: tour);
   }
 
-  for (final size in [const Size(390, 800), const Size(1280, 800)]) {
-    testWidgets('every guide starts on the example at ${size.width.round()}', (
-      tester,
-    ) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      expect(tourScreens.keys, unorderedEquals(tours.keys));
-      for (final MapEntry(:key, :value) in tourScreens.entries) {
-        await tester.pumpWidget(
-          MaterialApp(
-            key: ValueKey(key),
-            home: DemoShell(page: value, tour: key),
-          ),
-        );
-        await settle(tester);
-        expect(tester.takeException(), isNull, reason: key);
-        // the card of the first step is up, and every step has its texts
-        expect(find.text(t('tour.screens')), findsOneWidget, reason: key);
-        for (final id in tours[key]!) {
-          for (final part in ['title', 'text']) {
-            expect(t('tour.$id.$part'), isNot(startsWith('tour.')));
-          }
+  test('every guide has a screen and every step its texts', () {
+    expect(tourScreens.keys, unorderedEquals(tours.keys));
+    for (final entry in tours.entries) {
+      expect(t('tour.screen.${entry.key}'), isNot(startsWith('tour.')));
+      for (final (id, into) in entry.value) {
+        for (final part in ['title', 'text']) {
+          expect(t('tour.$id.$part'), isNot(startsWith('tour.')));
         }
-        var steps = 0;
-        while (find.text(t('tour.done')).evaluate().isEmpty && steps++ < 12) {
-          await tester.tap(find.text(t('tour.next')).last);
-          await settle(tester);
-          expect(tester.takeException(), isNull, reason: '$key $steps');
-        }
-        await tester.tap(find.text(t('tour.done')).last);
-        await settle(tester);
+        if (into != null) expect(tours.keys, contains(into));
       }
+    }
+  });
+
+  for (final size in [const Size(390, 800), const Size(1280, 800)]) {
+    testWidgets('the whole walk at ${size.width.round()}', (tester) async {
+      await open(tester, 'start', size);
+      expect(find.text(t('demo.banner')), findsOneWidget);
+      final seen = await walk(tester);
+      final every = {
+        for (final tour in tours.values)
+          for (final (id, _) in tour) id,
+      };
+      // the menu at the foot of a screen is only there when it is opened alone
+      // a phone has no map above the list, and asks for the product and the
+      // day on later steps of the spraying
+      final wide = size.width >= 900;
+      expect(
+        every.difference(seen).difference({
+          'nav',
+          if (!wide) ...['fields.map', 'spray.product', 'spray.date'],
+        }),
+        isEmpty,
+      );
+      // the example is left when the guide ends
+      expect(find.text(t('demo.banner')), findsNothing);
+      expect(find.text('go'), findsOneWidget);
     });
   }
 
-  testWidgets('the guide leads from the own screen to the example', (
+  testWidgets('every guide starts and ends alone', (tester) async {
+    for (final tour in tours.keys) {
+      await open(tester, tour, const Size(390, 800));
+      await tester.tap(find.text(t('tour.end')));
+      await settle(tester);
+      expect(find.text(t('demo.banner')), findsNothing, reason: tour);
+      expect(tester.takeException(), isNull, reason: tour);
+    }
+  });
+
+  testWidgets('the guide of the own screen runs on the example', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 800);
@@ -59,20 +115,14 @@ void main() {
     addTearDown(tester.view.reset);
     final farm = Farm(Store.memory(), clock: () => DateTime(2026, 12, 31));
     await tester.pumpWidget(MaterialApp(home: HerdPlanPage(farm: farm)));
-    // an empty barn has nothing to point at but the menu
     await tester.tap(find.byTooltip(t('tour.open')));
     await settle(tester);
-    await tester.tap(find.text(t('tour.example')));
     await settle(tester);
     expect(find.text(t('demo.banner')), findsOneWidget);
     expect(find.text('Malina'), findsWidgets);
-    // from there to another screen, still on the made-up farm
-    await tester.tap(find.text(t('tour.screens')));
+    await tester.tap(find.text(t('tour.end')));
     await settle(tester);
-    await tester.tap(find.widgetWithText(ListTile, t('tour.screen.milk')));
-    await settle(tester);
-    expect(find.text(t('tour.milk.kind.title')), findsOneWidget);
-    expect(find.text(t('demo.banner')), findsOneWidget);
+    expect(find.text(t('demo.banner')), findsNothing);
     expect(farm.animals, isEmpty);
   });
 }

@@ -12,6 +12,7 @@ import 'records_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
 import 'mock.dart';
+import 'tour.dart';
 
 /// Złoty with a comma and two places.
 String formatMoney(double v) =>
@@ -156,6 +157,9 @@ class _DocumentsPageState extends State<DocumentsPage> {
     ),
   );
 
+  static Widget _marked(bool first, Widget card) =>
+      first ? TourMark('paper.list', child: card) : card;
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
@@ -213,27 +217,30 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ),
               gap,
             ],
-            for (final p in papers)
-              InfoCard(
-                warn: p.payBy != null,
-                leading: Icon(
-                  p.kind == PaperKind.count
-                      ? Icons.inventory_2_outlined
-                      : p.sale
-                      ? Icons.south_west
-                      : Icons.receipt_long,
+            for (final (i, p) in papers.indexed)
+              _marked(
+                i == 0,
+                InfoCard(
+                  warn: p.payBy != null,
+                  leading: Icon(
+                    p.kind == PaperKind.count
+                        ? Icons.inventory_2_outlined
+                        : p.sale
+                        ? Icons.south_west
+                        : Icons.receipt_long,
+                  ),
+                  title: paperTitle(p),
+                  sub: [
+                    formatDate(p.date),
+                    if (p.payBy case final day?)
+                      t('paper.pay_until', {'date': formatDate(day)}),
+                    p.lines.map((l) => l.name).join(', '),
+                  ].join(' · '),
+                  trailing: p.kind == PaperKind.count
+                      ? null
+                      : '${p.sale ? '+' : '−'}${formatMoney(p.total)}',
+                  onTap: () => openPaper(context, farm, p),
                 ),
-                title: paperTitle(p),
-                sub: [
-                  formatDate(p.date),
-                  if (p.payBy case final day?)
-                    t('paper.pay_until', {'date': formatDate(day)}),
-                  p.lines.map((l) => l.name).join(', '),
-                ].join(' · '),
-                trailing: p.kind == PaperKind.count
-                    ? null
-                    : '${p.sale ? '+' : '−'}${formatMoney(p.total)}',
-                onTap: () => openPaper(context, farm, p),
               ),
             if (all.any((p) => p.kind != PaperKind.count)) ...[
               gap,
@@ -246,6 +253,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
           ],
         ),
         bottomNavigationBar: FormFooter(
+          mark: 'paper.add',
           label: farm.can('document') ? t('paper.add') : null,
           onPressed: () => openPaper(context, farm),
           back: Navigator.canPop(context),

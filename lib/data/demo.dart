@@ -4,6 +4,7 @@ library;
 import '../domain/business.dart';
 import '../domain/field_work.dart';
 import '../domain/herd.dart';
+import '../domain/soil.dart';
 import 'farm.dart';
 import 'husbandry.dart';
 import 'sample.dart';
@@ -72,6 +73,18 @@ Farm demoFarm({DateTime Function()? clock}) {
           value: 1900,
         ),
       ],
+    ),
+  );
+  f.saveSoilTest(
+    SoilTest(
+      id: '${samplePrefix}s1',
+      parcelId: f.allParcels.first.id,
+      date: addDays(f.today, -200),
+      category: SoilCategory.medium,
+      ph: '5.8',
+      p2o5: '14',
+      k2o: '16',
+      mg: '6',
     ),
   );
   f.saveMachine(

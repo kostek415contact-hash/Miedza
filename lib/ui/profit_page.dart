@@ -13,6 +13,7 @@ import 'widgets.dart';
 import 'mock.dart';
 import 'duties_page.dart';
 import 'fields_page.dart';
+import 'tour.dart';
 
 class ProfitPage extends StatelessWidget {
   const ProfitPage({super.key, required this.farm});
@@ -84,16 +85,19 @@ class ProfitPage extends StatelessWidget {
           children: split(
             context,
             [
-              SeasonPicker(farm: farm),
+              TourMark('profit.season', child: SeasonPicker(farm: farm)),
               gap,
-              InfoCard(
-                title: t('profit.left', {
-                  'money': formatMoney(year.income - year.spending),
-                }),
-                warn: year.income < year.spending,
-                sub:
-                    '${t('profit.income')}: ${formatMoney(year.income)} · '
-                    '${t('profit.spending')}: ${formatMoney(year.spending)}',
+              TourMark(
+                'profit.left',
+                child: InfoCard(
+                  title: t('profit.left', {
+                    'money': formatMoney(year.income - year.spending),
+                  }),
+                  warn: year.income < year.spending,
+                  sub:
+                      '${t('profit.income')}: ${formatMoney(year.income)} · '
+                      '${t('profit.spending')}: ${formatMoney(year.spending)}',
+                ),
               ),
               if (year.byCategory.isNotEmpty)
                 Fold(

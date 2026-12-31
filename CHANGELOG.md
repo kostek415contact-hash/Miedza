@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.77.2
+
+- Wskazówki pod „?” zawsze działają na przykładowych danych i po zakończeniu wracają do Twoich.
+- Wskazówki wchodzą na kolejne ekrany i wracają (np. Moje pola → Mapa → Płodozmian).
+- „Więcej → Oprowadź po aplikacji” zamiast osobnego ekranu „Gdzie co jest”.
+- „Zaplanuj na planie” zostaje włączone, aż je zakończysz.
+- Schematy w dokumentacji są zwykłymi obrazkami.
+
 ## 0.77.1
 
 - Nowa ikona aplikacji: kłos.

@@ -270,10 +270,8 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     if (a.building != b.id || a.place != place) {
       farm.saveAnimal(a.change({'to_building': b.id, 'to_place': place}));
     }
-    setState(() {
-      _moving = null;
-      _planning = false;
-    });
+    // planning goes on until the user ends it
+    setState(() => _moving = null);
   }
 
   /// A free place was chosen first: asks who goes there.
@@ -585,10 +583,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         } else if (moving == null) {
           _open(a);
         } else if (moving.id == a.id) {
-          setState(() {
-            _moving = null;
-            _planning = false;
-          });
+          setState(() => _moving = null);
         } else {
           _move(moving, b, a.place);
         }
@@ -781,6 +776,18 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         gap,
       ],
       if (_planning && _moving == null) ...[Text(t('moves.pick')), gap],
+      if (_planning) ...[
+        FilledButton.tonalIcon(
+          key: const ValueKey('end planning'),
+          icon: const Icon(Icons.close),
+          label: Text(t('moves.end')),
+          onPressed: () => setState(() {
+            _planning = false;
+            _moving = null;
+          }),
+        ),
+        gap,
+      ],
       if (_moving != null) ...[
         Text(t(_planning ? 'moves.tip' : 'herd.tip.moving')),
         gap,
@@ -840,7 +847,9 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           InfoCard(
             leading: _Number(i + 1),
             title: '${animalLabel(a)} · ${shortTag(a.tag)}',
-            sub: t('moves.to', {'place': whereIs(farm, a.toBuilding, a.toPlace)}),
+            sub: t('moves.to', {
+              'place': whereIs(farm, a.toBuilding, a.toPlace),
+            }),
             onTap: () => setState(() {
               _query.clear();
               _shown = a.id;
@@ -873,7 +882,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             'barn.moves',
             child: OutlinedButton.icon(
               icon: Icon(_planning ? Icons.close : Icons.route_outlined),
-              label: Text(t(_planning ? 'action.cancel' : 'moves.on_plan_add')),
+              label: Text(t(_planning ? 'moves.end' : 'moves.on_plan_add')),
               onPressed: () => setState(() {
                 _planning = !_planning;
                 _moving = null;

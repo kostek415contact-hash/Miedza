@@ -57,17 +57,22 @@ class MiedzaApp extends StatelessWidget {
 }
 
 class _Shell extends StatefulWidget {
-  const _Shell({required this.farm, required this.checkUpdates});
+  const _Shell({
+    required this.farm,
+    required this.checkUpdates,
+    this.open = _Place.start,
+  });
 
   final Farm farm;
   final bool checkUpdates;
+  final _Place open;
 
   @override
   State<_Shell> createState() => _ShellState();
 }
 
 class _ShellState extends State<_Shell> {
-  _Place _place = _Place.start;
+  late _Place _place = widget.open;
 
   /// Where "back" leads from fields and the journal: they are opened from
   /// "More" on the phone.
@@ -165,49 +170,52 @@ class _ShellState extends State<_Shell> {
         color: ink,
       ),
     );
-    return Semantics(
-      button: true,
-      selected: on,
-      child: AnimatedContainer(
-        duration: Duration(
-          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 200,
-        ),
-        decoration: BoxDecoration(
-          color: on ? colors.primary : colors.primary.withValues(alpha: 0),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+    return TourMark(
+      'nav.${place.name}',
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: AnimatedContainer(
+          duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 200,
+          ),
+          decoration: BoxDecoration(
+            color: on ? colors.primary : colors.primary.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(14),
-            onTap: () => _go(place),
-            child: side
-                ? Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        _icon(place, ink),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FittedBox(
-                            alignment: Alignment.centerLeft,
-                            fit: BoxFit.scaleDown,
-                            child: label,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _go(place),
+              child: side
+                  ? Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          _icon(place, ink),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: label,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    )
+                  : SizedBox(
+                      height: 60,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _icon(place, ink),
+                          FittedBox(fit: BoxFit.scaleDown, child: label),
+                        ],
+                      ),
                     ),
-                  )
-                : SizedBox(
-                    height: 60,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _icon(place, ink),
-                        FittedBox(fit: BoxFit.scaleDown, child: label),
-                      ],
-                    ),
-                  ),
+            ),
           ),
         ),
       ),
@@ -338,6 +346,18 @@ class _ShellState extends State<_Shell> {
     },
   );
 }
+
+/// The app with its menu over a made-up farm, opened at [place].
+Widget exampleHome(Farm farm, String place) => _Shell(
+  farm: farm,
+  checkUpdates: false,
+  open: switch (place) {
+    'fields' => _Place.fields,
+    'barn' => _Place.barn,
+    'stock' => _Place.stock,
+    _ => _Place.start,
+  },
+);
 
 /// The places of the app.
 enum _Place { start, fields, barn, stock, journal, map, more }

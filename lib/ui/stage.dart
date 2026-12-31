@@ -219,7 +219,11 @@ class FormFooter extends StatelessWidget {
     this.icon,
     this.back = true,
     this.onBack,
+    this.mark = 'form.next',
   });
+
+  /// What the guide calls the main button.
+  final String mark;
 
   /// Back to the earlier step instead of leaving the page.
   final VoidCallback? onBack;
@@ -245,7 +249,7 @@ class FormFooter extends StatelessWidget {
     final main = label == null
         ? null
         : TourMark(
-            'form.next',
+            mark,
             child: icon == null
                 ? FilledButton(
                     onPressed: onPressed,

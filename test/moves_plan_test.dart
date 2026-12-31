@@ -49,11 +49,23 @@ void main() {
     expect(find.text(t('moves.on_plan', {'count': 1})), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    // planning stays on until it is ended
+    final end = find.byKey(const ValueKey('end planning'));
+    await tester.tap(find.text('Malina').first);
+    await tester.pump();
+    await tester.tap(place('s0-3'));
+    await tester.pumpAndSettle();
+    expect((cow().place, cow().toPlace), ('s0-0', 's0-3'));
+    expect(end, findsOneWidget);
+    await tester.tap(end);
+    await tester.pumpAndSettle();
+    expect(end, findsNothing);
+
     // the entry of the list shows who and offers to finish it
     await tester.tap(find.textContaining('Malina ·'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(t('moves.done')));
     await tester.pumpAndSettle();
-    expect((cow().place, cow().toBuilding), ('s0-2', ''));
+    expect((cow().place, cow().toBuilding), ('s0-3', ''));
   });
 }

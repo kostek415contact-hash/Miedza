@@ -87,14 +87,17 @@ class DeadlinesPage extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        chip('soon', 'due.filter.14'),
-                        chip('all', 'due.filter.all'),
-                        chip('passed', 'due.filter.passed'),
-                      ],
+                    TourMark(
+                      'due.filter',
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          chip('soon', 'due.filter.14'),
+                          chip('all', 'due.filter.all'),
+                          chip('passed', 'due.filter.passed'),
+                        ],
+                      ),
                     ),
                     if (shown.isEmpty)
                       Padding(
@@ -114,11 +117,17 @@ class DeadlinesPage extends StatelessWidget {
                     ])
                       if (group.isNotEmpty) ...[
                         Head(t(title)),
-                        for (final d in group) _card(d),
+                        for (final d in group)
+                          d == shown.first
+                              ? TourMark('due.list', child: _card(d))
+                              : _card(d),
                       ],
-                    LinkRow(
-                      label: t('due.my_schemes'),
-                      onTap: () => _open(context, SchemesPage(farm: farm)),
+                    TourMark(
+                      'due.links',
+                      child: LinkRow(
+                        label: t('due.my_schemes'),
+                        onTap: () => _open(context, SchemesPage(farm: farm)),
+                      ),
                     ),
                     LinkRow(
                       label: t('due.my_gear'),

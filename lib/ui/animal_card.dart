@@ -227,71 +227,76 @@ class AnimalCardPage extends StatelessWidget {
           warn: true,
         ),
       Head(t('animal.save')),
-      Pairs(
-        children: [
-          if (farm.can('vet_treatment'))
-            MenuTile(
-              icon: Icons.favorite_border,
-              label: t('animal.act.treat'),
-              onTap: () => _open(context, TreatingForm(farm: farm, animal: a)),
-            ),
-          if (breeds)
-            MenuTile(
-              icon: Icons.favorite_border,
-              label: t('animal.act.heat'),
-              onTap: () => mark('heat'),
-            ),
-          if (breeds)
-            MenuTile(
-              icon: Icons.favorite_border,
-              label: t('animal.act.bred'),
-              onTap: () => mark('bred'),
-            ),
-          if (a.kind.species == Species.cattle && a.female != false)
-            MenuTile(
-              icon: Icons.local_drink_outlined,
-              label: t('animal.act.milk'),
-              onTap: () => _open(context, MilkPage(farm: farm)),
-            ),
-          if (movable)
-            MenuTile(
-              icon: Icons.swap_horiz,
-              label: t('animal.act.move'),
-              onTap: () => Navigator.pop(context, 'move'),
-            ),
-          if (sells)
-            MenuTile(
-              icon: Icons.payments_outlined,
-              label: t('animal.act.sell'),
-              onTap: () => leave(AnimalKind.sale),
-            ),
-        ],
+      TourMark(
+        'animal.actions',
+        child: Pairs(
+          children: [
+            if (farm.can('vet_treatment'))
+              MenuTile(
+                icon: Icons.favorite_border,
+                label: t('animal.act.treat'),
+                onTap: () =>
+                    _open(context, TreatingForm(farm: farm, animal: a)),
+              ),
+            if (breeds)
+              MenuTile(
+                icon: Icons.favorite_border,
+                label: t('animal.act.heat'),
+                onTap: () => mark('heat'),
+              ),
+            if (breeds)
+              MenuTile(
+                icon: Icons.favorite_border,
+                label: t('animal.act.bred'),
+                onTap: () => mark('bred'),
+              ),
+            if (a.kind.species == Species.cattle && a.female != false)
+              MenuTile(
+                icon: Icons.local_drink_outlined,
+                label: t('animal.act.milk'),
+                onTap: () => _open(context, MilkPage(farm: farm)),
+              ),
+            if (movable)
+              MenuTile(
+                icon: Icons.swap_horiz,
+                label: t('animal.act.move'),
+                onTap: () => Navigator.pop(context, 'move'),
+              ),
+            if (sells)
+              MenuTile(
+                icon: Icons.payments_outlined,
+                label: t('animal.act.sell'),
+                onTap: () => leave(AnimalKind.sale),
+              ),
+          ],
+        ),
       ),
       Head(t('animal.history_head')),
       if (history.isEmpty) Text(t('herd.health.none')),
       for (final (_, card) in history) card,
-      Fold(
-        title: t('animal.details'),
-        children: [
-          box([
-            row('herd.field.kind', t('herd.kind.${a.kind.name}')),
-            if (a.kind.group) row('animal.count', '${a.count}'),
-            if (a.female case final female?)
-              row(
-                'herd.field.sex',
-                t(female ? 'animal.female' : 'animal.male'),
-              ),
-            if (a.born case final born?) ...[
-              row('herd.field.born', formatDate(born)),
-              row('herd.field.age', ageLabel(born, farm.today)),
-            ],
-            row(pig ? 'herd.field.own_number' : 'animal.tag', a.tag),
-            if (farm.ownerName(a.owner) case final owner when owner.isNotEmpty)
-              row('owner.field', owner),
-          ]),
-          TourMark(
-            'animal.place',
-            child: box([
+      TourMark(
+        'animal.place',
+        child: Fold(
+          title: t('animal.details'),
+          children: [
+            box([
+              row('herd.field.kind', t('herd.kind.${a.kind.name}')),
+              if (a.kind.group) row('animal.count', '${a.count}'),
+              if (a.female case final female?)
+                row(
+                  'herd.field.sex',
+                  t(female ? 'animal.female' : 'animal.male'),
+                ),
+              if (a.born case final born?) ...[
+                row('herd.field.born', formatDate(born)),
+                row('herd.field.age', ageLabel(born, farm.today)),
+              ],
+              row(pig ? 'herd.field.own_number' : 'animal.tag', a.tag),
+              if (farm.ownerName(a.owner) case final owner
+                  when owner.isNotEmpty)
+                row('owner.field', owner),
+            ]),
+            box([
               row(
                 'herd.field.building',
                 building?.name ?? t('herd.place.none'),
@@ -318,53 +323,53 @@ class AnimalCardPage extends StatelessWidget {
                 ],
               ),
             ]),
-          ),
-          if (a.kind.breeds && a.female != false)
-            box([
-              head('herd.breeding'),
-              if (a.heat case final d?) row('herd.field.heat', formatDate(d)),
-              if (a.bred case final d?) row('herd.field.bred', formatDate(d)),
-              if (a.calved case final d?)
-                row(
-                  'herd.field.gave_birth.${a.kind.species.name}',
-                  formatDate(d),
+            if (a.kind.breeds && a.female != false)
+              box([
+                head('herd.breeding'),
+                if (a.heat case final d?) row('herd.field.heat', formatDate(d)),
+                if (a.bred case final d?) row('herd.field.bred', formatDate(d)),
+                if (a.calved case final d?)
+                  row(
+                    'herd.field.gave_birth.${a.kind.species.name}',
+                    formatDate(d),
+                  ),
+                for (final e in plan)
+                  row('herd.next.${e.what}', formatDate(e.date)),
+                Text(t('herd.estimate')),
+                gap,
+                if (farm.can('animal'))
+                  OutlinedButton(
+                    onPressed: () => mark('calved'),
+                    child: Text(t('herd.gave_birth.${a.kind.species.name}')),
+                  ),
+              ]),
+            if (!a.kind.group)
+              box([
+                head('herd.tag_state'),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final s in TagState.values)
+                      ChoiceChip(
+                        label: Text(t('herd.tag.${s.name}')),
+                        selected: a.tagState == s,
+                        onSelected: !farm.can('animal')
+                            ? null
+                            : (_) => farm.saveAnimal(
+                                a.change({'tag_state': s.name}),
+                              ),
+                      ),
+                  ],
                 ),
-              for (final e in plan)
-                row('herd.next.${e.what}', formatDate(e.date)),
-              Text(t('herd.estimate')),
-              gap,
-              if (farm.can('animal'))
-                OutlinedButton(
-                  onPressed: () => mark('calved'),
-                  child: Text(t('herd.gave_birth.${a.kind.species.name}')),
-                ),
-            ]),
-          if (!a.kind.group)
-            box([
-              head('herd.tag_state'),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final s in TagState.values)
-                    ChoiceChip(
-                      label: Text(t('herd.tag.${s.name}')),
-                      selected: a.tagState == s,
-                      onSelected: !farm.can('animal')
-                          ? null
-                          : (_) => farm.saveAnimal(
-                              a.change({'tag_state': s.name}),
-                            ),
-                    ),
-                ],
+              ]),
+            if (sells)
+              OutlinedButton(
+                onPressed: () => leave(AnimalKind.death),
+                child: Text(t('animal.kind.death')),
               ),
-            ]),
-          if (sells)
-            OutlinedButton(
-              onPressed: () => leave(AnimalKind.death),
-              child: Text(t('animal.kind.death')),
-            ),
-        ],
+          ],
+        ),
       ),
     ];
   }

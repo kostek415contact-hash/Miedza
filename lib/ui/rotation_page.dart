@@ -24,6 +24,7 @@ import 'zoom_map.dart';
 import 'shape_page.dart';
 import 'stage.dart';
 import 'mock.dart';
+import 'tour.dart';
 
 part 'parcel_plan_page.dart';
 part 'rotation_facts.dart';
@@ -327,24 +328,30 @@ class _RotationState extends State<RotationPage> {
         ),
       gap,
       for (var year = season - 1; year <= season + 2; year++)
-        InfoCard(
-          title: '$year',
-          warn: year == season,
-          sub: t(
-            year < season
-                ? 'rotation.before'
-                : year == season
-                ? 'rotation.now'
-                : 'rotation.choose',
+        _marked(
+          year == season,
+          InfoCard(
+            title: '$year',
+            warn: year == season,
+            sub: t(
+              year < season
+                  ? 'rotation.before'
+                  : year == season
+                  ? 'rotation.now'
+                  : 'rotation.choose',
+            ),
+            trailing: switch (_cropsIn(farm, p.id, year)) {
+              [] => '+',
+              final keys => keys.map(_nameOf).join(' + '),
+            },
+            onTap: () => _plan(context, p, year),
           ),
-          trailing: switch (_cropsIn(farm, p.id, year)) {
-            [] => '+',
-            final keys => keys.map(_nameOf).join(' + '),
-          },
-          onTap: () => _plan(context, p, year),
         ),
     ];
   }
+
+  static Widget _marked(bool now, Widget card) =>
+      now ? TourMark('rotation.years', child: card) : card;
 
   List<Widget> _content(BuildContext context) {
     final season = farm.season;
@@ -356,22 +363,25 @@ class _RotationState extends State<RotationPage> {
     return split(
       context,
       [
-        SeasonPicker(farm: farm),
+        TourMark('rotation.season', child: SeasonPicker(farm: farm)),
         if (parcels.isEmpty)
           Text(t('rotation.no_parcels'))
         else ...[
           if (MediaQuery.sizeOf(context).width < 600)
             ..._cards(context, parcels, history)
           else ...[
-            _CropTable(
-              years: [for (var y = season - 1; y <= season + 2; y++) y],
-              parcels: parcels,
-              cell: (year, p) => (
-                key: history[p.id]![year],
-                text: _together(_cropsIn(farm, p.id, year)),
-                marked: year == season,
-                icon: null,
-                tap: () => _plan(context, p, year),
+            TourMark(
+              'rotation.years',
+              child: _CropTable(
+                years: [for (var y = season - 1; y <= season + 2; y++) y],
+                parcels: parcels,
+                cell: (year, p) => (
+                  key: history[p.id]![year],
+                  text: _together(_cropsIn(farm, p.id, year)),
+                  marked: year == season,
+                  icon: null,
+                  tap: () => _plan(context, p, year),
+                ),
               ),
             ),
             Text(t('rotation.hint.tap'), style: theme.textTheme.bodySmall),
@@ -390,56 +400,59 @@ class _RotationState extends State<RotationPage> {
                   'crop': _nameOf(last),
                 }),
               ),
-        Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: report.met
-                  ? theme.colorScheme.tertiary
-                  : theme.colorScheme.error,
-              width: 2,
+        TourMark(
+          'rotation.notes',
+          child: Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: report.met
+                    ? theme.colorScheme.tertiary
+                    : theme.colorScheme.error,
+                width: 2,
+              ),
             ),
-          ),
-          color: report.met ? null : theme.colorScheme.errorContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(t('rotation.norm'), style: theme.textTheme.titleMedium),
-                if (report.arable == 0)
-                  Text(t('rotation.no_crops', {'season': season}))
-                else ...[
-                  Text(
-                    t(
-                      !report.applies
-                          ? 'rotation.not_applying'
-                          : report.met
-                          ? 'rotation.met'
-                          : 'rotation.not_met',
-                      {'area': formatHectares(report.arable)},
-                    ),
-                  ),
-                  Text(
-                    '${t(report.rotation ? 'rotation.yes' : 'rotation.no')} '
-                    '${t('rotation.rotated', {'share': percent(report.changed)})}',
-                  ),
-                  if (report.fourth.isNotEmpty)
+            color: report.met ? null : theme.colorScheme.errorContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(t('rotation.norm'), style: theme.textTheme.titleMedium),
+                  if (report.arable == 0)
+                    Text(t('rotation.no_crops', {'season': season}))
+                  else ...[
                     Text(
-                      t('rotation.fourth', {
-                        'numbers': parcels
-                            .where((p) => report.fourth.contains(p.id))
-                            .map((p) => p.number)
-                            .join(', '),
-                      }),
+                      t(
+                        !report.applies
+                            ? 'rotation.not_applying'
+                            : report.met
+                            ? 'rotation.met'
+                            : 'rotation.not_met',
+                        {'area': formatHectares(report.arable)},
+                      ),
                     ),
-                  Text(
-                    '${t(report.diversification ? 'rotation.yes' : 'rotation.no')} '
-                    '${t('rotation.diversified', {'count': report.shares.length, 'share': percent(report.shares.first)})}',
-                  ),
+                    Text(
+                      '${t(report.rotation ? 'rotation.yes' : 'rotation.no')} '
+                      '${t('rotation.rotated', {'share': percent(report.changed)})}',
+                    ),
+                    if (report.fourth.isNotEmpty)
+                      Text(
+                        t('rotation.fourth', {
+                          'numbers': parcels
+                              .where((p) => report.fourth.contains(p.id))
+                              .map((p) => p.number)
+                              .join(', '),
+                        }),
+                      ),
+                    Text(
+                      '${t(report.diversification ? 'rotation.yes' : 'rotation.no')} '
+                      '${t('rotation.diversified', {'count': report.shares.length, 'share': percent(report.shares.first)})}',
+                    ),
+                  ],
+                  Text(t('rotation.law'), style: theme.textTheme.bodySmall),
                 ],
-                Text(t('rotation.law'), style: theme.textTheme.bodySmall),
-              ],
+              ),
             ),
           ),
         ),

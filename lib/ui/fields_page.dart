@@ -123,17 +123,28 @@ class FieldsPage extends StatelessWidget {
               ),
             for (final crop in active) _CropCard(farm: farm, crop: crop),
             Head(t('fields.see')),
-            TourMark(
-              'fields.see',
-              child: Pairs(
-                children: [
-                  for (final (icon, label, page) in <(Object, String, Widget)>[
-                    ('map', t('map.title'), MapPage(farm: farm)),
-                    ('seed', t('rotation.title'), RotationPage(farm: farm)),
-                    ('receipt', t('nav.journal'), JournalPage(farm: farm)),
-                    ('field', t('soil.title'), SoilPage(farm: farm)),
-                  ])
-                    MenuTile(
+            Pairs(
+              children: [
+                for (final (id, icon, label, page)
+                    in <(String, Object, String, Widget)>[
+                      ('open_map', 'map', t('map.title'), MapPage(farm: farm)),
+                      (
+                        'rotation',
+                        'seed',
+                        t('rotation.title'),
+                        RotationPage(farm: farm),
+                      ),
+                      (
+                        'journal',
+                        'receipt',
+                        t('nav.journal'),
+                        JournalPage(farm: farm),
+                      ),
+                      ('soil', 'field', t('soil.title'), SoilPage(farm: farm)),
+                    ])
+                  TourMark(
+                    'fields.$id',
+                    child: MenuTile(
                       icon: icon,
                       label: label,
                       onTap: () => _open(
@@ -144,29 +155,32 @@ class FieldsPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
             if (farm.can('parcel') || farm.can('crop')) ...[
               Head(t('fields.add')),
-              TourMark(
-                'fields.add',
-                child: Pairs(
-                  children: [
-                    if (farm.can('parcel'))
-                      MenuTile(
+              Pairs(
+                children: [
+                  if (farm.can('parcel'))
+                    TourMark(
+                      'fields.parcel',
+                      child: MenuTile(
                         icon: 'field',
                         label: t('fields.add_parcel'),
                         onTap: () => _open(context, ParcelForm(farm: farm)),
                       ),
-                    if (farm.can('crop') && parcels.isNotEmpty)
-                      MenuTile(
+                    ),
+                  if (farm.can('crop') && parcels.isNotEmpty)
+                    TourMark(
+                      'fields.crop',
+                      child: MenuTile(
                         icon: 'seed',
                         label: t('fields.add_crop'),
                         onTap: () => _open(context, CropForm(farm: farm)),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ],
             if (imports.isNotEmpty)

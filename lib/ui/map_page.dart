@@ -19,6 +19,7 @@ import 'zoom_map.dart';
 import 'stage.dart';
 import 'mock.dart';
 import 'crop_form.dart';
+import 'tour.dart';
 
 part 'map_painter.dart';
 
@@ -374,6 +375,7 @@ class _MapPageState extends State<MapPage> {
       }
       return Scaffold(
         bottomNavigationBar: FormFooter(
+          mark: 'map.pick',
           label: farm.can('crop') && farm.parcels.isNotEmpty
               ? t('shape.pick')
               : null,
@@ -409,39 +411,42 @@ class _MapPageState extends State<MapPage> {
                 ),
               )
             else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (names.isNotEmpty)
+              TourMark(
+                'map.layers',
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (names.isNotEmpty)
+                        FilterChip(
+                          label: Text(t('map.crops')),
+                          selected: _crops && !_classes,
+                          onSelected: (v) => setState(() {
+                            _crops = v;
+                            _classes = false;
+                          }),
+                        ),
                       FilterChip(
-                        label: Text(t('map.crops')),
-                        selected: _crops && !_classes,
+                        label: Text(t('map.classes')),
+                        selected: _classes,
+                        onSelected: (v) {
+                          setState(() => _classes = v);
+                          if (v) _fetchClasses();
+                        },
+                      ),
+                      FilterChip(
+                        label: Text(t('map.ortho')),
+                        tooltip: t('map.ortho_note'),
+                        selected: _ortho,
                         onSelected: (v) => setState(() {
-                          _crops = v;
-                          _classes = false;
+                          _ortho = v;
+                          _error = null;
                         }),
                       ),
-                    FilterChip(
-                      label: Text(t('map.classes')),
-                      selected: _classes,
-                      onSelected: (v) {
-                        setState(() => _classes = v);
-                        if (v) _fetchClasses();
-                      },
-                    ),
-                    FilterChip(
-                      label: Text(t('map.ortho')),
-                      tooltip: t('map.ortho_note'),
-                      selected: _ortho,
-                      onSelected: (v) => setState(() {
-                        _ortho = v;
-                        _error = null;
-                      }),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               if (_classes)
@@ -514,33 +519,36 @@ class _MapPageState extends State<MapPage> {
               if (_ortho && _error != null)
                 Text('${t('map.ortho_error')}: $_error'),
               Expanded(
-                child: ZoomMap(
-                  fit: points,
-                  ortho: _ortho,
-                  onTap: _tap,
-                  onOrthoError: (e) {
-                    if (mounted && _error == null) {
-                      setState(() => _error = '$e');
-                    }
-                  },
-                  overlay: (view) => CustomPaint(
-                    painter: _Painter(
-                      view: view,
-                      outlines: outlines,
-                      excluded: [
-                        for (final p in farm.parcels)
-                          if (p.excluded.isNotEmpty) parseOutline(p.excluded),
-                      ],
-                      photos: photos,
-                      // the classes are a view of their own
-                      classes: _classes ? shapes : const [],
-                      free: _classes ? const [] : open,
-                      barren: _classes ? const [] : barren,
-                      narrowFree: _classes ? const {} : somewhereFree,
-                      crops: _crops && !_classes ? drawn : const [],
-                      somewhere: _crops && !_classes ? somewhere : const {},
-                      colors: Theme.of(context).colorScheme,
-                      ortho: _ortho,
+                child: TourMark(
+                  'map.map',
+                  child: ZoomMap(
+                    fit: points,
+                    ortho: _ortho,
+                    onTap: _tap,
+                    onOrthoError: (e) {
+                      if (mounted && _error == null) {
+                        setState(() => _error = '$e');
+                      }
+                    },
+                    overlay: (view) => CustomPaint(
+                      painter: _Painter(
+                        view: view,
+                        outlines: outlines,
+                        excluded: [
+                          for (final p in farm.parcels)
+                            if (p.excluded.isNotEmpty) parseOutline(p.excluded),
+                        ],
+                        photos: photos,
+                        // the classes are a view of their own
+                        classes: _classes ? shapes : const [],
+                        free: _classes ? const [] : open,
+                        barren: _classes ? const [] : barren,
+                        narrowFree: _classes ? const {} : somewhereFree,
+                        crops: _crops && !_classes ? drawn : const [],
+                        somewhere: _crops && !_classes ? somewhere : const {},
+                        colors: Theme.of(context).colorScheme,
+                        ortho: _ortho,
+                      ),
                     ),
                   ),
                 ),

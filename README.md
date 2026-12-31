@@ -22,7 +22,7 @@ Android · Linux · Windows — działa bez internetu, dane zostają u Ciebie.
 <img src="docs/img/start.png" alt="Ekran Start" width="23%">
 <img src="docs/img/obora.png" alt="Plan obory" width="23%">
 <img src="docs/img/magazyn.png" alt="Magazyn" width="23%">
-<img src="docs/img/pomoc.png" alt="Gdzie co jest" width="23%">
+<img src="docs/img/pomoc.png" alt="Wskazówki na przykładowych danych" width="23%">
 </p>
 
 <p align="center"><sub>Wszystkie dane na zrzutach są zmyślone.</sub></p>
@@ -99,8 +99,8 @@ Chcesz najpierw zobaczyć? Na ekranie **Start** w pustej aplikacji naciśnij
 5. **Więcej → Ustawienia** — motyw (Łąka, Noc, Słońce, OLED, Miedź) i kopia zapasowa.
 
 > [!TIP]
-> Nie wiesz, gdzie coś jest? Przycisk **?** na ekranie oprowadza po nim, a
-> **Więcej → Pomoc** pokazuje wszystko na przykładowych danych.
+> Przycisk **?** oprowadza po ekranie na zmyślonych danych i wchodzi po drodze na kolejne
+> (np. z pól na mapę i z powrotem). **Więcej → Oprowadź po aplikacji** pokazuje całość.
 
 ### Menu
 | Start | Pola | Obora | Magazyn | Więcej |
@@ -111,12 +111,7 @@ Chcesz najpierw zobaczyć? Na ekranie **Start** w pustej aplikacji naciśnij
 
 ## 🔁 Telefon i komputer
 
-```mermaid
-flowchart LR
-  T["📱 Telefon"] <--> S[("🖥️ Twój serwer<br>PocketBase")]
-  K["💻 Komputer"] <--> S
-  S --> B["💾 Codzienne kopie"]
-```
+<p align="center"><img src="docs/img/sync.png" alt="Telefon i komputer synchronizują się przez Twój serwer, który robi kopie" width="85%"></p>
 
 Bez sieci aplikacja działa normalnie i wyśle zmiany później. Ustawienie serwera:
 [docs/SERWER.md](docs/SERWER.md).

@@ -15,6 +15,7 @@ import 'treatment_form.dart';
 import 'widgets.dart';
 import 'stage.dart';
 import 'mock.dart';
+import 'tour.dart';
 
 enum _Kind { spray, fertiliser, work, other }
 
@@ -143,6 +144,9 @@ class _JournalPageState extends State<JournalPage> {
       ? '${d.day} ${t('month.${d.month}')}'
       : '${d.day} ${t('month.${d.month}')} ${d.year}';
 
+  static Widget _marked(bool first, Widget row) =>
+      first ? TourMark('journal.list', child: row) : row;
+
   @override
   Widget build(BuildContext context) {
     final farm = widget.farm;
@@ -169,6 +173,7 @@ class _JournalPageState extends State<JournalPage> {
     DateTime? last;
     return Scaffold(
       bottomNavigationBar: FormFooter(
+        mark: 'journal.export',
         label: t('journal.export'),
         icon: Icons.download,
         onPressed: () => _open(ExportPage(farm: farm)),
@@ -181,21 +186,24 @@ class _JournalPageState extends State<JournalPage> {
       body: PageBody(
         maxWidth: 1100,
         children: [
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final (kind, key) in const [
-                (null, 'journal.all'),
-                (_Kind.spray, 'journal.sprays'),
-                (_Kind.fertiliser, 'journal.fertilisers'),
-                (_Kind.work, 'journal.works'),
-              ])
-                ChoiceChip(
-                  label: Text(t(key)),
-                  selected: _filter == kind,
-                  onSelected: (_) => setState(() => _filter = kind),
-                ),
-            ],
+          TourMark(
+            'journal.filter',
+            child: Wrap(
+              spacing: 6,
+              children: [
+                for (final (kind, key) in const [
+                  (null, 'journal.all'),
+                  (_Kind.spray, 'journal.sprays'),
+                  (_Kind.fertiliser, 'journal.fertilisers'),
+                  (_Kind.work, 'journal.works'),
+                ])
+                  ChoiceChip(
+                    label: Text(t(key)),
+                    selected: _filter == kind,
+                    onSelected: (_) => setState(() => _filter = kind),
+                  ),
+              ],
+            ),
           ),
           gap,
           if (all.isEmpty) ...[
@@ -207,14 +215,17 @@ class _JournalPageState extends State<JournalPage> {
             ),
           ],
           if (isWide(context) && all.isNotEmpty)
-            _table([...planned, ...done.take(_shown)]),
+            TourMark(
+              'journal.list',
+              child: _table([...planned, ...done.take(_shown)]),
+            ),
           if (!isWide(context) && planned.isNotEmpty)
             title(t('journal.planned')),
           for (final e in isWide(context) ? <_Entry>[] : planned)
             _EntryRow(entry: e, date: _day(e.date)),
           for (final e in isWide(context) ? <_Entry>[] : done.take(_shown)) ...[
             if (e.date != last) title(_day(last = e.date)),
-            _EntryRow(entry: e),
+            _marked(e == done.first, _EntryRow(entry: e)),
           ],
           if (done.length > _shown)
             OutlinedButton(
