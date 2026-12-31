@@ -139,7 +139,10 @@ class _EndCropPageState extends State<EndCropPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('end.title'))),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('end.title')),
+    ),
     bottomNavigationBar: FormFooter(
       label: widget.farm.can('crop') && widget.farm.can('work')
           ? t(_how == EndKind.harvest && !_end ? 'end.save' : 'crop.finish')

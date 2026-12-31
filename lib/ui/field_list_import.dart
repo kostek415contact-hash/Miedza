@@ -88,7 +88,10 @@ class FieldListPage extends StatelessWidget {
       'fertilisation',
     ].every(farm.can);
     return Scaffold(
-      appBar: AppBar(title: Text(t('list.title'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('list.title')),
+      ),
       body: PageBody(
         children: [
           Text(t('list.intro', {'count': rows.length})),

@@ -13,6 +13,7 @@ import '../l10n/strings.dart';
 import 'links.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 String _tenths(num v) => v.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -126,7 +127,11 @@ class _OutsideState extends State<OutsidePage> {
     ];
     final places = _places;
     return Scaffold(
-      appBar: AppBar(title: Text(t('outside.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('outside.title')),
+      ),
       body: PageBody(
         children: [
           if (_busy) const LinearProgressIndicator(),

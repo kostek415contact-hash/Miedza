@@ -33,9 +33,8 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
   /// others lie in belts on the ground left over.
   final _drawn = <TextEditingController, Rings>{};
 
-  Rings get _ground => parseOutline(
-    parcel.eligible.isEmpty ? parcel.outline : parcel.eligible,
-  );
+  Rings get _ground =>
+      parseOutline(parcel.eligible.isEmpty ? parcel.outline : parcel.eligible);
 
   @override
   void initState() {
@@ -363,7 +362,9 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     ].take(3);
     final before = _cropsIn(farm, parcel.id, widget.season - 1);
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(
           '${t('parcel.title', {'number': parcel.number})} · ${widget.season}',
         ),
@@ -425,9 +426,8 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                                     suffixText: 'ha',
                                   ),
                                   // a typed number lays the crop in a belt
-                                  onChanged: (_) => _change(
-                                    () => _drawn.remove(row.area),
-                                  ),
+                                  onChanged: (_) =>
+                                      _change(() => _drawn.remove(row.area)),
                                 ),
                               ),
                               IconButton(
@@ -451,9 +451,8 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                                 ),
                                 if (_drawn.containsKey(row.area))
                                   TextButton(
-                                    onPressed: () => _change(
-                                      () => _drawn.remove(row.area),
-                                    ),
+                                    onPressed: () =>
+                                        _change(() => _drawn.remove(row.area)),
                                     child: Text(t('planner.belt')),
                                   ),
                               ],

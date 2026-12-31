@@ -65,6 +65,7 @@ class FieldsPage extends StatelessWidget {
     final area = formatHectares(parcels.fold(0, (sum, p) => sum + p.area));
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -103,44 +104,73 @@ class FieldsPage extends StatelessWidget {
           ),
         ],
       ),
-      body: PageBody(
-        children: [
-          SeasonPicker(farm: farm),
-          if (FieldMap.possible(farm))
-            FieldMap(
-              farm: farm,
-              onTap: () => _open(context, MapPage(farm: farm)),
-            ),
-          if (parcels.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Text(t('fields.empty'), textAlign: TextAlign.center),
-            )
-          else if (active.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(t('fields.no_crops'), textAlign: TextAlign.center),
-            ),
-          for (final crop in active) _CropCard(farm: farm, crop: crop),
-          if (parcels.isNotEmpty) ...[
-            if (farm.can('crop'))
-              OutlinedButton(
-                onPressed: () => _open(context, CropForm(farm: farm)),
-                child: Text(t('crop.add')),
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final map = FieldMap.possible(farm)
+              ? FieldMap(
+                  farm: farm,
+                  onTap: () => _open(context, MapPage(farm: farm)),
+                )
+              : null;
+          // the map beside the list where both fit
+          final beside = map != null && box.maxWidth >= 900;
+          final list = <Widget>[
+            if (parcels.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: Text(t('fields.empty'), textAlign: TextAlign.center),
+              )
+            else if (active.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(t('fields.no_crops'), textAlign: TextAlign.center),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
-              child: Text(
-                t('fields.parcels'),
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+            for (final crop in active) _CropCard(farm: farm, crop: crop),
+            if (parcels.isNotEmpty) ...[
+              if (farm.can('crop'))
+                OutlinedButton(
+                  onPressed: () => _open(context, CropForm(farm: farm)),
+                  child: Text(t('crop.add')),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+                child: Text(
+                  t('fields.parcels'),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            for (final parcel in parcels)
-              _ParcelRow(farm: farm, parcel: parcel, all: crops),
-          ],
-        ],
+              for (final parcel in parcels)
+                _ParcelRow(farm: farm, parcel: parcel, all: crops),
+            ],
+          ];
+          return PageBody(
+            maxWidth: beside ? 1200 : 720,
+            children: [
+              SeasonPicker(farm: farm),
+              if (beside)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: map),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: list,
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                ?map,
+                ...list,
+              ],
+            ],
+          );
+        },
       ),
       bottomNavigationBar: farm.can('parcel')
           ? FormFooter(

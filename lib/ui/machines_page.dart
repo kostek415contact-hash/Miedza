@@ -38,7 +38,10 @@ class MachinesPage extends StatelessWidget {
         }
       }
       return Scaffold(
-        appBar: AppBar(title: Text(t('machine.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('machine.title')),
+        ),
         body: PageBody(
           children: [
             if (machines.isEmpty)
@@ -186,7 +189,9 @@ class _MachineFormState extends State<MachineForm> {
               (p.date, l),
     ];
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(widget.machine == null ? 'machine.add' : 'machine.edit')),
       ),
       body: PageBody(

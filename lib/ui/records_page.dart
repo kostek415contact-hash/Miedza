@@ -42,7 +42,9 @@ class _RecordsPageState extends State<RecordsPage> {
     final farm = widget.farm;
     final treatments = farm.treatments;
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(['records.title', 'fert.title', 'log.title'][_tab])),
       ),
       body: PageBody(
@@ -219,7 +221,10 @@ class _ExportPageState extends State<ExportPage> {
         ? chosen.length + others.length
         : sections.fold(0, (sum, s) => sum + s.rows.length);
     return Scaffold(
-      appBar: AppBar(title: Text(t('export.title'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('export.title')),
+      ),
       body: PageBody(
         children: [
           for (final (key, icon) in [
@@ -284,11 +289,9 @@ class _ExportPageState extends State<ExportPage> {
                   ? null
                   : () => _saveCsv(
                       'miedza-opryski',
-                      treatmentsCsv(
-                        chosen,
-                        [for (var i = 1; i <= 17; i++) t('export.column$i')],
-                        (x) => parcelIds(farm, x),
-                      ),
+                      treatmentsCsv(chosen, [
+                        for (var i = 1; i <= 17; i++) t('export.column$i'),
+                      ], (x) => parcelIds(farm, x)),
                     ),
               child: Text(t('export.save')),
             ),

@@ -7,6 +7,7 @@ import '../data/voice.dart';
 import '../domain/business.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 void openNote(BuildContext context, Farm farm, [Note? note]) => Navigator.push(
   context,
@@ -109,7 +110,11 @@ class _NoteFormState extends State<NoteForm> {
     final crops = widget.farm.crops;
     final file = widget.farm.attachment(_id, _audio);
     return Scaffold(
-      appBar: AppBar(title: Text(t('note.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('note.title')),
+      ),
       body: PageBody(
         children: [
           if (Voice.supported)

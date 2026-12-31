@@ -5,6 +5,7 @@ import '../data/sync.dart';
 import '../l10n/strings.dart';
 import 'role_names.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// The owner's roles: how far each gets into every area.
 class RolesPage extends StatefulWidget {
@@ -114,7 +115,11 @@ class _RolesPageState extends State<RolesPage> {
   Widget build(BuildContext context) {
     final title = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
-      appBar: AppBar(title: Text(t('roles.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('roles.title')),
+      ),
       body: PageBody(
         children: [
           Text(t('roles.about')),

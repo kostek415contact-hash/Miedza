@@ -298,7 +298,10 @@ class _FertilisationFormState extends State<FertilisationForm> {
     final area = _total;
     final perHa = dose == null ? null : _type.perHa(dose, content);
     return Scaffold(
-      appBar: AppBar(title: Text(t(e == null ? 'fert.page' : 'fert.edit'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t(e == null ? 'fert.page' : 'fert.edit')),
+      ),
       bottomNavigationBar: FormFooter(
         label: _crops.isNotEmpty && widget.farm.can('fertilisation')
             ? t('fert.save')

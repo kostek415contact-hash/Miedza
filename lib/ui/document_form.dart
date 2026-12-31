@@ -223,7 +223,11 @@ class _DocumentFormState extends State<DocumentForm> {
     context,
     MaterialPageRoute<void>(
       builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(t('paper.photo'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('paper.photo')),
+        ),
         body: InteractiveViewer(
           maxScale: 8,
           child: Center(child: Image(image: image)),
@@ -389,6 +393,7 @@ class _DocumentFormState extends State<DocumentForm> {
     final image = _extension.isNotEmpty && _extension != 'pdf';
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(widget.paper == null ? 'paper.add' : 'paper.edit')),
       ),
       body: PageBody(

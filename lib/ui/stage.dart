@@ -7,6 +7,7 @@ import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'farm_icons.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 /// Parts shared by the screens of field works: the moving picture at the top,
 /// the big dose with its buttons, the buttons at the bottom and the stamp after
@@ -211,7 +212,17 @@ class NumberStep extends StatelessWidget {
 
 /// The main action and "back", always in the same place at the bottom.
 class FormFooter extends StatelessWidget {
-  const FormFooter({super.key, this.label, this.onPressed, this.back = true});
+  const FormFooter({
+    super.key,
+    this.label,
+    this.onPressed,
+    this.icon,
+    this.back = true,
+    this.onBack,
+  });
+
+  /// Back to the earlier step instead of leaving the page.
+  final VoidCallback? onBack;
 
   /// False on a page of the menu, which has nowhere to go back to.
   final bool back;
@@ -219,35 +230,57 @@ class FormFooter extends StatelessWidget {
   /// No label: the account may only look.
   final String? label;
   final VoidCallback? onPressed;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (label != null) ...[
-                FilledButton(onPressed: onPressed, child: Text(label!)),
-                if (back) const SizedBox(height: 8),
+  Widget build(BuildContext context) {
+    // a place of the menu has nowhere to go back to
+    final leaves = onBack != null || (back && Navigator.canPop(context));
+    if (label == null && !leaves) return const SizedBox.shrink();
+    final goBack = OutlinedButton.icon(
+      onPressed: onBack ?? () => Navigator.maybePop(context),
+      icon: const Icon(Icons.arrow_back),
+      label: Text(t('nav.back'), maxLines: 1),
+    );
+    final main = label == null
+        ? null
+        : TourMark(
+            'form.next',
+            child: icon == null
+                ? FilledButton(
+                    onPressed: onPressed,
+                    child: Text(label!, textAlign: TextAlign.center),
+                  )
+                : FilledButton.icon(
+                    onPressed: onPressed,
+                    icon: Icon(icon),
+                    label: Text(label!, textAlign: TextAlign.center),
+                  ),
+          );
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Row(
+              children: [
+                if (main != null) ...[
+                  if (leaves) ...[
+                    Expanded(flex: 2, child: goBack),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(flex: 3, child: main),
+                ] else
+                  Expanded(child: goBack),
               ],
-              if (back)
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back),
-                  label: Text(t('nav.back')),
-                ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The stamp after a new entry, with a way to take it back.

@@ -5,6 +5,7 @@ import '../data/parcel_split.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// Makes two or more parcels out of one.
 class SplitParcelPage extends StatefulWidget {
@@ -63,7 +64,9 @@ class _SplitState extends State<SplitParcelPage> {
     final parts = _parts();
     final season = widget.farm.season;
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t('split.title', {'number': widget.parcel.number})),
       ),
       body: PageBody(
@@ -196,7 +199,11 @@ class _MergeState extends State<MergeParcelsPage> {
     );
     final ready = picked.length > 1 && number.isNotEmpty && free;
     return Scaffold(
-      appBar: AppBar(title: Text(t('merge.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('merge.title')),
+      ),
       body: PageBody(
         children: [
           Text(t('merge.hint', {'season': widget.farm.season})),

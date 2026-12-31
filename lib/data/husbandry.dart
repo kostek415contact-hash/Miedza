@@ -88,19 +88,22 @@ double? averageMilk(Iterable<AnimalReading> of, DateTime today) {
     for (final r in of)
       if (r.date.isAfter(from)) r.value,
   ];
-  return recent.isEmpty
-      ? null
-      : recent.reduce((a, b) => a + b) / recent.length;
+  return recent.isEmpty ? null : recent.reduce((a, b) => a + b) / recent.length;
 }
 
 /// Kilograms gained a day between the first and the last weighing, sorted by
 /// date.
 double? dailyGain(List<AnimalReading> of) {
   if (of.length < 2) return null;
-  final days = DateTime.utc(of.last.date.year, of.last.date.month, of.last.date.day)
-      .difference(
-        DateTime.utc(of.first.date.year, of.first.date.month, of.first.date.day),
-      )
-      .inDays;
+  final days =
+      DateTime.utc(of.last.date.year, of.last.date.month, of.last.date.day)
+          .difference(
+            DateTime.utc(
+              of.first.date.year,
+              of.first.date.month,
+              of.first.date.day,
+            ),
+          )
+          .inDays;
   return days <= 0 ? null : (of.last.value - of.first.value) / days;
 }

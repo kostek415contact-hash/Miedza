@@ -22,6 +22,7 @@ import '../domain/field_plan.dart';
 import '../domain/shapes.dart';
 import 'zoom_map.dart';
 import 'shape_page.dart';
+import 'stage.dart';
 
 part 'parcel_plan_page.dart';
 part 'rotation_facts.dart';
@@ -282,7 +283,11 @@ class _RotationState extends State<RotationPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('rotation.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('rotation.title')),
+      ),
       body: PageBody(children: _content(context)),
     ),
   );
@@ -414,7 +419,11 @@ class RotationCropsPage extends StatelessWidget {
     final breaks = _breaksOn(farm);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t('rotation.choose_crops'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('rotation.choose_crops')),
+      ),
       body: PageBody(
         children: [
           Text(t('rotation.wanted', {'count': wanted.length})),

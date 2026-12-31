@@ -34,7 +34,10 @@ class NormsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('norms.title'))),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('norms.title')),
+    ),
     bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
     body: PageBody(
       children: [
@@ -78,7 +81,10 @@ class SettingsPage extends StatelessWidget {
   );
 
   Widget _page(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('settings.title'))),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('settings.title')),
+    ),
     bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
     body: PageBody(
       children: [

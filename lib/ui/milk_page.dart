@@ -8,6 +8,7 @@ import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'herd_plan.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 String _one(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
 double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
@@ -107,7 +108,11 @@ class _MilkState extends State<MilkPage> {
           : rows.fold(0.0, (s, r) => s + r.$2) / rows.length;
       final last = all.where((r) => r.animal == _animal).lastOrNull;
       return Scaffold(
-        appBar: AppBar(title: Text(t('milk.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('milk.title')),
+        ),
         body: PageBody(
           children: [
             Wrap(
@@ -198,8 +203,7 @@ class _MilkState extends State<MilkPage> {
                       if (_milk && price != null && feed != null)
                         if (v * price < feed) t('milk.losing'),
                       if (rows.length > 2 && v < mean * 0.7) t('milk.weak'),
-                      if (!_milk)
-                        t('milk.now', {'value': _one(of.last.value)}),
+                      if (!_milk) t('milk.now', {'value': _one(of.last.value)}),
                     ].join(' · '),
                   ),
                   trailing: Text(

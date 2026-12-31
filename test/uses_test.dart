@@ -27,6 +27,8 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(home: TreatmentForm(farm: farm)));
+    await tester.tap(find.text('Dalej'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Środki z rejestru dla tej uprawy'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '3C-750');

@@ -5,6 +5,7 @@ import '../domain/register.dart';
 import '../l10n/strings.dart';
 import 'label_button.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// Registered uses for a crop. Returns the one tapped.
 class UsesPage extends StatefulWidget {
@@ -41,7 +42,9 @@ class _UsesPageState extends State<UsesPage> {
       return words.every(text.contains);
     }).toList();
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(widget.title ?? t('uses.title', {'crop': widget.crop})),
       ),
       body: Column(

@@ -20,6 +20,7 @@ import 'herd_plan.dart';
 import 'records_page.dart';
 import 'reports_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -45,7 +46,9 @@ class AnimalsPage extends StatelessWidget {
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       );
       return Scaffold(
+        bottomNavigationBar: const FormFooter(),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(t('herd.register')),
           actions: [
             if (hasCamera)
@@ -324,7 +327,8 @@ class _AnimalFormState extends State<AnimalForm> {
       return;
     }
     if (!mounted) return;
-    final treated = cattle && (_kind == AnimalKind.sale || _kind == AnimalKind.slaughter)
+    final treated =
+        cattle && (_kind == AnimalKind.sale || _kind == AnimalKind.slaughter)
         ? widget.farm.animalByTag(tag)
         : null;
     final until = treated == null
@@ -367,7 +371,11 @@ class _AnimalFormState extends State<AnimalForm> {
     final cattle = _species == Species.cattle;
     final here = cattlePresent(_all);
     return Scaffold(
-      appBar: AppBar(title: Text(t('animal.add'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('animal.add')),
+      ),
       body: PageBody(
         children: [
           SpeciesPicker(

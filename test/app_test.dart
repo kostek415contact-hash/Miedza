@@ -27,6 +27,8 @@ void main() {
     await tap('Dodaj działkę');
     await type('Nr działki ewidencyjnej', '123/4');
     await type('Powierzchnia (ha)', '8');
+    await tap('Dalej');
+    await tap('Dalej');
     await tap('Zapisz');
     expect(find.text('Działka 123/4'), findsOneWidget);
 
@@ -41,13 +43,14 @@ void main() {
     expect(farm.crops.single.eppo, 'TRZAW');
     expect(farm.crops.single.plotLabel, 'A');
 
-    await tap('Wróć');
-    await tap('Pola i płodozmian');
+    await tap('Więcej');
     await tap('Ewidencja');
     await tap('Dodaj zabieg');
+    await tap('Dalej');
     await type('Środek', 'Testowy');
     await type('Dawka', '1,5');
     await type('Karencja w dniach (z etykiety)', '35');
+    await tap('Dalej');
     await tap('chwasty');
     await tap('Zapisz oprysk');
     expect(find.text('Sprawdź przed zapisem'), findsOneWidget);
@@ -57,6 +60,7 @@ void main() {
     expect(farm.treatments.single.eppo, 'TRZAW');
     // the recent product fills the next treatment with one tap
     await tap('Dodaj zabieg');
+    await tap('Dalej');
     await tap('Testowy');
     expect(find.widgetWithText(TextFormField, '1,5'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -81,8 +85,7 @@ void main() {
     await tap('Wróć');
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 
-    await tap('Wróć');
-    await tap('Pola i płodozmian');
+    await tap('Więcej');
     await tap('Zakończone uprawy');
     expect(find.textContaining('pszenica ozima · 4,20 ha'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -94,7 +94,10 @@ class ReportsPage extends StatelessWidget {
         ),
       );
       return Scaffold(
-        appBar: AppBar(title: Text(t('report.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('report.title')),
+        ),
         bottomNavigationBar: const FormFooter(),
         body: PageBody(
           children: [

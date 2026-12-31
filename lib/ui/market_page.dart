@@ -11,6 +11,8 @@ import 'document_form.dart';
 import 'links.dart';
 import 'records_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 String _number(double v) => v == v.roundToDouble()
     ? '${v.round()}'
@@ -37,8 +39,9 @@ Map<(String, String), double> salePrices(Iterable<Paper> papers) {
 }
 
 /// What was used in the last year and is not in the store any more.
-List<({String name, String unit, Category category, double amount})>
-shortages(Farm farm) {
+List<({String name, String unit, Category category, double amount})> shortages(
+  Farm farm,
+) {
   final from = DateTime(farm.today.year - 1, farm.today.month, farm.today.day);
   final used = <ItemKey, double>{};
   for (final u in farm.used) {
@@ -71,10 +74,14 @@ class ShoppingPage extends StatelessWidget {
     builder: (context, _) {
       final list = shortages(farm);
       return Scaffold(
-        appBar: AppBar(title: Text(t('shop.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('shop.title')),
+        ),
         body: PageBody(
           children: [
-            Text(t('shop.note')),
+            Explain(children: [Text(t('shop.note'))]),
             if (list.isEmpty) Text(t('shop.none')),
             for (final x in list)
               Card(
@@ -110,7 +117,11 @@ class VarietiesPage extends StatelessWidget {
       (groups[c.name] ??= []).add((c, y));
     }
     return Scaffold(
-      appBar: AppBar(title: Text(t('variety.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('variety.title')),
+      ),
       body: PageBody(
         children: [
           if (groups.isEmpty) Text(t('variety.none')),
@@ -124,9 +135,7 @@ class VarietiesPage extends StatelessWidget {
                   c.variety.isEmpty ? t('variety.unknown') : c.variety,
                 ),
                 subtitle: Text(
-                  '${c.season} · ${t('parcel.title', {
-                    'number': c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', '),
-                  })}',
+                  '${c.season} · ${t('parcel.title', {'number': c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ')})}',
                 ),
                 trailing: Text(
                   '${_number(y)} t/ha',
@@ -174,7 +183,11 @@ class SalesPage extends StatelessWidget {
           header: [t('batch.what'), t('batch.amount'), t('batch.buyer')],
           rows: [
             for (final l in p.lines)
-              [l.name, '${_number(l.quantity)} ${t('unit.${l.unit}')}', p.party],
+              [
+                l.name,
+                '${_number(l.quantity)} ${t('unit.${l.unit}')}',
+                p.party,
+              ],
           ],
         ),
         (
@@ -189,13 +202,10 @@ class SalesPage extends StatelessWidget {
               if (parcels.contains(x.id)) [x.number, x.cadastralId, _piorin],
           ],
         ),
-        ...pdfSections(
-          [
-            for (final x in farm.treatments.reversed)
-              if (ids.contains(x.cropId)) x,
-          ],
-          const [],
-        ),
+        ...pdfSections([
+          for (final x in farm.treatments.reversed)
+            if (ids.contains(x.cropId)) x,
+        ], const []),
       ],
     );
   }
@@ -218,7 +228,11 @@ class SalesPage extends StatelessWidget {
             c.name.toLowerCase().startsWith(t('crops.potato').toLowerCase()),
       );
       return Scaffold(
-        appBar: AppBar(title: Text(t('sale.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('sale.title')),
+        ),
         body: PageBody(
           children: [
             FilledButton.icon(
@@ -305,8 +319,7 @@ class SalesPage extends StatelessWidget {
               ),
               const LinkButton(
                 label: 'PIORiN',
-                url:
-                    'https://www.gov.pl/web/piorin/zasady-rejestracji-upraw-i-kontrole-obrotu-ziemniakami-w-polsce',
+                url: 'https://www.gov.pl/web/piorin/zasady-rejestracji-upraw-i-kontrole-obrotu-ziemniakami-w-polsce',
               ),
             ],
           ],

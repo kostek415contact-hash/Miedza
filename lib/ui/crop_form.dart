@@ -16,6 +16,7 @@ import 'shape_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
+import 'stage.dart';
 
 class _Part {
   _Part(this.parcelId, [String area = '', this.auto = ''])
@@ -383,7 +384,11 @@ class _CropFormState extends State<CropForm> {
   Widget build(BuildContext context) {
     final crop = c;
     return Scaffold(
-      appBar: AppBar(title: Text(t(crop == null ? 'crop.add' : 'crop.edit'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t(crop == null ? 'crop.add' : 'crop.edit')),
+      ),
       body: Form(
         key: _form,
         child: PageBody(

@@ -13,6 +13,7 @@ import 'farm_icons.dart';
 import 'herd_moves_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 Future<T?> _push<T>(BuildContext context, Widget page) =>
     Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
@@ -289,7 +290,11 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('nav.barn')), actions: [_menu(context)]),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('nav.barn')),
+        actions: [const TourButton('barn'), _menu(context)],
+      ),
       bottomNavigationBar: _footer(context),
       body: PageBody(children: _content(context)),
     ),
@@ -618,34 +623,42 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         gap,
       ],
       if (_moving != null) ...[Text(t('herd.tip.moving')), gap],
-      for (var r = 0; r < b.rows; r++) ...[
-        if (r > 0)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              t('herd.aisle'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurfaceVariant),
-            ),
-          ),
-        section(null, [
-          for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
-        ]),
-      ],
-      if (b.crates > 0)
-        section(t('herd.crates'), [
-          for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
-        ]),
-      if (b.pens > 0)
-        section(t('herd.pens'), [
-          for (var i = 0; i < b.pens; i++)
-            place(
-              'p$i',
-              '${placeLabel('p$i')} · '
-                  '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
-                  '/${b.capacity('p$i')}',
-            ),
-        ]),
+      TourMark(
+        'barn.plan',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var r = 0; r < b.rows; r++) ...[
+              if (r > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    t('herd.aisle'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                ),
+              section(null, [
+                for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
+              ]),
+            ],
+            if (b.crates > 0)
+              section(t('herd.crates'), [
+                for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
+              ]),
+            if (b.pens > 0)
+              section(t('herd.pens'), [
+                for (var i = 0; i < b.pens; i++)
+                  place(
+                    'p$i',
+                    '${placeLabel('p$i')} · '
+                        '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
+                        '/${b.capacity('p$i')}',
+                  ),
+              ]),
+          ],
+        ),
+      ),
       if (unplaced.isNotEmpty)
         section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
       if (urgent.isNotEmpty) ...[
@@ -707,26 +720,31 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         ),
         gap,
       ],
-      TextField(
-        controller: _query,
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        decoration: InputDecoration(
-          hintText: t(
-            b.species == Species.cattle ? 'barn.number' : 'herd.search',
+      TourMark(
+        'barn.search',
+        child: TextField(
+          controller: _query,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          decoration: InputDecoration(
+            hintText: t(
+              b.species == Species.cattle ? 'barn.number' : 'herd.search',
+            ),
+            prefixIcon: const Icon(Icons.search),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
           ),
-          prefixIcon: const Icon(Icons.search),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
+          onChanged: (_) => setState(() {
+            _shown = null;
+            _filter = _Filter.all;
+            // go to the building where the first match stands
+            final found = living.where(_matches).toList();
+            if (found.isNotEmpty && !found.any((a) => a.building == b.id)) {
+              final there = found
+                  .where((a) => a.building.isNotEmpty)
+                  .firstOrNull;
+              if (there != null) _current = there.building;
+            }
+          }),
         ),
-        onChanged: (_) => setState(() {
-          _shown = null;
-          _filter = _Filter.all;
-          // go to the building where the first match stands
-          final found = living.where(_matches).toList();
-          if (found.isNotEmpty && !found.any((a) => a.building == b.id)) {
-            final there = found.where((a) => a.building.isNotEmpty).firstOrNull;
-            if (there != null) _current = there.building;
-          }
-        }),
       ),
       for (final a in hits.take(4))
         Card(
@@ -939,7 +957,11 @@ class _BuildingFormState extends State<BuildingForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('herd.building.edit'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('herd.building.edit')),
+    ),
     body: PageBody(
       children: [
         TextField(

@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.71.0
+
+- Dolny pasek i menu boczne: Start, Pola, Obora, Magazyn, Więcej. Jeden przycisk „Wróć” na dole.
+- „Więcej” w wyraźnie oddzielonych grupach, na komputerze w kolumnach.
+- Przewodnik „Gdzie co jest” (znak zapytania) na ekranach Start, nowa działka, oprysk, obora, karta zwierzęcia i magazyn.
+- Nowa działka i nowy oprysk na telefonie w trzech krokach.
+- Dłuższe wyjaśnienia schowane pod „Więcej wyjaśnień”. Płynne wejście ekranów.
+- Na szerokim ekranie mapa pól obok listy.
+- Poprawiony napis kafelka „Mieszanie pasz”.
+
 ## 0.70.0
 
 - Mleko i przyrosty: udój i ważenia, najsłabsze sztuki na górze, zarobek po paszy przy podanej cenie mleka.

@@ -31,8 +31,12 @@ typedef Payment = ({String id, String key, int number, DateTime date});
 /// KRUS contributions by the quarter and the four rates of the farm tax.
 List<Payment> payments(int year, {bool krus = true, bool tax = true}) => [
   if (krus)
-    for (final (i, (month, day))
-        in const [(1, 31), (4, 30), (7, 31), (10, 31)].indexed)
+    for (final (i, (month, day)) in const [
+      (1, 31),
+      (4, 30),
+      (7, 31),
+      (10, 31),
+    ].indexed)
       (
         id: 'krus-$year-${i + 1}',
         key: 'krus',
@@ -72,9 +76,7 @@ ExciseRound exciseRound(int year, int round) => (
   from: round == 1 ? DateTime(year - 1, 8) : DateTime(year, 2),
   to: round == 1 ? DateTime(year, 1, 31) : DateTime(year, 7, 31),
   opens: DateTime(year, round == 1 ? 2 : 8),
-  closes: workingDay(
-    round == 1 ? DateTime(year, 3, 0) : DateTime(year, 8, 31),
-  ),
+  closes: workingDay(round == 1 ? DateTime(year, 3, 0) : DateTime(year, 8, 31)),
 );
 
 /// The round which is open or opens next.

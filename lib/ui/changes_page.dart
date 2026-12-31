@@ -4,6 +4,7 @@ import '../data/farm.dart';
 import '../domain/crdt.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// Fields changed differently on two devices, and the newest changes.
 class ChangesPage extends StatelessWidget {
@@ -119,7 +120,11 @@ class ChangesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('changes.title'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('changes.title')),
+    ),
     body: ListenableBuilder(
       listenable: farm,
       builder: (context, _) {

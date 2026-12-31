@@ -8,6 +8,8 @@ import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'farm_icons.dart';
 import 'widgets.dart';
+import 'kit.dart';
+import 'stage.dart';
 
 class WarehousePage extends StatelessWidget {
   const WarehousePage({super.key, required this.farm});
@@ -139,20 +141,22 @@ class WarehousePage extends StatelessWidget {
 
       final worth = items.fold(0.0, (sum, s) => sum + s.value);
       return Scaffold(
-        appBar: AppBar(title: Text(t('stock.title'))),
-        bottomNavigationBar: !farm.can('document')
-            ? null
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
-                child: FilledButton.icon(
-                  onPressed: () => openPaper(context, farm),
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: Text(t('stock.bought')),
-                ),
-              ),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('stock.title')),
+          actions: const [TourButton('stock')],
+        ),
+        bottomNavigationBar: TourMark(
+          'stock.add',
+          child: FormFooter(
+            label: farm.can('document') ? t('stock.bought') : null,
+            icon: Icons.add_a_photo_outlined,
+            onPressed: () => openPaper(context, farm),
+          ),
+        ),
         body: PageBody(
           children: [
-            Text(t('stock.help')),
+            TourMark('stock.list', child: Text(t('stock.help'))),
             gap,
             if (items.isEmpty)
               Text(t('stock.empty'), textAlign: TextAlign.center)

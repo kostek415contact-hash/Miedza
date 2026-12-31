@@ -93,6 +93,7 @@ void main() {
     await _tap(tester, 'Tak, dalej');
     final form = tester.widget<TreatmentForm>(find.byType(TreatmentForm));
     expect(form.cropId, 'a');
+    await _tap(tester, 'Dalej');
     expect(find.widgetWithText(TextFormField, '1,5'), findsOneWidget);
     expect(farm.treatments, isEmpty);
     expect(tester.takeException(), isNull);

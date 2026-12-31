@@ -8,6 +8,8 @@ import '../domain/models.dart';
 import '../domain/soil.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 /// Applied so far on one crop, kg per hectare of the crop.
 ({double mineral, double natural, double p2o5, double k2o}) appliedOn(
@@ -87,10 +89,14 @@ class PlanPage extends StatelessWidget {
       }
 
       return Scaffold(
-        appBar: AppBar(title: Text(t('plan.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('plan.title')),
+        ),
         body: PageBody(
           children: [
-            Text(t('plan.note')),
+            Explain(children: [Text(t('plan.note'))]),
             gap,
             if (crops.isEmpty) Text(t('treatment.no_crops')),
             for (final c in crops)
@@ -183,7 +189,11 @@ class _PlanFormState extends State<PlanForm> {
     final limit = nitrogenLimit(widget.farm, widget.crop);
     final n = positive(_n.text);
     return Scaffold(
-      appBar: AppBar(title: Text('${t('plan.title')} · ${widget.crop.name}')),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text('${t('plan.title')} · ${widget.crop.name}'),
+      ),
       body: PageBody(
         children: [
           _number(_n, 'plan.n'),

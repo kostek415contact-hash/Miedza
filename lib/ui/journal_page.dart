@@ -13,6 +13,7 @@ import 'photo_pages.dart';
 import 'records_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 enum _Kind { spray, fertiliser, work, other }
 
@@ -136,7 +137,9 @@ class _JournalPageState extends State<JournalPage> {
     );
     DateTime? last;
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t('journal.title')),
         actions: [
           IconButton(

@@ -9,6 +9,8 @@ import '../domain/herd.dart';
 import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 /// The farm's own numbers of days of breeding, per species.
 class HerdDaysPage extends StatefulWidget {
@@ -63,7 +65,11 @@ class _HerdDaysPageState extends State<HerdDaysPage> {
   Widget build(BuildContext context) {
     final typical = HerdDays.typical(_species).toJson();
     return Scaffold(
-      appBar: AppBar(title: Text(t('herd.days.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('herd.days.title')),
+      ),
       body: PageBody(
         children: [
           SpeciesPicker(
@@ -165,10 +171,14 @@ class _FeedingPageState extends State<FeedingPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('feed.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('feed.title')),
+      ),
       body: PageBody(
         children: [
-          Text(t('feed.about')),
+          Explain(children: [Text(t('feed.about'))]),
           gap,
           SuggestField(
             controller: _name,

@@ -11,12 +11,14 @@ import 'links.dart';
 import 'records_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 String _number(double v) => v == v.roundToDouble()
     ? '${v.round()}'
     : v.toStringAsFixed(2).replaceAll('.', ',');
 
-double? _parse(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
+double? _parse(String text) =>
+    double.tryParse(text.trim().replaceAll(',', '.'));
 
 Widget _head(BuildContext context, String key) => Padding(
   padding: const EdgeInsets.only(top: 16, bottom: 6),
@@ -85,11 +87,7 @@ class MoneyDutiesPage extends StatelessWidget {
           'to': formatDate(round.to),
         }),
       ),
-      _Field(
-        t('duty.excise.ha'),
-        farm.farmland,
-        (v) => farm.setDuty('ha', v),
-      ),
+      _Field(t('duty.excise.ha'), farm.farmland, (v) => farm.setDuty('ha', v)),
       _Field(
         t('duty.excise.djp'),
         farm.grazingUnits,
@@ -137,10 +135,7 @@ class MoneyDutiesPage extends StatelessWidget {
         value: farm.doneDuties.contains(sent),
         onChanged: (v) => farm.setDone(sent, v!),
       ),
-      Text(
-        t('duty.excise.note'),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
+      Text(t('duty.excise.note'), style: Theme.of(context).textTheme.bodySmall),
     ];
   }
 
@@ -248,7 +243,11 @@ class MoneyDutiesPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('duty.money'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('duty.money')),
+      ),
       body: PageBody(
         children: [
           ..._excise(context),
@@ -444,14 +443,10 @@ class _InspectionState extends State<InspectionPage> {
                 [formatDate(x.date), x.cropName, missingText(x)],
             ],
           ),
-        ...pdfSections(
-          sprays,
-          [
-            for (final x in farm.otherUses)
-              if (x.date.year == _year) x,
-          ],
-          (x) => parcelIds(farm, x),
-        ),
+        ...pdfSections(sprays, [
+          for (final x in farm.otherUses)
+            if (x.date.year == _year) x,
+        ], (x) => parcelIds(farm, x)),
         ...fertiliserSections(farm, from, to),
         ...workSections(farm, from, to),
         ...animalSections(farm),
@@ -479,7 +474,11 @@ class _InspectionState extends State<InspectionPage> {
         ),
         (
           title: t('cert.title'),
-          header: [t('duty.folder.cert'), t('print.works.column1'), t('duty.folder.until')],
+          header: [
+            t('duty.folder.cert'),
+            t('print.works.column1'),
+            t('duty.folder.until'),
+          ],
           rows: [
             for (final c in farm.certificates)
               [
@@ -515,7 +514,11 @@ class _InspectionState extends State<InspectionPage> {
       final done = farm.doneDuties;
       final photos = _photos;
       return Scaffold(
-        appBar: AppBar(title: Text(t('duty.inspection'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('duty.inspection')),
+        ),
         body: PageBody(
           children: [
             Wrap(
@@ -571,15 +574,16 @@ class _InspectionState extends State<InspectionPage> {
             ),
             for (final key in nitrogenDuties(farm.farmland, farm.allUnits))
               Text(t(key)),
-            Text(t('duty.n.dates'), style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              t('duty.n.dates'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             _head(context, 'duty.photos'),
             if (photos.isEmpty) Text(t('duty.photos.none')),
             for (final p in photos)
               CheckboxListTile(
                 title: Text(t('parcel.title', {'number': p.parcels})),
-                subtitle: Text(
-                  t('duty.photos.by', {'date': formatDate(p.by)}),
-                ),
+                subtitle: Text(t('duty.photos.by', {'date': formatDate(p.by)})),
                 value: done.contains(p.key),
                 onChanged: (v) => farm.setDone(p.key, v!),
               ),

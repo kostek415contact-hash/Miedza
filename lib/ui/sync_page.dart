@@ -10,6 +10,7 @@ import 'server/proxmox_tab.dart';
 import 'server/server_common.dart';
 import 'server/server_tab.dart';
 import 'server/versions_tab.dart';
+import 'stage.dart';
 
 class SyncPage extends StatefulWidget {
   const SyncPage({super.key, required this.status});
@@ -126,7 +127,11 @@ class _SyncPageState extends State<SyncPage> {
             ),
             Expanded(
               child: Scaffold(
-                appBar: AppBar(title: Text(t('side.$key'))),
+                bottomNavigationBar: const FormFooter(),
+                appBar: AppBar(
+                  automaticallyImplyLeading: false,
+                  title: Text(t('side.$key')),
+                ),
                 body: switch (key) {
                   'data' => DataTab(
                     status: widget.status,
@@ -178,7 +183,9 @@ class _SyncPageState extends State<SyncPage> {
         return ListenableBuilder(
           listenable: Listenable.merge([controller, widget.status]),
           builder: (context, _) => Scaffold(
+            bottomNavigationBar: const FormFooter(),
             appBar: AppBar(
+              automaticallyImplyLeading: false,
               title: Text(t('hub.title.${_tabs[controller.index]}')),
               bottom: PillTabs(
                 labels: [for (final key in _tabs) t('hub.$key')],

@@ -209,7 +209,10 @@ class _HeardPageState extends State<HeardPage> {
       if (last?.worker.isNotEmpty ?? false) last!.worker,
     ].join(' · ');
     return Scaffold(
-      appBar: AppBar(title: Text(t('heard.title'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('heard.title')),
+      ),
       bottomNavigationBar: FormFooter(
         label: t(_direct ? 'heard.save' : 'heard.next'),
         onPressed: _accept,

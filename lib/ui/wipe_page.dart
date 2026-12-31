@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import 'herd_plan.dart' show foldText;
 import 'sync_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// Empties the database. With a server account: the server and every device,
 /// after its password. Without one: this device, after typing a word.
@@ -88,7 +89,11 @@ class _WipePageState extends State<WipePage> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(
-      appBar: AppBar(title: Text(t('wipe.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('wipe.title')),
+      ),
       body: PageBody(
         children: [
           Text(t(_server ? 'wipe.about.server' : 'wipe.about.device')),

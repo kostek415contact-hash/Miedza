@@ -45,7 +45,6 @@ void main() {
     await tap(find.text('Gotowe'));
 
     await tap(find.text('Więcej'));
-    await tap(find.text('Pola i płodozmian'));
     await tap(find.text('Dziennik'));
     expect(find.text('Wałowanie · rzepak'), findsOneWidget);
     await tap(find.text('Opryski'));
@@ -63,26 +62,15 @@ void main() {
       final farm = _farm()..setTheme('copper');
       await tester.pumpWidget(MiedzaApp(key: UniqueKey(), farm: farm));
       await tester.pumpAndSettle();
-      final places = size.width < 800
-          ? [
-              'Obora',
-              'Wróć',
-              'Magazyn',
-              'Wróć',
-              'Więcej',
-              'Pola i płodozmian',
-              'Dziennik',
-              'Wróć',
-            ]
-          : [
-              'Pola',
-              'Obora',
-              'Magazyn',
-              'Pieniądze',
-              'Terminy',
-              'Ustawienia',
-              'Start',
-            ];
+      final places = [
+        'Pola',
+        'Obora',
+        'Magazyn',
+        'Więcej',
+        'Dziennik',
+        'Więcej',
+        'Start',
+      ];
       for (final place in places) {
         await tester.ensureVisible(find.text(place).last);
         await tester.tap(find.text(place).last);

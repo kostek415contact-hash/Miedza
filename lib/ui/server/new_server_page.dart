@@ -10,6 +10,7 @@ import '../../l10n/strings.dart';
 import '../widgets.dart' show gap;
 import 'pill_tabs.dart';
 import 'server_common.dart';
+import '../stage.dart';
 
 const proxmoxCommand =
     'bash -c "\$(curl -fsSL https://raw.githubusercontent.com/'
@@ -233,7 +234,9 @@ class _NewServerPageState extends State<NewServerPage> {
     );
     if (widget.embedded) return body;
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t('new.title')),
         bottom: PillTabs(
           labels: [for (final key in ways) t('new.way.$key')],

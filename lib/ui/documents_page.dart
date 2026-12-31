@@ -174,7 +174,10 @@ class _DocumentsPageState extends State<DocumentsPage> {
         ..sort((a, b) => b.compareTo(a));
       final error = Theme.of(context).colorScheme.tertiary;
       return Scaffold(
-        appBar: AppBar(title: Text(t('paper.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('paper.title')),
+        ),
         body: PageBody(
           children: [
             if (all.isNotEmpty) ...[

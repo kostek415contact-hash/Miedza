@@ -24,7 +24,8 @@ String widgetData(Farm farm) {
     'tomorrow': t('widget.tomorrow'),
     'days': t('widget.days'),
     'items': [
-      for (final d in farm.dueDates.where((d) => !d.date.isBefore(from)).take(30))
+      for (final d
+          in farm.dueDates.where((d) => !d.date.isBefore(from)).take(30))
         {
           'date': d.date.toIso8601String().substring(0, 10),
           'text': t(d.key, d.args),

@@ -6,6 +6,7 @@ import '../domain/field_work.dart';
 import '../domain/soil.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -44,7 +45,11 @@ class SoilPage extends StatelessWidget {
           if (numbers.containsKey(x.parcelId)) x,
       ];
       return Scaffold(
-        appBar: AppBar(title: Text(t('soil.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('soil.title')),
+        ),
         body: PageBody(
           children: [
             if (farm.can('soil_test'))
@@ -152,7 +157,11 @@ class _SoilFormState extends State<SoilForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('soil.add'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('soil.add')),
+    ),
     body: Form(
       key: _form,
       child: PageBody(

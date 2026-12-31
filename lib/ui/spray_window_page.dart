@@ -9,6 +9,7 @@ import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'links.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 String _one(double v) =>
     v.isNaN ? '–' : v.toStringAsFixed(1).replaceAll('.', ',');
@@ -129,14 +130,14 @@ class _SprayWindowState extends State<SprayWindowPage> {
     listenable: farm,
     builder: (context, _) {
       final hours = _hours;
-      final today = DateTime(
-        farm.today.year,
-        farm.today.month,
-        farm.today.day,
-      );
+      final today = DateTime(farm.today.year, farm.today.month, farm.today.day);
       final blight = hours == null ? const <DateTime>[] : blightDays(hours);
       return Scaffold(
-        appBar: AppBar(title: Text(t('spray.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('spray.title')),
+        ),
         body: PageBody(
           children: [
             if (_busy) const LinearProgressIndicator(),

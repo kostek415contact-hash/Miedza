@@ -13,6 +13,7 @@ import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 /// Draws a rectangle over the parcels and makes a crop of what it covers.
 class CutPage extends StatefulWidget {
@@ -112,7 +113,11 @@ class _CutState extends State<CutPage> {
     final total = parts.fold(0, (sum, p) => sum + p.area);
     final numbers = {for (final p in _parcels) p.id: p.number};
     return Scaffold(
-      appBar: AppBar(title: Text(t('cut.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('cut.title')),
+      ),
       body: widget.parcel.outline.isEmpty
           ? PageBody(children: [Text(t('cut.no_outline'))])
           : Column(

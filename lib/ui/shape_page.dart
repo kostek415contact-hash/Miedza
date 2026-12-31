@@ -162,7 +162,7 @@ class _ShapeState extends State<CropShapePage> {
       final crop = _crop;
       if (crop == null) {
         return Scaffold(
-          appBar: AppBar(),
+          appBar: AppBar(automaticallyImplyLeading: false),
           body: Center(child: Text(t('crop.gone'))),
           bottomNavigationBar: const FormFooter(),
         );
@@ -185,7 +185,9 @@ class _ShapeState extends State<CropShapePage> {
         around = [for (final g in grounds) ...g.$2.expand((r) => r)];
       }
       return Scaffold(
+        bottomNavigationBar: const FormFooter(),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(
             widget.draft == null
                 ? '${crop.plotLabel} ${crop.name}'.trim()

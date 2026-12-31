@@ -12,18 +12,13 @@ import 'farm.dart';
 const samplePrefix = 'sample-';
 
 extension Sample on Farm {
-  bool get hasSample =>
-      allParcels.any((p) => p.id.startsWith(samplePrefix));
+  bool get hasSample => allParcels.any((p) => p.id.startsWith(samplePrefix));
 
   bool get mayLoadSample => isOwner && allParcels.isEmpty && animals.isEmpty;
 
   void loadSample() {
-    saveParcel(
-      const Parcel(id: '${samplePrefix}p1', number: '101', area: 480),
-    );
-    saveParcel(
-      const Parcel(id: '${samplePrefix}p2', number: '102', area: 220),
-    );
+    saveParcel(const Parcel(id: '${samplePrefix}p1', number: '101', area: 480));
+    saveParcel(const Parcel(id: '${samplePrefix}p2', number: '102', area: 220));
     for (final (id, crop, parcel, area) in [
       ('c1', 'crops.winter_wheat', 'p1', 480),
       ('c2', 'crops.potato', 'p2', 220),

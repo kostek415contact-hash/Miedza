@@ -63,7 +63,10 @@ class ProfitPage extends StatelessWidget {
       final best = [for (final c in crops) (results[c.id]?.result ?? 0).abs()]
           .fold(0.0, (a, b) => a > b ? a : b);
       return Scaffold(
-        appBar: AppBar(title: Text(t('profit.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('profit.title')),
+        ),
         body: PageBody(
           children: [
             card(t('profit.year', {'year': farm.season}), [

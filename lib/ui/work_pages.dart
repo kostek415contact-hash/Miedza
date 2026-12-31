@@ -191,7 +191,7 @@ class WorkPage extends StatelessWidget {
       // deleted here or on another device: never a page with no way out
       if (crop == null) {
         return Scaffold(
-          appBar: AppBar(),
+          appBar: AppBar(automaticallyImplyLeading: false),
           body: Center(child: Text(t('crop.gone'))),
           bottomNavigationBar: const FormFooter(),
         );
@@ -218,6 +218,7 @@ class WorkPage extends StatelessWidget {
           farm.can('fertilisation');
       return Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -563,6 +564,7 @@ class _WorkFormState extends State<WorkForm> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      automaticallyImplyLeading: false,
       title: Text(
         w != null
             ? t('work.edit')
@@ -589,12 +591,10 @@ class _WorkFormState extends State<WorkForm> {
                 FilterChip(
                   label: Text(_cropLabel(c)),
                   selected: _picked.contains(c.id),
-                  onSelected: (on) => setState(
-                    () {
-                      on ? _picked.add(c.id) : _picked.remove(c.id);
-                      _fillSowing();
-                    },
-                  ),
+                  onSelected: (on) => setState(() {
+                    on ? _picked.add(c.id) : _picked.remove(c.id);
+                    _fillSowing();
+                  }),
                 ),
             ],
           ),

@@ -10,6 +10,7 @@ import '../../data/pairing.dart';
 import '../../data/sync.dart';
 import '../../l10n/strings.dart';
 import '../widgets.dart';
+import '../stage.dart';
 
 /// The code another phone photographs to learn the server and the account.
 class PairingPage extends StatefulWidget {
@@ -39,7 +40,11 @@ class _PairingPageState extends State<PairingPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('pair.show'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('pair.show')),
+    ),
     body: PageBody(
       children: [
         Text(t('pair.about')),

@@ -12,6 +12,8 @@ import '../domain/preset.dart';
 import '../l10n/strings.dart';
 import 'rotation_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 const _recipe = 'feed_recipe', _value = 'feed_value', _ration = 'ration';
 
@@ -53,10 +55,14 @@ class FeedMixPage extends StatelessWidget {
     builder: (context, _) {
       final stock = _feedStock(farm);
       return Scaffold(
-        appBar: AppBar(title: Text(t('feedmix.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('feedmix.title')),
+        ),
         body: PageBody(
           children: [
-            Text(t('feedmix.about')),
+            Explain(children: [Text(t('feedmix.about'))]),
             gap,
             for (final r in _recipes(farm))
               Card(
@@ -196,7 +202,11 @@ class _MixFormState extends State<MixForm> {
           onChanged: (_) => setState(() {}),
         );
     return Scaffold(
-      appBar: AppBar(title: Text(t('feedmix.new'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('feedmix.new')),
+      ),
       body: PageBody(
         children: [
           TextField(
@@ -358,7 +368,9 @@ class _MixBatchState extends State<MixBatchPage> {
         ),
       );
       return Scaffold(
+        bottomNavigationBar: const FormFooter(),
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(r.name),
           actions: [
             if (farm.can('preset'))
@@ -456,7 +468,11 @@ class MixValuesPage extends StatelessWidget {
       for (final p in farm.presets(_value)) p.name.toLowerCase(): p,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(t('feedmix.values'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('feedmix.values')),
+      ),
       body: PageBody(
         children: [
           Text(
@@ -578,7 +594,11 @@ class _FodderState extends State<FodderPage> {
         .where((c) => c.season == farm.season && cropKey(c.name) == crop)
         .fold<Ares>(0, (s, c) => s + c.parts.fold(0, (a, p) => a + p.area));
     return Scaffold(
-      appBar: AppBar(title: Text(t('feedmix.demand'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('feedmix.demand')),
+      ),
       body: PageBody(
         children: [
           Text(

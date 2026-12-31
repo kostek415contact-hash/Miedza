@@ -18,6 +18,7 @@ import 'herd_moves_page.dart';
 import 'herd_plan.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -50,12 +51,18 @@ class AnimalCardPage extends StatelessWidget {
     builder: (context, _) {
       final a = farm.animals.where((x) => x.id == id).firstOrNull;
       if (a == null || a.goneEvent.isNotEmpty) {
-        return Scaffold(appBar: AppBar(), body: const SizedBox());
+        return Scaffold(
+          bottomNavigationBar: const FormFooter(),
+          appBar: AppBar(automaticallyImplyLeading: false),
+          body: const SizedBox(),
+        );
       }
       return Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(animalLabel(a)),
           actions: [
+            const TourButton('animal'),
             IconButton(
               tooltip: t('herd.animal.edit'),
               icon: const Icon(Icons.edit),
@@ -113,19 +120,22 @@ class AnimalCardPage extends StatelessWidget {
     final plan = breedingPlan(a, farm.today, farm.herdDays(a.kind.species));
     final next = plan.firstOrNull;
     return [
-      Card(
-        child: ListTile(
-          leading: FarmIcon(kindIcon(a.kind), size: 44),
-          title: Text(
-            '${a.tag}${a.kind.group ? '' : ' · ${t('herd.tag.${a.tagState.name}')}'}',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(
-            [
-              t('herd.kind.${a.kind.name}'),
-              if (a.born case final born?) ageLabel(born, farm.today),
-              placeLabel(a.place),
-            ].join(' · '),
+      TourMark(
+        'animal.head',
+        child: Card(
+          child: ListTile(
+            leading: FarmIcon(kindIcon(a.kind), size: 44),
+            title: Text(
+              '${a.tag}${a.kind.group ? '' : ' · ${t('herd.tag.${a.tagState.name}')}'}',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              [
+                t('herd.kind.${a.kind.name}'),
+                if (a.born case final born?) ageLabel(born, farm.today),
+                placeLabel(a.place),
+              ].join(' · '),
+            ),
           ),
         ),
       ),
@@ -149,41 +159,44 @@ class AnimalCardPage extends StatelessWidget {
         if (farm.ownerName(a.owner) case final owner when owner.isNotEmpty)
           row('owner.field', owner),
       ]),
-      box([
-        row('herd.field.building', building?.name ?? t('herd.place.none')),
-        if (building != null && a.place.isNotEmpty) ...[
-          row('herd.field.keeping', t('herd.keeping.${a.place[0]}')),
-          row('herd.field.place', placeLabel(a.place)),
-        ],
-        if (farm.buildings.where((b) => b.id == a.toBuilding).firstOrNull
-            case final to?)
-          row('moves.planned', '${to.name}, ${placeLabel(a.toPlace)}'),
-        gap,
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (a.place.isNotEmpty)
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context, 'show'),
-                child: Text(t('herd.show')),
-              ),
-            if (farm.can('animal') &&
-                farm.buildings.any((b) => b.species == a.kind.species))
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context, 'move'),
-                child: Text(t('herd.move')),
-              ),
-            if (farm.can('animal') &&
-                farm.buildings.any((b) => b.species == a.kind.species))
-              OutlinedButton(
-                onPressed: () =>
-                    _open(context, MovesPage(farm: farm, animal: a.id)),
-                child: Text(t('moves.plan')),
-              ),
+      TourMark(
+        'animal.place',
+        child: box([
+          row('herd.field.building', building?.name ?? t('herd.place.none')),
+          if (building != null && a.place.isNotEmpty) ...[
+            row('herd.field.keeping', t('herd.keeping.${a.place[0]}')),
+            row('herd.field.place', placeLabel(a.place)),
           ],
-        ),
-      ]),
+          if (farm.buildings.where((b) => b.id == a.toBuilding).firstOrNull
+              case final to?)
+            row('moves.planned', '${to.name}, ${placeLabel(a.toPlace)}'),
+          gap,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (a.place.isNotEmpty)
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context, 'show'),
+                  child: Text(t('herd.show')),
+                ),
+              if (farm.can('animal') &&
+                  farm.buildings.any((b) => b.species == a.kind.species))
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context, 'move'),
+                  child: Text(t('herd.move')),
+                ),
+              if (farm.can('animal') &&
+                  farm.buildings.any((b) => b.species == a.kind.species))
+                OutlinedButton(
+                  onPressed: () =>
+                      _open(context, MovesPage(farm: farm, animal: a.id)),
+                  child: Text(t('moves.plan')),
+                ),
+            ],
+          ),
+        ]),
+      ),
       if (a.kind.breeds && a.female != false)
         box([
           head('herd.breeding'),
@@ -374,7 +387,9 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: const FormFooter(),
     appBar: AppBar(
+      automaticallyImplyLeading: false,
       title: Text(t(old == null ? 'herd.animal.add' : 'herd.animal.edit')),
     ),
     body: PageBody(
@@ -671,7 +686,10 @@ class _TreatingFormState extends State<TreatingForm> {
     final preview = _entry(animal.id);
     final lines = _product?.linesFor(animal.kind.species) ?? const [];
     return Scaffold(
-      appBar: AppBar(title: Text(t('herd.health.add'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('herd.health.add')),
+      ),
       bottomNavigationBar: FormFooter(
         label: widget.farm.can('vet_treatment') ? t('herd.health.save') : null,
         onPressed: _save,
@@ -920,7 +938,10 @@ class _LeaveFormState extends State<LeaveForm> {
           if (x.meatUntil case final d? when !d.isBefore(_date)) d,
     ]..sort();
     return Scaffold(
-      appBar: AppBar(title: Text(t('animal.kind.${_kind.name}'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('animal.kind.${_kind.name}')),
+      ),
       bottomNavigationBar: FormFooter(
         label: widget.farm.can('animal_event') && widget.farm.can('animal')
             ? t('action.save')

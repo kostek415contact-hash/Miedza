@@ -62,11 +62,7 @@ double deltaT(double temperature, double humidity) {
       if (hours.skip(i).take(3).any((h) => !(h.rain < 0.1))) 'rain',
       if (!(x.temperature >= 5 && x.temperature <= 25)) 'temperature',
     ],
-    care: [
-      if (d < 2) 'wet',
-      if (d > 8) 'dry',
-      if (x.gusts > 7) 'gusts',
-    ],
+    care: [if (d < 2) 'wet', if (d > 8) 'dry', if (x.gusts > 7) 'gusts'],
   );
 }
 

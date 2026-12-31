@@ -167,7 +167,10 @@ class _PlaceState extends State<FieldListPlacePage> {
           if (c.parts.any((x) => widget.parcelIds.contains(x.parcelId))) c,
       ]..sort((a, b) => b.season.compareTo(a.season));
       return Scaffold(
-        appBar: AppBar(title: Text(t('list.place.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('list.place.title')),
+        ),
         bottomNavigationBar: const FormFooter(),
         body: PageBody(
           children: [

@@ -21,6 +21,7 @@ import 'documents_page.dart';
 import 'fertilisation_form.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 const _form = 'barcode';
 
@@ -249,7 +250,11 @@ class _BarcodeState extends State<BarcodePage> {
         decoration: InputDecoration(labelText: t(label)),
       );
       return Scaffold(
-        appBar: AppBar(title: Text(t('pack.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('pack.title')),
+        ),
         body: PageBody(
           children: [
             if (_busy) const LinearProgressIndicator(),

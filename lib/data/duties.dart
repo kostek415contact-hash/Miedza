@@ -142,9 +142,8 @@ extension Duties on Farm {
               Deadline(r.opens, 'due.excise_open', const {}),
               Deadline(r.closes, 'due.excise_end', const {}),
             ],
-        for (final p in policies) Deadline(p.until, 'due.policy', {
-          'name': p.name,
-        }),
+        for (final p in policies)
+          Deadline(p.until, 'due.policy', {'name': p.name}),
         for (final p in papers)
           if (p.sale && p.payBy != null && !done.contains('paid-${p.id}'))
             Deadline(p.payBy!, 'due.buyer', {'name': p.party}),

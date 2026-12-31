@@ -7,6 +7,7 @@ import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 /// Corrects the drawing of one declared crop before the import is saved, or
 /// draws a crop the file gave no drawing of. Returns the corners.
@@ -156,7 +157,11 @@ class _OutlinePageState extends State<OutlinePage> {
   Widget build(BuildContext context) {
     final drawn = _points.length < 3 ? 0.0 : areaOf([_points]);
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(widget.title),
+      ),
       body: Column(
         children: [
           Expanded(

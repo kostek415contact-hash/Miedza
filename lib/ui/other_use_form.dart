@@ -16,6 +16,7 @@ import '../l10n/strings.dart';
 import 'label_button.dart';
 import 'uses_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// The treated-object unit as the user reads it.
 String sizeUnitName(String unit) => unit == 'seeds' ? t('use.seeds') : unit;
@@ -358,7 +359,11 @@ class _OtherUseFormState extends State<OtherUseForm> {
     final enclosed = _kind == UseKind.enclosed;
     final q = positive(_quantity.text), s = positive(_size.text);
     return Scaffold(
-      appBar: AppBar(title: Text(t('use.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('use.title')),
+      ),
       body: Form(
         key: _form,
         child: PageBody(

@@ -21,6 +21,7 @@ import 'stage.dart';
 import 'uses_page.dart';
 import 'weather_fields.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 const _units = ['l/ha', 'kg/ha', 'g/ha', 'ml/ha'];
 
@@ -94,7 +95,10 @@ class TreatmentForm extends StatefulWidget {
 }
 
 class _TreatmentFormState extends State<TreatmentForm> {
-  final _form = GlobalKey<FormState>();
+  final _forms = List.generate(3, (_) => GlobalKey<FormState>());
+
+  /// The step shown on a phone while a new treatment is added.
+  var _step = 0;
   final _extra = ExpansibleController();
   late final old = widget.treatment;
   late final List<Treatment> _known = widget.farm.treatments;
@@ -294,7 +298,11 @@ class _TreatmentFormState extends State<TreatmentForm> {
 
   Future<void> _save() async {
     // a mistake may sit under the folded fields
-    if (!_form.currentState!.validate()) return _extra.expand();
+    if (firstWrongStep(_forms) case final wrong?) {
+      setState(() => _step = wrong);
+      if (wrong == 2) _extra.expand();
+      return;
+    }
     final crop = _crop!;
     final crops = _picked;
     if (crops.any((c) => afterEnd(c, _date))) return;
@@ -546,186 +554,236 @@ class _TreatmentFormState extends State<TreatmentForm> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(t(old == null ? 'treatment.page' : 'treatment.edit')),
-    ),
-    bottomNavigationBar: FormFooter(
-      label: widget.farm.can('treatment') ? t('treatment.save') : null,
-      onPressed: _save,
-    ),
-    body: Form(
-      key: _form,
-      child: PageBody(
-        children: [
-          const WorkScene(Scene.spray),
-          if (_crops.isEmpty) _padded(Text(t('treatment.no_crops'))),
-          _padded(
-            CropPick(
-              label: t('treatment.crop'),
-              crops: _crops,
-              selected: _cropId,
-              name: _cropLabel,
-              onPick: (v) => setState(() {
-                _cropId = v;
-                _more.clear();
-                for (final p in _products) {
-                  p.forgetAutoDays();
-                }
-                _area.text = formatHectares(_crop!.area);
-              }),
+  Widget build(BuildContext context) {
+    final stepped = old == null && inSteps(context);
+    final last = !stepped || _step == 2;
+    return PopScope(
+      canPop: !stepped || _step == 0,
+      onPopInvokedWithResult: (done, _) {
+        if (!done) setState(() => _step--);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          actions: const [TourButton('spray')],
+          automaticallyImplyLeading: false,
+          title: Text(t(old == null ? 'treatment.page' : 'treatment.edit')),
+        ),
+        bottomNavigationBar: FormFooter(
+          label: !last
+              ? t('form.next')
+              : widget.farm.can('treatment')
+              ? t('treatment.save')
+              : null,
+          onBack: stepped && _step > 0 ? () => setState(() => _step--) : null,
+          onPressed: last
+              ? _save
+              : () {
+                  if (_forms[_step].currentState!.validate()) {
+                    setState(() => _step++);
+                  }
+                },
+        ),
+
+        body: PageBody(
+          children: [
+            if (stepped) StepBar(current: _step, count: 3),
+            StepPane(
+              form: _forms[0],
+              visible: !stepped || _step == 0,
+              children: [
+                const WorkScene(Scene.spray),
+                if (_crops.isEmpty) _padded(Text(t('treatment.no_crops'))),
+                TourMark(
+                  'spray.crop',
+                  child: _padded(
+                    CropPick(
+                      label: t('treatment.crop'),
+                      crops: _crops,
+                      selected: _cropId,
+                      name: _cropLabel,
+                      onPick: (v) => setState(() {
+                        _cropId = v;
+                        _more.clear();
+                        for (final p in _products) {
+                          p.forgetAutoDays();
+                        }
+                        _area.text = formatHectares(_crop!.area);
+                      }),
+                    ),
+                  ),
+                ),
+                if (old == null && _same.isNotEmpty) ...[
+                  _padded(
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(t('multi.also')),
+                        for (final c in _same)
+                          FilterChip(
+                            label: Text(_cropLabel(c)),
+                            selected: _more.contains(c.id),
+                            onSelected: (on) => setState(
+                              () => on ? _more.add(c.id) : _more.remove(c.id),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ),
-          if (old == null && _same.isNotEmpty) ...[
-            _padded(
-              Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(t('multi.also')),
-                  for (final c in _same)
-                    FilterChip(
-                      label: Text(_cropLabel(c)),
-                      selected: _more.contains(c.id),
-                      onSelected: (on) => setState(
-                        () => on ? _more.add(c.id) : _more.remove(c.id),
+            StepPane(
+              form: _forms[1],
+              visible: !stepped || _step == 1,
+              children: [
+                PresetBar(
+                  farm: widget.farm,
+                  form: 'treatment',
+                  current: _preset,
+                  apply: _applyPreset,
+                ),
+                _chips('treatment.recent', [
+                  for (final p in recentProducts(_known))
+                    (p.name, () => _addRecent(p)),
+                ]),
+                if (_crop != null && register.uses.isNotEmpty)
+                  _padded(
+                    OutlinedButton(
+                      onPressed: () => _browse(null),
+                      child: Text(t('uses.for_crop')),
+                    ),
+                  ),
+                for (var i = 0; i < _products.length; i++)
+                  i == 0
+                      ? TourMark('spray.product', child: _productCard(i))
+                      : _productCard(i),
+                OutlinedButton(
+                  onPressed: () => setState(() => _products.add(_Product())),
+                  child: Text(t('treatment.add_product')),
+                ),
+              ],
+            ),
+            StepPane(
+              form: _forms[2],
+              visible: !stepped || _step == 2,
+              children: [
+                gap,
+                TourMark(
+                  'spray.date',
+                  child: _padded(
+                    DateField(
+                      label: t('treatment.date'),
+                      value: _date,
+                      clearable: false,
+                      error: _picked.any((c) => afterEnd(c, _date))
+                          ? t('check.after_end')
+                          : null,
+                      onChanged: (d) => setState(() => _date = d!),
+                    ),
+                  ),
+                ),
+                _padded(
+                  HintBoxes(
+                    farm: widget.farm,
+                    operation: sprayOperation,
+                    crops: _picked,
+                    date: _date,
+                  ),
+                ),
+                if (_picked.length > 1)
+                  _padded(
+                    Text(
+                      t('multi.area', {
+                        'count': _picked.length,
+                        'area': formatHectares(_total!),
+                      }),
+                    ),
+                  )
+                else
+                  _field(
+                    _area,
+                    'parcel.area',
+                    keyboard: decimalKeyboard,
+                    formatters: decimalInput,
+                    check: (v) {
+                      final area = parseHectares(v!);
+                      if (area == null) return t('error.area');
+                      return _crop != null && area > _crop!.area
+                          ? t('treatment.area_too_big')
+                          : null;
+                    },
+                  ),
+                _mix(),
+                _chips('treatment.reasons', [
+                  for (final r in {
+                    ...suggestions(_known.map((x) => x.reason)).take(4),
+                    t('reason.weeds'),
+                    t('reason.fungi'),
+                    t('reason.pests'),
+                    t('reason.lodging'),
+                  })
+                    (r, () => _reason.text = r),
+                ]),
+                _padded(
+                  SuggestField(
+                    controller: _reason,
+                    label: t('treatment.reason'),
+                    options: suggestions(_known.map((x) => x.reason)),
+                    validator: _required,
+                  ),
+                ),
+                MoreData(
+                  controller: _extra,
+                  open: old != null,
+                  children: [
+                    _field(
+                      _time,
+                      'treatment.time',
+                      keyboard: TextInputType.datetime,
+                      check: (v) =>
+                          normalizeTime(v!) == null ? t('check.time') : null,
+                    ),
+                    WeatherFields(
+                      key: ValueKey('$_cropId'),
+                      temperature: _temperature,
+                      wind: _wind,
+                      source: _weatherSource,
+                      cadastralId: _cadastralId(),
+                      today: _date == widget.farm.today,
+                    ),
+                    _field(
+                      _bbch,
+                      'treatment.bbch',
+                      keyboard: TextInputType.datetime,
+                      check: (v) => isBbch(v!) ? null : t('check.bbch'),
+                    ),
+                  ],
+                ),
+                if (old != null) ...[
+                  gap,
+                  OutlinedButton(
+                    onPressed: () => Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            TreatmentForm(farm: widget.farm, copyOf: old),
                       ),
                     ),
+                    child: Text(t('treatment.repeat')),
+                  ),
+                  gap,
+                  if (widget.farm.mayRemove('treatment'))
+                    OutlinedButton(
+                      onPressed: _delete,
+                      child: Text(t('action.delete')),
+                    ),
                 ],
-              ),
+              ],
             ),
           ],
-          PresetBar(
-            farm: widget.farm,
-            form: 'treatment',
-            current: _preset,
-            apply: _applyPreset,
-          ),
-          _chips('treatment.recent', [
-            for (final p in recentProducts(_known))
-              (p.name, () => _addRecent(p)),
-          ]),
-          if (_crop != null && register.uses.isNotEmpty)
-            _padded(
-              OutlinedButton(
-                onPressed: () => _browse(null),
-                child: Text(t('uses.for_crop')),
-              ),
-            ),
-          for (var i = 0; i < _products.length; i++) _productCard(i),
-          OutlinedButton(
-            onPressed: () => setState(() => _products.add(_Product())),
-            child: Text(t('treatment.add_product')),
-          ),
-          gap,
-          _padded(
-            DateField(
-              label: t('treatment.date'),
-              value: _date,
-              clearable: false,
-              error: _picked.any((c) => afterEnd(c, _date))
-                  ? t('check.after_end')
-                  : null,
-              onChanged: (d) => setState(() => _date = d!),
-            ),
-          ),
-          _padded(
-            HintBoxes(
-              farm: widget.farm,
-              operation: sprayOperation,
-              crops: _picked,
-              date: _date,
-            ),
-          ),
-          if (_picked.length > 1)
-            _padded(
-              Text(
-                t('multi.area', {
-                  'count': _picked.length,
-                  'area': formatHectares(_total!),
-                }),
-              ),
-            )
-          else
-            _field(
-              _area,
-              'parcel.area',
-              keyboard: decimalKeyboard,
-              formatters: decimalInput,
-              check: (v) {
-                final area = parseHectares(v!);
-                if (area == null) return t('error.area');
-                return _crop != null && area > _crop!.area
-                    ? t('treatment.area_too_big')
-                    : null;
-              },
-            ),
-          _mix(),
-          _chips('treatment.reasons', [
-            for (final r in {
-              ...suggestions(_known.map((x) => x.reason)).take(4),
-              t('reason.weeds'),
-              t('reason.fungi'),
-              t('reason.pests'),
-              t('reason.lodging'),
-            })
-              (r, () => _reason.text = r),
-          ]),
-          _padded(
-            SuggestField(
-              controller: _reason,
-              label: t('treatment.reason'),
-              options: suggestions(_known.map((x) => x.reason)),
-              validator: _required,
-            ),
-          ),
-          MoreData(
-            controller: _extra,
-            open: old != null,
-            children: [
-              _field(
-                _time,
-                'treatment.time',
-                keyboard: TextInputType.datetime,
-                check: (v) =>
-                    normalizeTime(v!) == null ? t('check.time') : null,
-              ),
-              WeatherFields(
-                key: ValueKey('$_cropId'),
-                temperature: _temperature,
-                wind: _wind,
-                source: _weatherSource,
-                cadastralId: _cadastralId(),
-                today: _date == widget.farm.today,
-              ),
-              _field(
-                _bbch,
-                'treatment.bbch',
-                keyboard: TextInputType.datetime,
-                check: (v) => isBbch(v!) ? null : t('check.bbch'),
-              ),
-            ],
-          ),
-          if (old != null) ...[
-            gap,
-            OutlinedButton(
-              onPressed: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => TreatmentForm(farm: widget.farm, copyOf: old),
-                ),
-              ),
-              child: Text(t('treatment.repeat')),
-            ),
-            gap,
-            if (widget.farm.mayRemove('treatment'))
-              OutlinedButton(
-                onPressed: _delete,
-                child: Text(t('action.delete')),
-              ),
-          ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -13,6 +13,7 @@ import '../l10n/strings.dart';
 import 'records_page.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 /// Points noted in the fields, or with [damage] the damage to report.
 class SpotsPage extends StatelessWidget {
@@ -91,7 +92,11 @@ class SpotsPage extends StatelessWidget {
     builder: (context, _) {
       final done = farm.doneDuties;
       return Scaffold(
-        appBar: AppBar(title: Text(t(damage ? 'spot.damage' : 'spot.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t(damage ? 'spot.damage' : 'spot.title')),
+        ),
         body: PageBody(
           children: [
             if (damage) Text(t('spot.damage.rules')),
@@ -230,7 +235,9 @@ class _SpotState extends State<SpotForm> {
     );
     final kinds = widget.damage ? damageKinds : spotKinds;
     return Scaffold(
+      bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(t(widget.damage ? 'spot.damage.add' : 'spot.add')),
       ),
       body: PageBody(
@@ -302,9 +309,7 @@ class _SpotState extends State<SpotForm> {
           OutlinedButton.icon(
             icon: const Icon(Icons.photo_camera_outlined),
             label: Text(
-              _added == 0
-                  ? t('spot.photo')
-                  : '${t('spot.photo')} (+$_added)',
+              _added == 0 ? t('spot.photo') : '${t('spot.photo')} (+$_added)',
             ),
             onPressed: _photo,
           ),

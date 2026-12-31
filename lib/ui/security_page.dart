@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import 'role_names.dart';
 import 'roles_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// The lock of the app, the password of the account and its devices.
 class SecurityPage extends StatefulWidget {
@@ -253,7 +254,11 @@ class _SecurityPageState extends State<SecurityPage> {
     final locked = _local('pin').isNotEmpty;
     final title = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
-      appBar: AppBar(title: Text(t('security.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('security.title')),
+      ),
       body: PageBody(
         children: [
           Text(t('security.lock'), style: title),

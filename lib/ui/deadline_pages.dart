@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import 'fields_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -79,7 +80,10 @@ class DeadlinesPage extends StatelessWidget {
       final all = farm.dueDates;
       var filter = 'all';
       return Scaffold(
-        appBar: AppBar(title: Text(t('due.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('due.title')),
+        ),
         bottomNavigationBar: Navigator.canPop(context)
             ? const FormFooter()
             : null,
@@ -95,7 +99,7 @@ class DeadlinesPage extends StatelessWidget {
               child: Text(t('cert.title')),
             ),
             gap,
-            Text(t('due.note')),
+            Explain(children: [Text(t('due.note'))]),
             gap,
             Text(
               farm.schedule == null
@@ -211,11 +215,15 @@ class SchemesPage extends StatelessWidget {
           if (d.season == farm.season) d.parcelId: d.schemes,
       };
       return Scaffold(
-        appBar: AppBar(title: Text(t('scheme.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('scheme.title')),
+        ),
         body: PageBody(
           children: [
             SeasonPicker(farm: farm),
-            Text(t('scheme.note')),
+            Explain(children: [Text(t('scheme.note'))]),
             gap,
             _SchemeSummary(farm: farm, declared: declared),
             if (farm.parcels.isEmpty)
@@ -271,7 +279,11 @@ class _DeclarationFormState extends State<DeclarationForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('scheme.title'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('scheme.title')),
+    ),
     body: PageBody(
       children: [
         for (final s in EcoScheme.values)
@@ -311,7 +323,11 @@ class CertificatesPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('cert.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('cert.title')),
+      ),
       body: PageBody(
         children: [
           if (farm.can('certificate'))
@@ -364,7 +380,11 @@ class _CertificateFormState extends State<CertificateForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('cert.add'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('cert.add')),
+    ),
     body: PageBody(
       children: [
         DropdownButtonFormField<CertificateKind>(

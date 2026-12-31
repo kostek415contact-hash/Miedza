@@ -116,6 +116,7 @@ class _PhotosState extends State<PhotosPage> {
           : (label: 'photo.pick', source: pickPhoto);
       return Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: false,
           title: Text(t(parcelId == null ? 'fieldnotes.title' : 'photo.title')),
         ),
         body: PageBody(
@@ -242,7 +243,11 @@ class _PhotoFormState extends State<PhotoForm> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(formatDate(x.date))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(formatDate(x.date)),
+    ),
     body: PageBody(
       children: [
         SizedBox(

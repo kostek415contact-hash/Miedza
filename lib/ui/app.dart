@@ -8,19 +8,18 @@ import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
 import 'herd_plan.dart';
-import 'deadline_pages.dart';
 import 'farm_icons.dart';
 import 'fields_page.dart';
 import 'journal_page.dart';
 import 'lock_gate.dart';
 import 'map_page.dart';
 import 'more_page.dart';
-import 'profit_page.dart';
 import 'start_page.dart';
 import 'sync_bar.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'warehouse_page.dart';
+import 'kit.dart';
 
 class MiedzaApp extends StatelessWidget {
   const MiedzaApp({super.key, required this.farm, this.checkUpdates = false});
@@ -116,6 +115,7 @@ class _ShellState extends State<_Shell> {
   }
 
   void _go(_Place place) => setState(() {
+    // fields are a place of their own, also when opened from "More"
     _from = _place == _Place.more ? _Place.more : _Place.start;
     _place = place;
   });
@@ -127,28 +127,20 @@ class _ShellState extends State<_Shell> {
     _Place.fields: 'field',
     _Place.barn: 'cow',
     _Place.stock: 'store',
-    _Place.journal: 'receipt',
-    _Place.map: 'map',
   };
 
-  /// The places of the side menu of a wide screen.
-  static const _side = [
+  /// The places of the bottom bar and of the side menu of a wide screen.
+  static const _menu = [
     _Place.start,
+    _Place.fields,
     _Place.barn,
     _Place.stock,
-    _Place.fields,
-    _Place.money,
-    _Place.due,
     _Place.more,
   ];
 
-  static Widget _icon(_Place place) => switch (_icons[place]) {
-    final String name => Builder(builder: (_) => FarmIcon(name, size: 28)),
-    null => Icon(switch (place) {
-      _Place.money => Icons.payments_outlined,
-      _Place.due => Icons.event,
-      _ => Icons.grid_view,
-    }, size: 28),
+  static Widget _icon(_Place place, Color color) => switch (_icons[place]) {
+    final String name => FarmIcon(name, size: 28, color: color),
+    null => Icon(Icons.grid_view, size: 28, color: color),
   };
 
   static String _label(_Place place) => t(switch (place) {
@@ -156,12 +148,71 @@ class _ShellState extends State<_Shell> {
     _Place.fields => 'nav.fields',
     _Place.barn => 'nav.barn',
     _Place.stock => 'nav.stock',
-    _Place.journal => 'nav.journal',
-    _Place.map => 'map.title',
-    _Place.money => 'nav.money',
-    _Place.due => 'nav.due',
-    _Place.more => 'nav.more',
+    _ => 'nav.more',
   });
+
+  /// One place of the menu; the chosen one stands out.
+  Widget _entry(_Place place, _Place chosen, {required bool side}) {
+    final colors = Theme.of(context).colorScheme;
+    final on = place == chosen;
+    final ink = on ? colors.onPrimary : colors.onSurface;
+    final label = Text(
+      _label(place),
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: side ? 18 : 13,
+        fontWeight: FontWeight.w800,
+        color: ink,
+      ),
+    );
+    return Semantics(
+      button: true,
+      selected: on,
+      child: AnimatedContainer(
+        duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 200,
+        ),
+        decoration: BoxDecoration(
+          color: on ? colors.primary : colors.primary.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => _go(place),
+            child: side
+                ? Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        _icon(place, ink),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FittedBox(
+                            alignment: Alignment.centerLeft,
+                            fit: BoxFit.scaleDown,
+                            child: label,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : SizedBox(
+                    height: 60,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        _icon(place, ink),
+                        FittedBox(fit: BoxFit.scaleDown, child: label),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _page(Farm farm) => switch (_place) {
     _Place.start => StartPage(farm: farm),
@@ -170,12 +221,9 @@ class _ShellState extends State<_Shell> {
     _Place.stock => WarehousePage(farm: farm),
     _Place.journal => JournalPage(farm: farm),
     _Place.map => MapPage(farm: farm),
-    _Place.money => ProfitPage(farm: farm),
-    _Place.due => DeadlinesPage(farm: farm),
     _Place.more => MorePage(
       farm: farm,
       sync: _sync,
-      onFields: () => _go(_Place.fields),
       onJournal: () => _go(_Place.journal),
     ),
   };
@@ -187,8 +235,7 @@ class _ShellState extends State<_Shell> {
       final farm = widget.farm;
       final wide = MediaQuery.sizeOf(context).width >= 800;
       // prices stay hidden from accounts without them
-      if ((_place == _Place.stock || _place == _Place.money) &&
-          !farm.seesMoney) {
+      if (_place == _Place.stock && !farm.seesMoney) {
         _place = _Place.start;
       }
       final body = Column(
@@ -208,49 +255,45 @@ class _ShellState extends State<_Shell> {
               child: const Icon(Icons.add, size: 32),
             )
           : null;
+      // the map and the journal are parts of a place of the menu
+      final chosen = switch (_place) {
+        _Place.map => _Place.fields,
+        _Place.journal => _Place.more,
+        final p => p,
+      };
+      final places = [
+        for (final p in _menu)
+          if (farm.seesMoney || p != _Place.stock) p,
+      ];
       final Widget scaffold;
       if (wide) {
-        // fields, the journal and the map are parts of a place of the menu
-        final chosen = switch (_place) {
-          _Place.map => _Place.fields,
-          _Place.journal => _Place.more,
-          final p => p,
-        };
         scaffold = Scaffold(
           body: Row(
             children: [
               SizedBox(
                 width: 210,
-                child: ListView(
-                  padding: const EdgeInsets.all(14),
-                  children: [
-                    for (final p in _side)
-                      if (farm.seesMoney ||
-                          p != _Place.stock && p != _Place.money)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: OutlinedButton.icon(
-                            onPressed: () => _go(p),
-                            icon: p == _Place.more
-                                ? const Icon(Icons.settings_outlined, size: 28)
-                                : _icon(p),
-                            label: Text(
-                              p == _Place.more ? t('nav.settings') : _label(p),
-                              maxLines: 1,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              alignment: Alignment.centerLeft,
-                              minimumSize: const Size.fromHeight(60),
-                              backgroundColor: chosen == p
-                                  ? colors.primary
-                                  : null,
-                              foregroundColor: chosen == p
-                                  ? colors.onPrimary
-                                  : null,
-                            ),
+                child: TourMark(
+                  'nav',
+                  child: ListView(
+                    padding: const EdgeInsets.all(14),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(6, 4, 0, 14),
+                        child: Text(
+                          'Miedza',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                  ],
+                      ),
+                      for (final p in places)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _entry(p, chosen, side: true),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const VerticalDivider(width: 1),
@@ -260,53 +303,27 @@ class _ShellState extends State<_Shell> {
           floatingActionButton: add,
         );
       } else {
-        final Widget bar;
-        if (_place == _Place.start) {
-          bar = Row(
-            children: [
-              for (final p in [
-                _Place.barn,
-                if (farm.seesMoney) _Place.stock,
-                _Place.more,
-              ]) ...[
-                if (p != _Place.barn) const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _go(p),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(64),
-                      padding: const EdgeInsets.all(4),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _icon(p),
-                        Text(
-                          _label(p),
-                          maxLines: 1,
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          );
-        } else {
-          bar = OutlinedButton.icon(
-            onPressed: _back,
-            icon: const Icon(Icons.arrow_back),
-            label: Text(t('nav.back')),
-          );
-        }
         scaffold = Scaffold(
           body: body,
           floatingActionButton: add,
           bottomNavigationBar: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-              child: bar,
+            child: TourMark(
+              'nav',
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainer,
+                  border: Border(
+                    top: BorderSide(color: colors.outlineVariant, width: 2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    for (final p in places)
+                      Expanded(child: _entry(p, chosen, side: false)),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -323,4 +340,4 @@ class _ShellState extends State<_Shell> {
 }
 
 /// The places of the app.
-enum _Place { start, fields, barn, stock, journal, map, money, due, more }
+enum _Place { start, fields, barn, stock, journal, map, more }

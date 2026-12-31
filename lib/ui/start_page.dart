@@ -15,6 +15,7 @@ import 'parcel_form.dart';
 import 'today_card.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
+import 'kit.dart';
 
 /// "Co dziś robisz?": what waits today and the main works around the button
 /// that takes a spoken sentence.
@@ -53,53 +54,69 @@ class StartPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            t('start.title'),
-                            style: const TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  t('start.title'),
+                                  style: const TextStyle(
+                                    fontSize: 30,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const TourButton('start'),
+                            ],
                           ),
                           const SizedBox(height: 10),
-                          _Rise(child: _Today(farm: farm)),
+                          _Rise(
+                            child: TourMark(
+                              'start.today',
+                              child: _Today(farm: farm),
+                            ),
+                          ),
                           const Spacer(),
                           const SizedBox(height: 12),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: SizedBox(
-                              width: 362,
-                              height: 296,
-                              child: Stack(
-                                children: [
-                                  for (final (icon, label, value, at) in _wheel)
-                                    if (mayEnter(farm, value))
+                          TourMark(
+                            'start.wheel',
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: SizedBox(
+                                width: 362,
+                                height: 296,
+                                child: Stack(
+                                  children: [
+                                    for (final (icon, label, value, at)
+                                        in _wheel)
+                                      if (mayEnter(farm, value))
+                                        Positioned(
+                                          left: at.dx,
+                                          top: at.dy,
+                                          child: _Circle(
+                                            size: 100,
+                                            icon: icon,
+                                            label: t(label),
+                                            onTap: () =>
+                                                openEntry(context, farm, value),
+                                          ),
+                                        ),
+                                    if (say)
                                       Positioned(
-                                        left: at.dx,
-                                        top: at.dy,
-                                        child: _Circle(
-                                          size: 100,
-                                          icon: icon,
-                                          label: t(label),
-                                          onTap: () =>
-                                              openEntry(context, farm, value),
+                                        left: 103,
+                                        top: 140,
+                                        child: _Pulse(
+                                          color: colors.primary,
+                                          child: _Circle(
+                                            size: 156,
+                                            icon: 'mic',
+                                            label: t('start.say'),
+                                            main: true,
+                                            onTap: () => _say(context),
+                                          ),
                                         ),
                                       ),
-                                  if (say)
-                                    Positioned(
-                                      left: 103,
-                                      top: 140,
-                                      child: _Pulse(
-                                        color: colors.primary,
-                                        child: _Circle(
-                                          size: 156,
-                                          icon: 'mic',
-                                          label: t('start.say'),
-                                          main: true,
-                                          onTap: () => _say(context),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -141,112 +158,132 @@ class StartPage extends StatelessWidget {
   }
 
   /// The layout of a wide screen: what waits, big buttons and the fields.
-  Widget _beside(BuildContext context, bool say, Widget narrow) =>
-      LayoutBuilder(
-        builder: (context, size) {
-          if (size.maxWidth < 900) return narrow;
-          const title = TextStyle(fontSize: 30, fontWeight: FontWeight.w800);
-          final works = [
-            for (final (icon, label, value, _) in _wheel)
-              if (mayEnter(farm, value)) (icon, label, value),
-            if (mayEnter(farm, 'paper')) ('receipt', 'start.paper', 'paper'),
-          ];
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 440,
-                child: ListView(
-                  padding: const EdgeInsets.all(18),
+  Widget _beside(
+    BuildContext context,
+    bool say,
+    Widget narrow,
+  ) => LayoutBuilder(
+    builder: (context, size) {
+      if (size.maxWidth < 900) return narrow;
+      const title = TextStyle(fontSize: 30, fontWeight: FontWeight.w800);
+      final works = [
+        for (final (icon, label, value, _) in _wheel)
+          if (mayEnter(farm, value)) (icon, label, value),
+        if (mayEnter(farm, 'paper')) ('receipt', 'start.paper', 'paper'),
+      ];
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 440,
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                Row(
                   children: [
-                    Text(t('start.title'), style: title),
-                    const SizedBox(height: 8),
-                    _Today(farm: farm, cards: true),
-                    for (var i = 0; i < works.length; i += 2) ...[
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          for (var j = i; j < i + 2; j++) ...[
-                            if (j > i) const SizedBox(width: 8),
-                            Expanded(
-                              child: j >= works.length
-                                  ? const SizedBox()
-                                  : OutlinedButton.icon(
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size.fromHeight(64),
-                                      ),
-                                      onPressed: () =>
-                                          openEntry(context, farm, works[j].$3),
-                                      icon: FarmIcon(works[j].$1, size: 28),
-                                      label: Text(t(works[j].$2)),
-                                    ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                    if (say) ...[
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(64),
-                        ),
-                        onPressed: () => _say(context),
-                        icon: const FarmIcon('mic', size: 30),
-                        label: Text(t('start.say_long')),
-                      ),
-                    ],
+                    Expanded(child: Text(t('start.title'), style: title)),
+                    const TourButton('start'),
                   ],
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 18, 18, 18),
-                  child: !FieldMap.possible(farm)
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 8),
+                TourMark('start.today', child: _Today(farm: farm, cards: true)),
+                TourMark(
+                  'start.wheel',
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < works.length; i += 2) ...[
+                        const SizedBox(height: 8),
+                        Row(
                           children: [
-                            Text(t('fields.title'), style: title),
-                            const SizedBox(height: 8),
-                            Text(t('start.draw')),
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) => MapPage(farm: farm),
-                                ),
+                            for (var j = i; j < i + 2; j++) ...[
+                              if (j > i) const SizedBox(width: 8),
+                              Expanded(
+                                child: j >= works.length
+                                    ? const SizedBox()
+                                    : OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size.fromHeight(
+                                            64,
+                                          ),
+                                        ),
+                                        onPressed: () => openEntry(
+                                          context,
+                                          farm,
+                                          works[j].$3,
+                                        ),
+                                        icon: FarmIcon(works[j].$1, size: 28),
+                                        label: Text(t(works[j].$2)),
+                                      ),
                               ),
-                              icon: const FarmIcon('map', size: 26),
-                              label: Text(t('map.title')),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(t('fields.title'), style: title),
-                            const SizedBox(height: 8),
-                            Expanded(
-                              child: FieldMap(
-                                farm: farm,
-                                height: double.infinity,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => MapPage(farm: farm),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            ],
                           ],
                         ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+                if (say) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(64),
+                    ),
+                    onPressed: () => _say(context),
+                    icon: const FarmIcon('mic', size: 30),
+                    label: Text(t('start.say_long')),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 18, 18, 18),
+              child: !FieldMap.possible(farm)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t('fields.title'), style: title),
+                        const SizedBox(height: 8),
+                        Text(t('start.draw')),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => MapPage(farm: farm),
+                            ),
+                          ),
+                          icon: const FarmIcon('map', size: 26),
+                          label: Text(t('map.title')),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(t('fields.title'), style: title),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: FieldMap(
+                            farm: farm,
+                            height: double.infinity,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => MapPage(farm: farm),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
       );
+    },
+  );
 
   Future<void> _say(BuildContext context) async {
     final said = await showModalBottomSheet<(Object, String)>(

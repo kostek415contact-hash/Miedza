@@ -8,7 +8,11 @@ class RotationSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('rotation.settings'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('rotation.settings')),
+    ),
     body: PageBody(children: _settings(context)),
   );
 
@@ -147,7 +151,11 @@ class RotationFieldPage extends StatelessWidget {
           if (c.areaOn(parcel.id) > 0 && c.season <= farm.season) c,
       ]..sort((a, b) => b.season.compareTo(a.season));
       return Scaffold(
-        appBar: AppBar(title: Text(parcel.number)),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(parcel.number),
+        ),
         body: PageBody(
           children: [
             Text(t('rotation.field.ban')),

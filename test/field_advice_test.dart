@@ -118,7 +118,10 @@ void main() {
 
   test('a sale waits to be paid and game damage to be reported', () {
     final f = farm();
-    expect(f.dueDates.map((d) => d.key), containsAll(['due.buyer', 'due.damage']));
+    expect(
+      f.dueDates.map((d) => d.key),
+      containsAll(['due.buyer', 'due.damage']),
+    );
     f.setDone('paid-s', true);
     f.setDone('damage-d', true);
     final keys = f.dueDates.map((d) => d.key);

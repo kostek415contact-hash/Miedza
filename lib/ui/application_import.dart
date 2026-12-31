@@ -22,6 +22,7 @@ import 'application_summary.dart';
 import 'outline_page.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 /// Picks the GML of the application and shows what it holds before anything
 /// is saved.
@@ -420,7 +421,11 @@ class _ApplicationImportPageState extends State<ApplicationImportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('import.title'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('import.title')),
+    ),
     body: PageBody(
       children: [
         Text(t('import.intro', {'season': farm.season})),

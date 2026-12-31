@@ -5,6 +5,7 @@ import '../data/notifier.dart';
 import '../l10n/strings.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'kit.dart';
 
 class NotifyPage extends StatelessWidget {
   const NotifyPage({super.key, required this.farm, this.sink});
@@ -44,7 +45,10 @@ class NotifyPage extends StatelessWidget {
             onChanged: change,
           );
       return Scaffold(
-        appBar: AppBar(title: Text(t('notify.title'))),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('notify.title')),
+        ),
         bottomNavigationBar: Navigator.canPop(context)
             ? const FormFooter()
             : null,
@@ -106,7 +110,7 @@ class NotifyPage extends StatelessWidget {
                 child: Text(t('notify.test')),
               ),
             gap,
-            Text(t('notify.note')),
+            Explain(children: [Text(t('notify.note'))]),
           ],
         ),
       );

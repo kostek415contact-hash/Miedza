@@ -16,6 +16,7 @@ import 'parcel_balance.dart';
 import 'photo_pages.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
+import 'stage.dart';
 
 /// One colour for each plant, clear over the photo and over a plain ground.
 const _cropColours = [
@@ -368,7 +369,11 @@ class _MapPageState extends State<MapPage> {
         byClass[s.name] = (byClass[s.name] ?? 0) + s.area;
       }
       return Scaffold(
-        appBar: AppBar(title: Text(t('map.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('map.title')),
+        ),
         // no scroll view: it would take the gestures of the map
         body: Column(
           children: [

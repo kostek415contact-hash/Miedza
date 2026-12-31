@@ -8,6 +8,8 @@ import '../l10n/strings.dart';
 import 'farm_icons.dart';
 import 'herd_plan.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 /// The owners of the herds which stand in the same buildings.
 class OwnersPage extends StatelessWidget {
@@ -72,10 +74,14 @@ class OwnersPage extends StatelessWidget {
         heads[a.owner] = (heads[a.owner] ?? 0) + a.count;
       }
       return Scaffold(
-        appBar: AppBar(title: Text(t('owner.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('owner.title')),
+        ),
         body: PageBody(
           children: [
-            Text(t('owner.about')),
+            Explain(children: [Text(t('owner.about'))]),
             gap,
             Card(
               child: ListTile(
@@ -190,7 +196,11 @@ class _MovesState extends State<MovesPage> {
       ];
       final building = fitting.where((b) => b.id == _building).firstOrNull;
       return Scaffold(
-        appBar: AppBar(title: Text(t('moves.title'))),
+        bottomNavigationBar: const FormFooter(),
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(t('moves.title')),
+        ),
         body: PageBody(
           children: [
             if (planned.isEmpty) Text(t('moves.none')),

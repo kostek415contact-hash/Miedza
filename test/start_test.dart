@@ -52,18 +52,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tap('Obora');
-    await tap('Wróć');
     await tap('Magazyn');
-    await tap('Wróć');
     await tap('Więcej');
-    await tap('Pola i płodozmian');
     await tap('Pola');
     expect(find.text('Dodaj działkę'), findsOneWidget);
     // the system button goes the same way as ours
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Pola i płodozmian'), findsOneWidget);
-    await tap('Wróć');
+    await tap('Start');
     expect(find.text('Co dziś robisz?'), findsOneWidget);
     expect(tester.takeException(), isNull);
     farm.store.close();

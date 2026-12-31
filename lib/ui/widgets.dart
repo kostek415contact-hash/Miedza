@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/models.dart' show formatDate;
 import '../l10n/strings.dart';
+import 'kit.dart';
 
 export '../domain/models.dart' show formatDate;
 
 /// Scrolling page body with a readable width on wide screens.
 class PageBody extends StatelessWidget {
-  const PageBody({super.key, required this.children});
+  const PageBody({super.key, required this.children, this.maxWidth = 720});
+
+  final double maxWidth;
 
   final List<Widget> children;
 
@@ -20,10 +23,12 @@ class PageBody extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Appear(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
           ),
         ),
       ),

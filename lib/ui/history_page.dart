@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import 'crop_form.dart';
 import 'fields_page.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key, required this.farm});
@@ -19,7 +20,11 @@ class HistoryPage extends StatelessWidget {
         farm.crops.where((c) => c.season == farm.season && c.ended).toList()
           ..sort((a, b) => b.endedOn!.compareTo(a.endedOn!));
     return Scaffold(
-      appBar: AppBar(title: Text(t('history.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('history.title')),
+      ),
       body: PageBody(
         children: [
           SeasonPicker(farm: farm),

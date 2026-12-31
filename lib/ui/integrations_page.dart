@@ -4,6 +4,7 @@ import '../data/agency_crops.dart';
 import '../data/farm.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
 
 /// The outside services the app asks, and the addresses which can be changed.
 class IntegrationsPage extends StatefulWidget {
@@ -44,7 +45,11 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t('integrations.title'))),
+    bottomNavigationBar: const FormFooter(),
+    appBar: AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(t('integrations.title')),
+    ),
     body: PageBody(
       children: [
         Text(

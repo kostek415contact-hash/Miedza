@@ -11,6 +11,8 @@ import '../l10n/strings.dart';
 import 'cut_page.dart';
 import 'parcel_split_pages.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 class ParcelForm extends StatefulWidget {
   const ParcelForm({
@@ -29,7 +31,10 @@ class ParcelForm extends StatefulWidget {
 }
 
 class _ParcelFormState extends State<ParcelForm> {
-  final _form = GlobalKey<FormState>();
+  final _forms = List.generate(3, (_) => GlobalKey<FormState>());
+
+  /// The step shown on a phone while a new parcel is added.
+  var _step = 0;
   late final p = widget.parcel;
   late final List<Parcel> _others = widget.farm.parcels;
   late final _number = TextEditingController(text: p?.number);
@@ -179,7 +184,10 @@ class _ParcelFormState extends State<ParcelForm> {
 
   void _save() {
     _completeId();
-    if (!_form.currentState!.validate()) return;
+    if (firstWrongStep(_forms) case final wrong?) {
+      setState(() => _step = wrong);
+      return;
+    }
     widget.farm.saveParcel(
       Parcel(
         id: p?.id ?? Store.newId(),
@@ -261,155 +269,214 @@ class _ParcelFormState extends State<ParcelForm> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t(p == null ? 'parcel.add' : 'parcel.edit'))),
-    body: Form(
-      key: _form,
-      child: PageBody(
-        children: [
-          _field(
-            _number,
-            'parcel.number',
-            // digits with a slash, as in 123/4
-            keyboard: TextInputType.datetime,
-            check: (v) => v.isEmpty
-                ? t('error.required')
-                : _duplicate()
-                ? t('parcel.duplicate')
-                : null,
-          ),
-          _field(
-            _area,
-            'parcel.area',
-            keyboard: decimalKeyboard,
-            formatters: decimalInput,
-            check: (v) => parseHectares(v) == null ? t('error.area') : null,
-          ),
-          for (final (controller, label, known) in [
-            (_precinct, 'parcel.precinct', _others.map((x) => x.precinct)),
-            (_commune, 'parcel.commune', _others.map((x) => x.commune)),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: SuggestField(
-                controller: controller,
-                label: t(label),
-                options: suggestions(known),
-                capitalization: TextCapitalization.words,
-              ),
-            ),
-          _field(
-            _arable,
-            'parcel.arable',
-            keyboard: decimalKeyboard,
-            formatters: decimalInput,
-          ),
-          _field(
-            _cadastral,
-            'parcel.cadastral_id',
-            keyboard: TextInputType.visiblePassword,
-            autocorrect: false,
-            check: _checkId,
-            onChanged: (v) {
-              final number = numberFromCadastralId(v);
-              if (number != null && _number.text.trim().isEmpty) {
-                _number.text = number;
-              }
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: OutlinedButton(
-              onPressed: _loading ? null : _fetch,
-              child: Text(t(_loading ? 'uldk.loading' : 'uldk.fetch')),
-            ),
-          ),
-          _field(
-            _soil,
-            'parcel.soil',
-            autocorrect: false,
-            capitalization: TextCapitalization.none,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: OutlinedButton(
-              onPressed: _loading ? null : _fetchSoil,
-              child: Text(t(_loading ? 'uldk.loading' : 'soil_class.fetch')),
-            ),
-          ),
-          _field(
-            _name,
-            'parcel.name',
-            capitalization: TextCapitalization.sentences,
-          ),
-          DropdownButtonFormField<NearWater>(
-            initialValue: _water,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: t('parcel.water')),
-            items: [
-              for (final w in NearWater.values)
-                DropdownMenuItem(
-                  value: w,
-                  child: Text(t('parcel.water.${w.name}')),
-                ),
-            ],
-            onChanged: (v) => _water = v!,
-          ),
-          SwitchListTile(
-            title: Text(t('parcel.slope')),
-            value: _slope,
-            onChanged: (v) => setState(() => _slope = v),
-          ),
-          gap,
-          if (widget.farm.can('parcel'))
-            FilledButton(onPressed: _save, child: Text(t('action.save'))),
-          if (p != null) ...[
-            gap,
-            if (widget.farm.can('parcel') && widget.farm.can('crop'))
-              OutlinedButton.icon(
-                icon: const Icon(Icons.call_split),
-                label: Text(t('split.open')),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        SplitParcelPage(farm: widget.farm, parcel: p!),
+  Widget build(BuildContext context) {
+    final stepped = p == null && inSteps(context);
+    final last = !stepped || _step == 2;
+    return PopScope(
+      canPop: !stepped || _step == 0,
+      onPopInvokedWithResult: (done, _) {
+        if (!done) setState(() => _step--);
+      },
+      child: Scaffold(
+        bottomNavigationBar: FormFooter(
+          label: !last
+              ? t('form.next')
+              : widget.farm.can('parcel')
+              ? t('action.save')
+              : null,
+          onBack: stepped && _step > 0 ? () => setState(() => _step--) : null,
+          onPressed: last
+              ? _save
+              : () {
+                  if (_forms[_step].currentState!.validate()) {
+                    setState(() => _step++);
+                  }
+                },
+        ),
+        appBar: AppBar(
+          actions: const [TourButton('parcel')],
+          automaticallyImplyLeading: false,
+          title: Text(t(p == null ? 'parcel.add' : 'parcel.edit')),
+        ),
+        body: PageBody(
+          children: [
+            if (stepped) StepBar(current: _step, count: 3),
+            StepPane(
+              form: _forms[0],
+              visible: !stepped || _step == 0,
+              children: [
+                TourMark(
+                  'parcel.number',
+                  child: _field(
+                    _number,
+                    'parcel.number',
+                    // digits with a slash, as in 123/4
+                    keyboard: TextInputType.datetime,
+                    check: (v) => v.isEmpty
+                        ? t('error.required')
+                        : _duplicate()
+                        ? t('parcel.duplicate')
+                        : null,
                   ),
                 ),
-              ),
-            gap,
-            if (widget.farm.can('parcel') && widget.farm.can('crop'))
-              OutlinedButton.icon(
-                icon: const Icon(Icons.crop),
-                label: Text(t('cut.open')),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CutPage(farm: widget.farm, parcel: p!),
-                  ),
+                _field(
+                  _area,
+                  'parcel.area',
+                  keyboard: decimalKeyboard,
+                  formatters: decimalInput,
+                  check: (v) =>
+                      parseHectares(v) == null ? t('error.area') : null,
                 ),
-              ),
-            if (widget.farm.parcels.length > 1) ...[
-              gap,
-              if (widget.farm.can('parcel') && widget.farm.can('crop'))
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.call_merge),
-                  label: Text(t('merge.open')),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          MergeParcelsPage(farm: widget.farm, parcel: p!),
+                _field(
+                  _cadastral,
+                  'parcel.cadastral_id',
+                  keyboard: TextInputType.visiblePassword,
+                  autocorrect: false,
+                  check: _checkId,
+                  onChanged: (v) {
+                    final number = numberFromCadastralId(v);
+                    if (number != null && _number.text.trim().isEmpty) {
+                      _number.text = number;
+                    }
+                  },
+                ),
+                TourMark(
+                  'parcel.fetch',
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: OutlinedButton(
+                      onPressed: _loading ? null : _fetch,
+                      child: Text(t(_loading ? 'uldk.loading' : 'uldk.fetch')),
                     ),
                   ),
                 ),
-            ],
-            gap,
-            if (widget.farm.mayRemove('parcel'))
-              OutlinedButton(
-                onPressed: _delete,
-                child: Text(t('action.delete')),
-              ),
+              ],
+            ),
+            StepPane(
+              form: _forms[1],
+              visible: !stepped || _step == 1,
+              children: [
+                for (final (controller, label, known) in [
+                  (
+                    _precinct,
+                    'parcel.precinct',
+                    _others.map((x) => x.precinct),
+                  ),
+                  (_commune, 'parcel.commune', _others.map((x) => x.commune)),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SuggestField(
+                      controller: controller,
+                      label: t(label),
+                      options: suggestions(known),
+                      capitalization: TextCapitalization.words,
+                    ),
+                  ),
+                _field(
+                  _arable,
+                  'parcel.arable',
+                  keyboard: decimalKeyboard,
+                  formatters: decimalInput,
+                ),
+              ],
+            ),
+            StepPane(
+              form: _forms[2],
+              visible: !stepped || _step == 2,
+              children: [
+                _field(
+                  _soil,
+                  'parcel.soil',
+                  autocorrect: false,
+                  capitalization: TextCapitalization.none,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: OutlinedButton(
+                    onPressed: _loading ? null : _fetchSoil,
+                    child: Text(
+                      t(_loading ? 'uldk.loading' : 'soil_class.fetch'),
+                    ),
+                  ),
+                ),
+                _field(
+                  _name,
+                  'parcel.name',
+                  capitalization: TextCapitalization.sentences,
+                ),
+                DropdownButtonFormField<NearWater>(
+                  initialValue: _water,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: t('parcel.water')),
+                  items: [
+                    for (final w in NearWater.values)
+                      DropdownMenuItem(
+                        value: w,
+                        child: Text(t('parcel.water.${w.name}')),
+                      ),
+                  ],
+                  onChanged: (v) => _water = v!,
+                ),
+                SwitchListTile(
+                  title: Text(t('parcel.slope')),
+                  value: _slope,
+                  onChanged: (v) => setState(() => _slope = v),
+                ),
+                gap,
+                if (widget.farm.can('parcel'))
+                  FilledButton(onPressed: _save, child: Text(t('action.save'))),
+                if (p != null) ...[
+                  gap,
+                  if (widget.farm.can('parcel') && widget.farm.can('crop'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.call_split),
+                      label: Text(t('split.open')),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              SplitParcelPage(farm: widget.farm, parcel: p!),
+                        ),
+                      ),
+                    ),
+                  gap,
+                  if (widget.farm.can('parcel') && widget.farm.can('crop'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.crop),
+                      label: Text(t('cut.open')),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              CutPage(farm: widget.farm, parcel: p!),
+                        ),
+                      ),
+                    ),
+                  if (widget.farm.parcels.length > 1) ...[
+                    gap,
+                    if (widget.farm.can('parcel') && widget.farm.can('crop'))
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.call_merge),
+                        label: Text(t('merge.open')),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                MergeParcelsPage(farm: widget.farm, parcel: p!),
+                          ),
+                        ),
+                      ),
+                  ],
+                  gap,
+                  if (widget.farm.mayRemove('parcel'))
+                    OutlinedButton(
+                      onPressed: _delete,
+                      child: Text(t('action.delete')),
+                    ),
+                ],
+              ],
+            ),
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

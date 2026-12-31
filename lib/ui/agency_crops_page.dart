@@ -10,6 +10,8 @@ import '../domain/shapes.dart';
 import '../domain/models.dart';
 import '../l10n/strings.dart';
 import 'widgets.dart';
+import 'stage.dart';
+import 'kit.dart';
 
 /// The crop of the farm which a declared one is the same as: of the season, a
 /// main crop, sharing a parcel, of the same plant.
@@ -197,10 +199,14 @@ class _AgencyCropsPageState extends State<AgencyCropsPage> {
     final found = _found;
     final without = farm.parcels.where((p) => p.outline.isEmpty).length;
     return Scaffold(
-      appBar: AppBar(title: Text(t('agency.title'))),
+      bottomNavigationBar: const FormFooter(),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('agency.title')),
+      ),
       body: PageBody(
         children: [
-          Text(t('agency.info')),
+          Explain(children: [Text(t('agency.info'))]),
           if (without > 0)
             Text(
               t('agency.no_outline', {'count': without}),
