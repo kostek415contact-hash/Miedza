@@ -21,6 +21,9 @@ void _addLicenses() {
       'Barlow',
     ], await rootBundle.loadString('assets/barlow/OFL.txt'));
     yield LicenseEntryWithLineBreaks([
+      'llama.cpp',
+    ], await rootBundle.loadString('assets/llama/LICENSE'));
+    yield LicenseEntryWithLineBreaks([
       'Miedza',
     ], await rootBundle.loadString('LICENSE'));
   });

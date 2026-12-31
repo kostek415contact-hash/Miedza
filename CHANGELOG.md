@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.81.0
+
+- Dłuższa wypowiedź („wczoraj zaorałem…, a dziś opryskałem…”) daje osobne wpisy do sprawdzenia i zapisania (z modelem AI).
+- Model AI działa też w telefonie (Android, 64-bit, Android 9 lub nowszy): silnik llama.cpp jest w aplikacji, model Bielik 1,5B pobiera się w Asystencie.
+- „Co to za choroba?”: podpowiedź ze zdjęcia (model Qwen3-VL 2B, pobierany osobno). Funkcja próbna – często się myli.
+
 ## 0.80.2
 
 - Asystent sam szuka llama-server: w PATH i w typowych folderach (llama.cpp i .unsloth w katalogu domowym, ~/.local/bin), i pokazuje, który znalazł.

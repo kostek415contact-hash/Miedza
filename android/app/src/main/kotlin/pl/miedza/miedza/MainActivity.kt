@@ -20,6 +20,14 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "miedza/ai")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "libraries") {
+                    result.success(applicationInfo.nativeLibraryDir)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "miedza/widget")
             .setMethodCallHandler { call, result ->
                 if (call.method == "update") {

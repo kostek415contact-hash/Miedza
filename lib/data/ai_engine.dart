@@ -8,23 +8,44 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/assistant.dart';
 
-/// A model to choose. Bielik speaks Polish (Apache 2.0).
-enum AiModel {
-  small('Bielik-1.5B-v3.0-Instruct-Q4_K_M.gguf', 'Bielik-1.5B', 973),
-  large('Bielik-4.5B-v3.0-Instruct-Q4_K_M.gguf', 'Bielik-4.5B', 2880);
+const _hub = 'https://huggingface.co';
 
-  const AiModel(this.file, this.base, this.megabytes);
-  final String file, base;
+/// A model to choose: Bielik speaks Polish, Qwen3-VL also sees pictures
+/// (both Apache 2.0).
+enum AiModel {
+  small(
+    '$_hub/second-state/Bielik-1.5B-v3.0-Instruct-GGUF/resolve/main',
+    'Bielik-1.5B-v3.0-Instruct-Q4_K_M.gguf',
+    973,
+  ),
+  large(
+    '$_hub/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main',
+    'Bielik-4.5B-v3.0-Instruct-Q4_K_M.gguf',
+    2880,
+  ),
+  vision(
+    '$_hub/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main',
+    'Qwen3VL-2B-Instruct-Q4_K_M.gguf',
+    1560,
+    eyes: 'mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf',
+  );
+
+  const AiModel(this.base, this.file, this.megabytes, {this.eyes});
+  final String base, file;
+
+  /// Of all its files together.
   final int megabytes;
 
-  Uri get url => Uri.parse(
-    'https://huggingface.co/second-state/$base-v3.0-Instruct-GGUF/resolve/main/$file',
-  );
+  /// The part which reads pictures.
+  final String? eyes;
+
+  List<String> get files => [file, ?eyes];
 }
 
 /// The server files of a release which fit this system.
@@ -149,8 +170,9 @@ class AiEngine {
   AiEngine._();
   static final instance = AiEngine._();
 
-  /// The phone needs the engine built into the app, which is not done yet.
-  bool get supported => Platform.isLinux || Platform.isWindows;
+  bool get phone => Platform.isAndroid;
+
+  bool get supported => Platform.isLinux || Platform.isWindows || phone;
 
   Process? _server;
   AiModel? _running;
@@ -168,8 +190,26 @@ class AiEngine {
   Future<File> modelFile(AiModel model) async =>
       File(p.join((await folder).path, model.file));
 
-  Future<bool> hasModel(AiModel model, {String file = ''}) async =>
-      (file.isEmpty ? await modelFile(model) : File(file)).exists();
+  /// Whether all files are there. [file] is the user's own model, which takes
+  /// the place of a text one.
+  Future<bool> hasModel(AiModel model, {String file = ''}) async {
+    if (file.isNotEmpty && model.eyes == null) return File(file).exists();
+    final dir = (await folder).path;
+    for (final name in model.files) {
+      if (!await File(p.join(dir, name)).exists()) return false;
+    }
+    return true;
+  }
+
+  /// Where Android unpacks the programs the APK holds.
+  Future<String?> get _packed async {
+    try {
+      return await const MethodChannel('miedza/ai')
+          .invokeMethod<String>('libraries');
+    } on Object {
+      return null;
+    }
+  }
 
   String get _binaryName =>
       Platform.isWindows ? 'llama-server.exe' : 'llama-server';
@@ -177,6 +217,13 @@ class AiEngine {
   /// The server to start: the one the user pointed to, else the fetched one,
   /// else one installed in the system.
   Future<String?> serverPath(String own) async {
+    if (phone) {
+      // a phone runs only what came inside the app
+      final dir = await _packed;
+      if (dir == null) return null;
+      final file = File(p.join(dir, 'libllama_server.so'));
+      return await file.exists() ? file.path : null;
+    }
     if (own.isNotEmpty) return await File(own).exists() ? own : null;
     final dir = Directory(p.join((await folder).path, 'engine'));
     if (await dir.exists()) {
@@ -195,12 +242,16 @@ class AiEngine {
   }
 
   Future<void> downloadModel(AiModel model, [Received? onBytes]) async {
-    final file = await modelFile(model);
-    await fetchFile(model.url, file, onBytes);
-    final head = await file.openRead(0, 4).first;
-    if (ascii.decode(head, allowInvalid: true) != 'GGUF') {
-      await file.delete();
-      throw const FormatException('gguf');
+    final dir = (await folder).path;
+    for (final name in model.files) {
+      final file = File(p.join(dir, name));
+      if (await file.exists()) continue;
+      await fetchFile(Uri.parse('${model.base}/$name'), file, onBytes);
+      final head = await file.openRead(0, 4).first;
+      if (ascii.decode(head, allowInvalid: true) != 'GGUF') {
+        await file.delete();
+        throw const FormatException('gguf');
+      }
     }
   }
 
@@ -258,9 +309,12 @@ class AiEngine {
 
   Future<void> delete(AiModel model) async {
     stop();
-    final file = await modelFile(model);
-    for (final f in [file, File('${file.path}.part')]) {
-      if (await f.exists()) await f.delete();
+    final dir = (await folder).path;
+    for (final name in model.files) {
+      for (final file in [name, '$name.part']) {
+        final f = File(p.join(dir, file));
+        if (await f.exists()) await f.delete();
+      }
     }
   }
 
@@ -280,23 +334,35 @@ class AiEngine {
     await free.close();
     final random = Random.secure();
     _key = base64Url.encode(List.generate(24, (_) => random.nextInt(256)));
+    final dir = (await folder).path;
+    final eyes = model.eyes;
     final server = await Process.start(
       binary,
       [
         '-m',
-        file.isEmpty ? (await modelFile(model)).path : file,
+        file.isEmpty || eyes != null ? p.join(dir, model.file) : file,
+        if (eyes != null) ...[
+          '--mmproj',
+          p.join(dir, eyes),
+          '--image-max-tokens',
+          '1024',
+        ],
         '--host',
         '127.0.0.1',
         '--port',
         '$_port',
         '-c',
-        '4096',
+        phone ? '3072' : '4096',
+        // one conversation gets the whole context
+        '-np',
+        '1',
+        if (phone) ...['-t', '4'],
         if (graphics) ...['-ngl', '99'],
       ],
       // the key is not put where other programs could read it from the list
       environment: {
         'LLAMA_API_KEY': _key,
-        if (Platform.isLinux)
+        if (!Platform.isWindows)
           'LD_LIBRARY_PATH': [
             p.dirname(binary),
             ?Platform.environment['LD_LIBRARY_PATH'],
@@ -341,7 +407,33 @@ class AiEngine {
   }
 
   /// The answer to [question], word by word.
-  Stream<String> ask(String facts, String question) async* {
+  Stream<String> ask(String facts, String question) =>
+      _chat(assistantPrompt(facts), question, phone ? 300 : 500);
+
+  /// What the picture model says about [picture].
+  Stream<String> look(List<int> picture, String question) => _chat(
+    picturePrompt,
+    [
+      {
+        'type': 'image_url',
+        'image_url': {'url': 'data:image/jpeg;base64,${base64Encode(picture)}'},
+      },
+      {'type': 'text', 'text': question},
+    ],
+    phone ? 250 : 400,
+  );
+
+  /// The entries a longer sentence holds, as the model reads them: JSON which
+  /// the caller checks against the sentence.
+  Future<String> entries(String instruction, String sentence) =>
+      _chat(instruction, sentence, 400, schema: entriesSchema).join();
+
+  Stream<String> _chat(
+    String system,
+    Object content,
+    int tokens, {
+    Map<String, Object>? schema,
+  }) async* {
     _idle?.cancel();
     final client = HttpClient()..findProxy = (_) => 'DIRECT';
     try {
@@ -353,12 +445,14 @@ class AiEngine {
       final body = utf8.encode(
         jsonEncode({
           'messages': [
-            {'role': 'system', 'content': assistantPrompt(facts)},
-            {'role': 'user', 'content': question},
+            {'role': 'system', 'content': system},
+            {'role': 'user', 'content': content},
           ],
           'stream': true,
-          'temperature': 0.2,
-          'max_tokens': 500,
+          'temperature': schema == null ? 0.2 : 0,
+          'max_tokens': tokens,
+          if (schema != null)
+            'response_format': {'type': 'json_object', 'schema': schema},
         }),
       );
       request.contentLength = body.length;
@@ -374,7 +468,7 @@ class AiEngine {
     } finally {
       client.close(force: true);
       // the memory is given back after a while without questions
-      _idle = Timer(const Duration(minutes: 10), stop);
+      _idle = Timer(Duration(minutes: phone ? 3 : 10), stop);
     }
   }
 

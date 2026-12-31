@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/register_asset.dart';
 import '../data/store.dart';
 import '../domain/command.dart';
 import '../domain/fertiliser_catalog.dart';
@@ -12,6 +13,7 @@ import '../l10n/strings.dart';
 import 'end_crop_page.dart';
 import 'fertilisation_form.dart';
 import 'hint_boxes.dart';
+import 'said.dart';
 import 'stage.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
@@ -27,7 +29,15 @@ class HeardPage extends StatefulWidget {
     required this.farm,
     required this.choice,
     required this.sentence,
+    this.cropId,
+    this.date,
+    this.amount,
+    this.product,
   });
+
+  /// Read beforehand, in place of what the sentence alone would give.
+  final String? cropId, amount, product;
+  final DateTime? date;
 
   final Farm farm;
 
@@ -47,25 +57,19 @@ class _HeardPageState extends State<HeardPage> {
       if (c.season == farm.season && !c.ended) c,
   ];
   late String? _cropId = () {
+    if (_crops.any((c) => c.id == widget.cropId)) return widget.cropId;
     final named = mentioned(widget.sentence, _crops, (c) => c.name);
     if (named.length == 1) return named.single.id;
     return _crops.length == 1 ? _crops.single.id : null;
   }();
   late DateTime _date =
-      dayOf(widget.sentence, farm.today, {
-        for (final (days, key) in [
-          (-2, 'before'),
-          (-1, 'yesterday'),
-          (0, 'today'),
-          (1, 'tomorrow'),
-        ])
-          days: t('say.day.$key').split(','),
-      }) ??
+      widget.date ??
+      dayOf(widget.sentence, farm.today, dayWords()) ??
       farm.today;
   late final _amount = TextEditingController(
-    text: amountOf(widget.sentence, t('say.units').split(',')),
+    text: widget.amount ?? amountOf(widget.sentence, t('say.units').split(',')),
   );
-  late final String? _product = _findProduct();
+  late final String? _product = widget.product ?? _findProduct();
 
   bool get _spray => widget.choice == 'spray';
   bool get _fertiliser => widget.choice == 'fertilisation';
@@ -160,7 +164,13 @@ class _HeardPageState extends State<HeardPage> {
               ? null
               : UsedProduct(
                   name: _product ?? '',
-                  permitNo: last?.permitNo ?? '',
+                  permitNo:
+                      last?.permitNo ??
+                      register.products
+                          .where((p) => p.name == _product)
+                          .firstOrNull
+                          ?.permitNo ??
+                      '',
                   dose: amount.isEmpty ? last?.dose ?? '' : amount,
                   unit: last?.unit ?? 'l/ha',
                   preHarvestDays: last?.preHarvestDays,

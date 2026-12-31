@@ -15,6 +15,13 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    // the AI server is a program among the native libraries: unpack them
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17

@@ -6,8 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/ai_engine.dart';
 import '../data/assistant_facts.dart';
 import '../data/farm.dart';
+import '../domain/assistant.dart';
+import '../domain/field_work.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
+import 'ai_fetch.dart';
+import 'heard_page.dart';
+import 'photo_hint_page.dart';
+import 'said.dart';
 import 'stage.dart';
 import 'start_page.dart';
 import 'widgets.dart';
@@ -26,7 +32,7 @@ class AssistantPage extends StatefulWidget {
   State<AssistantPage> createState() => _AssistantState();
 }
 
-class _AssistantState extends State<AssistantPage> {
+class _AssistantState extends State<AssistantPage> with AiFetch {
   final _engine = AiEngine.instance;
   final _field = TextEditingController();
   final _talk = <(bool, String)>[];
@@ -39,13 +45,19 @@ class _AssistantState extends State<AssistantPage> {
   /// The server which will be started.
   String? _found;
   bool get _engineThere => _found != null;
-  String? _busy;
-  double? _progress;
+
+  /// Entries the model has prepared, by their place in the talk.
+  final _cards = <int, List<Prepared>>{};
+  final _opened = <Prepared>{};
 
   Farm get farm => widget.farm;
 
+  List<AiModel> get _models => [
+    AiModel.small,
+    if (!_engine.phone) AiModel.large,
+  ];
   AiModel get _model =>
-      AiModel.values.asNameMap()[farm.store.local('ai_model')] ?? AiModel.small;
+      _models.asNameMap()[farm.store.local('ai_model')] ?? AiModel.small;
   bool get _graphics => farm.store.local('ai_gpu') == 'on';
   String get _own => farm.store.local('ai_server');
 
@@ -55,7 +67,7 @@ class _AssistantState extends State<AssistantPage> {
   @override
   void initState() {
     super.initState();
-    _look();
+    look();
   }
 
   @override
@@ -65,8 +77,12 @@ class _AssistantState extends State<AssistantPage> {
     super.dispose();
   }
 
+  @override
+  void report(String text) => _say(false, text);
+
   /// What is already on the disk.
-  Future<void> _look() async {
+  @override
+  Future<void> look() async {
     if (!_engine.supported) return;
     try {
       final has = {
@@ -89,7 +105,7 @@ class _AssistantState extends State<AssistantPage> {
     farm.store.setLocal(key, value);
     _engine.stop();
     setState(() {});
-    _look();
+    look();
   }
 
   void _say(bool mine, String text) => setState(() => _talk.add((mine, text)));
@@ -99,33 +115,39 @@ class _AssistantState extends State<AssistantPage> {
     _say(false, lines.isEmpty ? t('assistant.nothing') : lines.join('\n'));
   }
 
+  bool get _ready => _has.contains(_model) && _engineThere;
+
   Future<void> _send() async {
     final text = _field.text.trim();
-    if (text.isEmpty || _busy != null) return;
+    if (text.isEmpty || busy != null) return;
     _field.clear();
-    // a sentence about work done is prepared as an entry, to be confirmed
+    final question = text.endsWith('?');
     final choice = spokenEntry(text);
-    if (choice != null && !text.endsWith('?') && mayEnter(farm, choice)) {
+    // a longer account of work is cut into entries by the model
+    final long = text.split(RegExp(r'\s+')).length >= 8;
+    final tried = !question && _ready && long;
+    if (tried && await _prepare(text)) return;
+    if (!mounted) return;
+    // a sentence about work done is prepared as an entry, to be confirmed
+    if (choice != null && !question && mayEnter(farm, choice)) {
       return openSpoken(context, farm, choice, text);
     }
-    _say(true, text);
-    if (!_engine.supported || !_has.contains(_model) || !_engineThere) {
-      _say(
-        false,
-        t(_engine.supported ? 'assistant.need_model' : 'assistant.phone'),
-      );
+    if (!tried) _say(true, text);
+    if (!_engine.supported || !_ready) {
+      _say(false, t('assistant.need_model'));
       return;
     }
-    setState(() => _busy = t('assistant.starting'));
-    try {
-      await _engine.start(_model, own: _own, file: _file, graphics: _graphics);
-      if (!mounted) return;
-      setState(() => _busy = t('assistant.thinking'));
+    await _withModel(() async {
       _say(false, '');
       _generated.add(_talk.length - 1);
       final done = Completer<void>();
       _answer = _engine
-          .ask(farmFacts(farm), text)
+          .ask(
+            _engine.phone
+                ? trimFacts(farmFacts(farm).split('\n'), limit: 2500)
+                : farmFacts(farm),
+            text,
+          )
           .listen(
             (words) => setState(() {
               final (mine, so) = _talk.last;
@@ -135,38 +157,75 @@ class _AssistantState extends State<AssistantPage> {
             onError: done.completeError,
           );
       await done.future;
-    } on Object catch (e) {
-      if (mounted) _say(false, t('assistant.failed', {'error': e}));
-    }
-    if (mounted) setState(() => _busy = null);
+    });
   }
 
-  Future<void> _fetch(
-    String label,
-    Future<void> Function(Received onBytes) run,
-  ) async {
-    setState(() {
-      _busy = label;
-      _progress = null;
-    });
-    var shown = -1;
+  /// Starts the model and runs [work] with it; errors are said in the talk.
+  Future<void> _withModel(Future<void> Function() work) async {
+    setState(() => busy = t('assistant.starting'));
+    await keepAwake(true);
     try {
-      await run((got, total) {
-        final percent = total == null ? got >> 20 : got * 100 ~/ total;
-        if (percent == shown || !mounted) return;
-        shown = percent;
-        setState(() => _progress = total == null ? null : got / total);
-      });
+      await _engine.start(_model, own: _own, file: _file, graphics: _graphics);
+      if (!mounted) return;
+      setState(() => busy = t('assistant.thinking'));
+      await work();
     } on Object catch (e) {
       if (mounted) _say(false, t('assistant.failed', {'error': e}));
     }
-    if (!mounted) return;
-    setState(() {
-      _busy = null;
-      _progress = null;
-    });
-    await _look();
+    await keepAwake(false);
+    if (mounted) setState(() => busy = null);
   }
+
+  /// True when the model found entries to check in [text].
+  Future<bool> _prepare(String text) async {
+    _say(true, text);
+    var found = <Prepared>[];
+    await _withModel(() async {
+      final answer = await _engine.entries(
+        entriesPrompt({for (final c in growing(farm)) c.name}),
+        text,
+      );
+      found = [
+        for (final p in prepare(farm, readEntries(answer, text), text))
+          if (mayEnter(farm, p.choice)) p,
+      ];
+    });
+    if (!mounted || found.isEmpty) return false;
+    _say(false, t('assistant.prepared'));
+    setState(() => _cards[_talk.length - 1] = found);
+    return true;
+  }
+
+  Future<void> _check(int place, Prepared entry) async {
+    setState(() => _opened.add(entry));
+    if (growing(farm).isEmpty) return openEntry(context, farm, entry.choice);
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => HeardPage(
+          farm: farm,
+          choice: entry.choice,
+          sentence: entry.sentence,
+          cropId: entry.cropId,
+          date: entry.date,
+          amount: entry.amount,
+          product: entry.product,
+        ),
+      ),
+    );
+  }
+
+  String _label(Prepared p) => [
+    switch (p.choice) {
+      final WorkKind k => t('work.kind.${k.name}'),
+      _ => t('work.${p.choice}'),
+    },
+    ?farm.crops.where((c) => c.id == p.cropId).firstOrNull?.name,
+    if (p.date != null) formatDate(p.date!),
+    if (p.amount?.isNotEmpty ?? false)
+      t('assistant.card.dose', {'n': p.amount!}),
+    ?p.product,
+  ].join(' · ');
 
   Future<void> _pickServer() async {
     final picked = await FilePicker.pickFile();
@@ -181,105 +240,86 @@ class _AssistantState extends State<AssistantPage> {
   }
 
   List<Widget> _setup() {
-    final gb = (_model.megabytes / 1000)
-        .toStringAsFixed(1)
-        .replaceAll('.', ',');
+    final computer = !_engine.phone;
     return [
-      Text(t('assistant.setup.what')),
+      Text(t(computer ? 'assistant.setup.what' : 'assistant.setup.phone')),
       Wrap(
         spacing: 6,
         children: [
-          for (final m in AiModel.values)
+          for (final m in _models)
             ChoiceChip(
               label: Text(t('assistant.model.${m.name}')),
               selected: m == _model,
-              onSelected: _busy != null
-                  ? null
-                  : (_) => _set('ai_model', m.name),
+              onSelected: busy != null ? null : (_) => _set('ai_model', m.name),
             ),
         ],
       ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(t('assistant.gpu')),
-        subtitle: Text(t('assistant.gpu.hint')),
-        value: _graphics,
-        onChanged: _busy != null
-            ? null
-            : (v) => _set('ai_gpu', v ? 'on' : 'off'),
-      ),
-      if (_own.isEmpty && _found != null)
-        Text(t('assistant.engine.found', {'path': _found!})),
-      if (_own.isEmpty)
-        OutlinedButton.icon(
-          icon: Icon(_engineThere ? Icons.check : Icons.download),
-          label: Text(
-            t(_engineThere ? 'assistant.engine.again' : 'assistant.engine.get'),
+      if (!_engineThere && !computer) Text(t('assistant.no_engine')),
+      if (computer) ...[
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(t('assistant.gpu')),
+          subtitle: Text(t('assistant.gpu.hint')),
+          value: _graphics,
+          onChanged: busy != null
+              ? null
+              : (v) => _set('ai_gpu', v ? 'on' : 'off'),
+        ),
+        if (_own.isEmpty && _found != null)
+          Text(t('assistant.engine.found', {'path': _found!})),
+        if (_own.isEmpty)
+          OutlinedButton.icon(
+            icon: Icon(_engineThere ? Icons.check : Icons.download),
+            label: Text(
+              t(
+                _engineThere
+                    ? 'assistant.engine.again'
+                    : 'assistant.engine.get',
+              ),
+            ),
+            onPressed: busy != null
+                ? null
+                : () => fetch(
+                    t('assistant.engine.loading'),
+                    (on) => _engine.downloadEngine(
+                      graphics: _graphics,
+                      onBytes: on,
+                    ),
+                  ),
           ),
-          onPressed: _busy != null
+        TextButton(
+          onPressed: busy != null
               ? null
-              : () => _fetch(
-                  t('assistant.engine.loading'),
-                  (on) =>
-                      _engine.downloadEngine(graphics: _graphics, onBytes: on),
-                ),
+              : _own.isEmpty
+              ? _pickServer
+              : () => _set('ai_server', ''),
+          child: Text(
+            _own.isEmpty
+                ? t('assistant.engine.own')
+                : t('assistant.engine.forget', {'path': _own}),
+          ),
         ),
-      TextButton(
-        onPressed: _busy != null
-            ? null
-            : _own.isEmpty
-            ? _pickServer
-            : () => _set('ai_server', ''),
-        child: Text(
-          _own.isEmpty
-              ? t('assistant.engine.own')
-              : t('assistant.engine.forget', {'path': _own}),
+        TextButton(
+          onPressed: busy != null
+              ? null
+              : _file.isEmpty
+              ? _pickModel
+              : () => _set('ai_file', ''),
+          child: Text(
+            _file.isEmpty
+                ? t('assistant.model.own')
+                : t('assistant.model.forget', {'path': _file}),
+          ),
         ),
-      ),
-      TextButton(
-        onPressed: _busy != null
-            ? null
-            : _file.isEmpty
-            ? _pickModel
-            : () => _set('ai_file', ''),
-        child: Text(
-          _file.isEmpty
-              ? t('assistant.model.own')
-              : t('assistant.model.forget', {'path': _file}),
-        ),
-      ),
+      ],
       // the user's own file is never deleted by the app
-      if (_file.isNotEmpty)
-        const SizedBox.shrink()
-      else if (_has.contains(_model))
-        OutlinedButton.icon(
-          icon: const Icon(Icons.delete_outline),
-          label: Text(t('assistant.model.delete', {'size': gb})),
-          onPressed: _busy != null
-              ? null
-              : () async {
-                  await _engine.delete(_model);
-                  await _look();
-                },
-        )
-      else
-        FilledButton.icon(
-          icon: const Icon(Icons.download),
-          label: Text(t('assistant.model.get', {'size': gb})),
-          onPressed: _busy != null
-              ? null
-              : () => _fetch(
-                  t('assistant.model.loading'),
-                  (on) => _engine.downloadModel(_model, on),
-                ),
-        ),
+      if (_file.isEmpty) modelButton(_model, _has.contains(_model)),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ready = _has.contains(_model) && _engineThere;
     return Scaffold(
       bottomNavigationBar: const FormFooter(),
       appBar: AppBar(
@@ -297,12 +337,22 @@ class _AssistantState extends State<AssistantPage> {
                 onPressed: () => _quick('assistant.coming', comingUp(farm)),
               ),
               ActionChip(
+                avatar: const Icon(Icons.local_florist_outlined),
+                label: Text(t('photo_hint.title')),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PhotoHintPage(farm: farm),
+                  ),
+                ),
+              ),
+              ActionChip(
                 label: Text(t('assistant.lacking')),
                 onPressed: () => _quick('assistant.lacking', missing(farm)),
               ),
             ],
           ),
-          for (final (i, (mine, text)) in _talk.indexed)
+          for (final (i, (mine, text)) in _talk.indexed) ...[
             Align(
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
               child: Card(
@@ -325,10 +375,24 @@ class _AssistantState extends State<AssistantPage> {
                 ),
               ),
             ),
-          if (_busy != null) ...[
+            for (final entry in _cards[i] ?? const <Prepared>[])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  icon: Icon(
+                    _opened.contains(entry)
+                        ? Icons.check
+                        : Icons.fact_check_outlined,
+                  ),
+                  label: Text(_label(entry)),
+                  onPressed: () => _check(i, entry),
+                ),
+              ),
+          ],
+          if (busy != null) ...[
             gap,
-            LinearProgressIndicator(value: _progress),
-            Text(_busy!),
+            LinearProgressIndicator(value: progress),
+            Text(busy!),
           ],
           gap,
           TextField(
@@ -348,12 +412,10 @@ class _AssistantState extends State<AssistantPage> {
           ),
           Text(t('assistant.careful'), style: theme.textTheme.bodySmall),
           gap,
-          if (!_engine.supported)
-            Text(t('assistant.phone'))
-          else
+          if (_engine.supported)
             ExpansionTile(
-              key: ValueKey(ready),
-              initiallyExpanded: !ready,
+              key: ValueKey(_ready),
+              initiallyExpanded: !_ready,
               tilePadding: EdgeInsets.zero,
               title: Text(t('assistant.setup')),
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,

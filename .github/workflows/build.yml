@@ -43,6 +43,8 @@ jobs:
             sleep 20
           done
           exit 1
+      - name: AI engine for Android
+        run: sh tools/android_engine.sh
       - run: flutter build apk --release
       - run: flutter build linux --release
       - name: Pack

@@ -20,7 +20,15 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_response(401); self.end_headers(); return
         ask = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         self.send_response(200); self.end_headers()
-        for word in ['Zażółć ', ask['messages'][-1]['content']]:
+        said = ask['messages'][-1]['content']
+        if 'response_format' in ask:
+            words = [json.dumps({'entries': [{'kind': 'mowing', 'text': said,
+                'crop': '', 'parcel': '', 'product': ''}]})]
+        elif isinstance(said, list):
+            words = [said[0]['image_url']['url'][:23], said[1]['text']]
+        else:
+            words = ['Zażółć ', said]
+        for word in words:
             line = json.dumps({'choices': [{'delta': {'content': word}}]})
             self.wfile.write(('data: ' + line + '\n\n').encode())
         self.wfile.write(b'data: [DONE]\n\n')
@@ -54,6 +62,38 @@ void main() {
     ]) {
       expect(streamedText(other), isNull, reason: other);
     }
+  });
+
+  test('entries hold only what the farmer said', () {
+    const sentence =
+        'wczoraj zaorałem pod rzepak a dziś opryskałem pszenicę na działce 236 '
+        'Mospilanem 0,2 kg';
+    Map<String, String> entry(
+      String kind,
+      String text, [
+      String product = '',
+    ]) => {
+      'kind': kind,
+      'text': text,
+      'crop': 'pszenica',
+      'parcel': '236',
+      'product': product,
+    };
+    final read = readEntries(
+      'Oto wpisy: ${jsonEncode({
+        'entries': [entry('ploughing', 'wczoraj zaorałem pod rzepak'), entry('spray', 'dziś opryskałem pszenicę 5 l', 'Roundup'), entry('spray', 'opryskałem pszenicę na działce 236 Mospilanem 0,2 kg', 'Mospilan'), entry('flying', 'dziś')],
+      })}',
+      sentence,
+    );
+    expect(read, hasLength(3));
+    expect(read[0].kind, 'ploughing');
+    // made up words are not taken over
+    expect(read[1].text, isEmpty);
+    expect(read[1].product, isEmpty);
+    expect(read[2].product, 'Mospilan');
+    expect(read[2].parcel, '236');
+    expect(readEntries('nie wiem', sentence), isEmpty);
+    expect(readEntries('{"entries": 5}', sentence), isEmpty);
   });
 
   test('facts stop before the memory of the model runs out', () {
@@ -147,5 +187,23 @@ void main() {
     expect(await engine.hasModel(AiModel.small), isTrue);
     await engine.start(AiModel.small, own: own.path);
     expect(await engine.ask('', 'gęś').join(), 'Zażółć gęś');
+    expect(
+      readEntries(
+        await engine.entries('', 'skosiłem łąkę'),
+        'skosiłem łąkę',
+      ).single.kind,
+      'mowing',
+    );
+    // pictures need both files of their model
+    expect(await engine.hasModel(AiModel.vision, file: own.path), isFalse);
+    for (final name in AiModel.vision.files) {
+      File('${dir.path}/$name').writeAsStringSync('GGUF');
+    }
+    expect(await engine.hasModel(AiModel.vision), isTrue);
+    await engine.start(AiModel.vision, own: own.path);
+    expect(
+      await engine.look([1, 2, 3], 'co?').join(),
+      'data:image/jpeg;base64,co?',
+    );
   }, skip: !Platform.isLinux);
 }
