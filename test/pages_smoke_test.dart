@@ -17,6 +17,9 @@ import 'package:miedza/ui/outside_page.dart';
 import 'package:miedza/ui/rotation_page.dart';
 import 'package:miedza/ui/fertilisation_list.dart';
 import 'package:miedza/ui/info_pages.dart';
+import 'package:miedza/ui/law_page.dart';
+import 'package:miedza/ui/about_page.dart';
+import 'package:miedza/ui/assistant_page.dart';
 import 'package:miedza/ui/notes_page.dart';
 import 'package:miedza/ui/photo_pages.dart';
 import 'package:miedza/ui/roles_page.dart';
@@ -78,6 +81,8 @@ void main() {
       );
     for (final page in [
       const NormsPage(),
+      const AboutPage(),
+      AssistantPage(farm: farm),
       SettingsPage(
         farm: farm,
         sync: SyncStatus(sync, idle: () => true),

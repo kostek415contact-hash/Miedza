@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'data/ai_engine.dart';
 import 'data/farm.dart';
 import 'data/register_asset.dart';
 import 'data/store.dart';
@@ -13,6 +15,13 @@ import 'ui/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // the model server must not stay behind after the window is closed
+  AppLifecycleListener(
+    onExitRequested: () async {
+      AiEngine.instance.stop();
+      return AppExitResponse.exit;
+    },
+  );
   try {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);

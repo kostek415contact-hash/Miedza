@@ -2,6 +2,10 @@ import 'application_summary.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'about_page.dart';
+import 'assistant_page.dart';
+import 'law_page.dart';
+
 import '../data/farm.dart';
 import '../data/sync.dart';
 import '../data/notifier.dart';
@@ -100,6 +104,13 @@ class MorePage extends StatelessWidget {
                 child: group(
                   title: t('more.group.daily'),
                   tiles: [
+                    if (aiOn(farm))
+                      tile(
+                        '',
+                        Icons.assistant_outlined,
+                        'assistant.title',
+                        () => AssistantPage(farm: farm),
+                      ),
                     tile(
                       '',
                       Icons.event,
@@ -329,6 +340,12 @@ class MorePage extends StatelessWidget {
                           Icons.menu_book_outlined,
                           'norms.title',
                           () => const NormsPage(),
+                        ),
+                        tile(
+                          '',
+                          Icons.info_outline,
+                          'about.title',
+                          () => const AboutPage(),
                         ),
                         tile(
                           '',

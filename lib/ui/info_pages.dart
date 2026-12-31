@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../data/ai_engine.dart';
 import '../data/farm.dart';
 import '../data/sample.dart';
 import '../data/fertiliser_register.dart';
@@ -20,54 +21,8 @@ import 'update_dialog.dart';
 import 'widgets.dart';
 import 'wipe_page.dart';
 import 'mock.dart';
-
-class NormsPage extends StatelessWidget {
-  const NormsPage({super.key});
-
-  // Titles of legal acts are quoted as published, so they stay in Polish.
-  static const _acts = {
-    'norms.sprays': 'Rozp. (WE) 1107/2009 art. 67\nRozp. (UE) 2023/564 i 2025/2203\nUstawa o środkach ochrony roślin',
-    'norms.nitrates': 'Program azotanowy, Dz.U. 2023 poz. 244',
-    'norms.schemes': 'Rozp. MRiRW, Dz.U. 2023 poz. 493 ze zm.',
-    'norms.animals':
-        'Ustawa o identyfikacji i rejestracji zwierząt, Dz.U. 2026 poz. 591',
-  };
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: Text(t('norms.title')),
-    ),
-    bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
-    body: PageBody(
-      children: [
-        for (final e in _acts.entries)
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 6,
-                children: [
-                  Text(
-                    t(e.key),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(t('${e.key}.plain')),
-                  Text(e.value, style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
-            ),
-          ),
-        Text(t('norms.checked')),
-        if (register.date != null)
-          Text(t('norms.register', {'date': formatDate(register.date!)})),
-      ],
-    ),
-  );
-}
+import 'assistant_page.dart' show aiOn;
+import 'law_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.farm, required this.sync});
@@ -153,6 +108,22 @@ class SettingsPage extends StatelessWidget {
               const RegisterButton(),
               gap,
               _FertiliserButton(farm: farm),
+            ],
+          ),
+          Fold(
+            title: t('assistant.title'),
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('assistant.on')),
+                subtitle: Text(t('assistant.on.hint')),
+                value: aiOn(farm),
+                onChanged: (v) {
+                  if (!v) AiEngine.instance.stop();
+                  farm.store.setLocal('ai', v ? '' : 'off');
+                  farm.reload();
+                },
+              ),
             ],
           ),
           Fold(

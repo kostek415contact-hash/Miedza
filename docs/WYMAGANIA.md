@@ -35,7 +35,7 @@ Podstawa: program azotanowy, Dz.U. 2023 poz. 244.
 
 ## 4. Ekoschematy i rejestr zabiegów
 
-Podstawa: rozp. MRiRW, Dz.U. 2023 poz. 493 ze zm.
+Podstawa: rozp. MRiRW, tekst jednolity Dz.U. 2026 poz. 1570 (pierwotnie 2023 poz. 493)
 
 - [P] Projekt zmian na 2027 był 11.12.2026 w konsultacjach, planowane wejście w życie 15.03.2027. https://www.tygodnik-rolniczy.pl/pieniadze/doplaty-bezposrednie/zmiany-w-ekoschematach-od-15-marca-2027-roku-ministerstwo-przedstawilo-projekt-2697249
 - [P] Kolumny formularza ARiMR: oznaczenie działki, nr działki ewidencyjnej, data, powierzchnia, plon główny lub poplon, czynność, środek lub nawóz, ilość, symbol praktyki, uwagi. https://ewidencjarolnika.pl/poradniki-rolnicze/zabiegi-agrotechniczne/wzor-rejestru-zabiegow-agrotechnicznych/

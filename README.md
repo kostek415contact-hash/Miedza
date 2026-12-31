@@ -41,6 +41,8 @@ Android · Linux · Windows — działa bez internetu, dane zostają u Ciebie.
 | 📦 **Magazyn i pieniądze** | zapasy, faktury i paragony ze zdjęcia, koszty i zysk, mieszanie pasz, skaner kodów |
 | 🗓️ **Organizacja** | kolejka prac, kontrakty i silosy, plan do wniosku, plan a wykonanie, pliki KML dla ciągnika |
 | 📅 **Terminy** | ekoschematy, przeglądy, opłaty, ubezpieczenia, powiadomienia na telefonie |
+| 🤖 **Asystent** | co się zbliża i czego brakuje, wpisy ze zdania, na komputerze model Bielik bez wysyłania danych |
+| 📚 **Przepisy** | normy z objaśnieniami, linki do aktów, słownik pojęć |
 | 🔁 **Synchronizacja** | własny serwer, konta z rolami, codzienne kopie |
 
 ## 📥 Instalacja
@@ -188,3 +190,10 @@ Rejestr środków pochodzi z plików MRiRW (gov.pl) i w aplikacji odświeża go
 Karencje leków podpowiada Rejestr Produktów Leczniczych Centrum e-Zdrowia (CC BY 4.0).
 Zawsze sprawdź je w ulotce.
 </details>
+
+## ⚖️ Licencja
+
+Wszelkie prawa zastrzeżone, szczegóły w [LICENSE](LICENSE): gotowych wydań można używać, także w pracy;
+kopiowanie i zmienianie kodu wymaga zgody autora. Asystent korzysta z
+[llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) i modeli
+[Bielik](https://huggingface.co/speakleash) (Apache 2.0).

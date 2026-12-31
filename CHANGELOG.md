@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.79.0
+
+- Asystent: „Co się zbliża?”, „Czego brakuje?” i wpisy ze zdania (do zatwierdzenia); na komputerze także pytania do modelu Bielik działającego na tym komputerze. Można go wyłączyć.
+- Normy i przepisy: hasła z objaśnieniami, linki do aktów, słownik pojęć i szukanie.
+- „O programie”, licencja i licencje bibliotek.
+
 ## 0.78.0
 
 - Organizacja prac: kolejka orki, siewu i zbioru, kontrakty i silosy, plan do wniosku (PDF, CSV), plan a wykonanie.

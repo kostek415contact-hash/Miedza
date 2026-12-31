@@ -173,7 +173,16 @@ Przed każdą wysyłką lub zmianą danych w urzędowym systemie aplikacja pokaz
 
 ## Asystent AI
 
-Działa w całej aplikacji:
+Zrobione (0.79.0):
+
+- [x] Szybkie odpowiedzi bez modelu (co się zbliża, czego brakuje) i wpisy ze zdania do zatwierdzenia.
+- [x] Komputer: pytania do modelu Bielik przez llama.cpp, pobierane w aplikacji (do sprawdzenia na prawdziwym modelu).
+- [x] Wyłącznik na każdym urządzeniu i usuwanie modelu.
+- [ ] Model w telefonie.
+- [ ] Wpisy przygotowane przez model z dłuższej wypowiedzi.
+- [ ] Rozpoznawanie chorób, szkodników i chwastów ze zdjęcia.
+
+Docelowo działa w całej aplikacji:
 
 - odpowiada na pytania o dane gospodarstwa,
 - przygotowuje wpisy z tekstu lub głosu,

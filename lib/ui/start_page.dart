@@ -276,18 +276,27 @@ class StartPage extends StatelessWidget {
     );
     if (said == null || !context.mounted) return;
     final (choice, sentence) = said;
-    final field =
-        choice == 'spray' || choice == 'fertilisation' || choice is WorkKind;
-    final growing = farm.crops.any((c) => c.season == farm.season && !c.ended);
-    if (!field || !growing) return openEntry(context, farm, choice);
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            HeardPage(farm: farm, choice: choice, sentence: sentence),
-      ),
-    );
+    await openSpoken(context, farm, choice, sentence);
   }
+}
+
+/// Takes an understood sentence where it can be checked and saved.
+Future<void> openSpoken(
+  BuildContext context,
+  Farm farm,
+  Object choice,
+  String sentence,
+) async {
+  final field =
+      choice == 'spray' || choice == 'fertilisation' || choice is WorkKind;
+  final growing = farm.crops.any((c) => c.season == farm.season && !c.ended);
+  if (!field || !growing) return openEntry(context, farm, choice);
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => HeardPage(farm: farm, choice: choice, sentence: sentence),
+    ),
+  );
 }
 
 /// The kinds a sentence can point at, the narrower ones first.
