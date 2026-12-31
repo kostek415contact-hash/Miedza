@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/checks.dart';
-import 'package:miedza/domain/label_limits.dart';
-import 'package:miedza/domain/treatment.dart';
+import 'package:miedza/domain/office/checks.dart';
+import 'package:miedza/domain/records/label_limits.dart';
+import 'package:miedza/domain/records/treatment.dart';
 
 void main() {
   const label = '''

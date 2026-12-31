@@ -1,13 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/vet_register.dart';
-import 'package:miedza/domain/animals.dart';
-import 'package:miedza/domain/herd.dart';
-import 'package:miedza/domain/vet.dart';
-import 'package:miedza/ui/herd_plan.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/registers/vet_register.dart';
+import 'package:miedza/domain/animals/animals.dart';
+import 'package:miedza/domain/animals/herd.dart';
+import 'package:miedza/domain/animals/vet.dart';
+import 'package:miedza/ui/animals/herd_plan.dart';
 
 Farm _farm() {
   final farm = Farm(Store.memory(), clock: () => DateTime(2026, 12, 29));

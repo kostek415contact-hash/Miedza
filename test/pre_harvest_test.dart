@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/mix.dart';
-import 'package:miedza/domain/pre_harvest.dart';
+import 'package:miedza/domain/records/mix.dart';
+import 'package:miedza/domain/records/pre_harvest.dart';
 
 void main() {
   const label = '''

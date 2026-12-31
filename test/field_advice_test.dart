@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/duties.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/forecast.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/business.dart';
-import 'package:miedza/domain/field_advice.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/market_page.dart';
-import 'package:miedza/ui/spots_page.dart';
-import 'package:miedza/ui/spray_window_page.dart';
+import 'package:miedza/data/core/duties.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/maps/forecast.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/office/business.dart';
+import 'package:miedza/domain/fields/field_advice.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/money/market_page.dart';
+import 'package:miedza/ui/fields/spots_page.dart';
+import 'package:miedza/ui/records/spray_window_page.dart';
 
 List<Hour> _hours({
   double temperature = 15,

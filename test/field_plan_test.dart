@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/field_plan.dart';
-import 'package:miedza/domain/geo.dart';
+import 'package:miedza/domain/fields/field_plan.dart';
+import 'package:miedza/domain/fields/geo.dart';
 
 void main() {
   // about 69 m by 667 m

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/fertiliser_register.dart';
-import 'package:miedza/domain/accounts.dart';
-import 'package:miedza/domain/business.dart';
-import 'package:miedza/domain/live_reading.dart';
-import 'package:miedza/domain/reading.dart';
+import 'package:miedza/data/registers/fertiliser_register.dart';
+import 'package:miedza/domain/system/accounts.dart';
+import 'package:miedza/domain/office/business.dart';
+import 'package:miedza/domain/records/live_reading.dart';
+import 'package:miedza/domain/records/reading.dart';
 
 const ksef = '''<?xml version="1.0" encoding="UTF-8"?>
 <Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/">

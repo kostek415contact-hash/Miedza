@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/crdt.dart';
-import 'package:miedza/ui/changes_page.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/system/crdt.dart';
+import 'package:miedza/ui/settings/changes_page.dart';
 
 ChangeSet _change(String cid, String device, String name, List<String> base) =>
     ChangeSet(

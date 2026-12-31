@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/autofill.dart';
-import 'package:miedza/domain/crop_catalog.dart';
-import 'package:miedza/domain/models.dart';
+import 'package:miedza/domain/records/autofill.dart';
+import 'package:miedza/domain/fields/crop_catalog.dart';
+import 'package:miedza/domain/fields/models.dart';
 import 'package:miedza/l10n/pl.dart';
 
 void main() {

@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/device_security.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/sync.dart';
+import 'package:miedza/data/device/device_security.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/sync/sync.dart';
 
 /// Stands in for secret-tool: one file for each name.
 const _fake = r"""

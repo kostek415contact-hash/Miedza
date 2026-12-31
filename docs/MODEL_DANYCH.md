@@ -13,7 +13,7 @@ Nazwy tabel i pól po angielsku (publiczne repozytorium), interfejs po polsku z 
 - Lokalnie SQLite na każdym urządzeniu, serwer PocketBase. Praca bez sieci jest normalna.
 - Każdy zapis to zestaw zmian pojedynczych pól (`cid`, `kind`, `rid`, `hlc`, `device`, `ops`) w kolekcji `changes`, do której można tylko dopisywać.
 - Czas to hybrydowy zegar logiczny (HLC). Każda zmiana pamięta, które wartości zastępuje (`base`).
-- Te same zestawy zmian dają ten sam wpis na każdym urządzeniu, bez względu na kolejność (`lib/domain/crdt.dart`).
+- Te same zestawy zmian dają ten sam wpis na każdym urządzeniu, bez względu na kolejność (`lib/domain/system/crdt.dart`).
 - Dwie wartości, z których żadna nie widziała drugiej: obowiązuje nowsza, pole trafia do „Do sprawdzenia”.
 - Listy części uprawy i środków w zabiegu łączą się po pozycjach.
 - Usunięcie to pole `_deleted`; nie obowiązuje, jeśli ktoś w tym czasie poprawił wpis.

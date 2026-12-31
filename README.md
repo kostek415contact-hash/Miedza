@@ -172,7 +172,7 @@ flutter pub get
 flutter test
 flutter run                      # uruchomienie podczas pracy
 flutter build linux --release
-sh tools/android_engine.sh          # silnik AI do APK (pobiera llama.cpp)
+sh tools/android_engine.sh       # silnik AI do APK (pobiera llama.cpp)
 flutter build apk --release      # wymaga Android SDK i Javy 21
 flutter build windows --release  # tylko na Windowsie
 ```
@@ -182,7 +182,8 @@ flutter build windows --release  # tylko na Windowsie
 <summary><b>Kod i rejestr środków</b></summary>
 
 `lib/domain` modele i reguły, `lib/data` baza i stan, `lib/ui` ekrany i motywy,
-`lib/l10n` teksty, `test/` testy, `tools/` instalacja i serwer.
+`lib/l10n` teksty, `test/` testy, `tools/` instalacja i serwer. Podział na moduły:
+[docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md).
 
 Rejestr środków pochodzi z plików MRiRW (gov.pl) i w aplikacji odświeża go
 **Więcej → Ustawienia → Odśwież bazę środków**. Kopię wbudowaną w instalator odświeża

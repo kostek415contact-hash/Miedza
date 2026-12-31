@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/app.dart';
-import 'package:miedza/ui/farm_icons.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/home/app.dart';
+import 'package:miedza/ui/common/farm_icons.dart';
 
 Farm _farm() {
   final farm = Farm(Store.memory(), clock: () => DateTime(2027, 4, 12));

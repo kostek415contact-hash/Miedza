@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/xlsx.dart';
-import 'package:miedza/domain/rows.dart';
+import 'package:miedza/data/imports/xlsx.dart';
+import 'package:miedza/domain/records/rows.dart';
 
 void main() {
   test('the first sheet is read by the titles of its columns', () {

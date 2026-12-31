@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/notifier.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/deadlines.dart';
-import 'package:miedza/domain/reminders.dart';
-import 'package:miedza/ui/notify_page.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/device/notifier.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/office/deadlines.dart';
+import 'package:miedza/domain/office/reminders.dart';
+import 'package:miedza/ui/settings/notify_page.dart';
 
 class _Sink implements NotificationSink {
   List<Reminder>? scheduled;

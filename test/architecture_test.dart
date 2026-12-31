@@ -12,6 +12,12 @@ void main() {
           if (line.startsWith('import ')) '${f.path}: $line',
   ];
 
+  test('every source file of a layer is in a module', () {
+    for (final layer in ['lib/domain', 'lib/data', 'lib/ui']) {
+      expect(Directory(layer).listSync().whereType<File>(), isEmpty);
+    }
+  });
+
   test('the domain stays apart from data and screens', () {
     expect(
       imports('lib/domain').where(

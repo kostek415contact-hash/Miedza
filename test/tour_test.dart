@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/herd_plan.dart';
-import 'package:miedza/ui/kit.dart';
-import 'package:miedza/ui/tour_screens.dart';
+import 'package:miedza/ui/animals/herd_plan.dart';
+import 'package:miedza/ui/common/kit.dart';
+import 'package:miedza/ui/guide/tour_screens.dart';
 
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 15; i++) {

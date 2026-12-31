@@ -3,11 +3,11 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/device_security.dart';
-import '../../data/proxmox.dart';
-import '../../data/sync.dart';
+import '../../data/device/device_security.dart';
+import '../../data/sync/proxmox.dart';
+import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
-import '../widgets.dart' show gap;
+import '../common/widgets.dart' show gap;
 import 'server_common.dart';
 
 /// Start, stop, resources and snapshots of the container on Proxmox. The API

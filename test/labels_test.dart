@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/labels.dart';
-import 'package:miedza/domain/register.dart';
+import 'package:miedza/data/imports/labels.dart';
+import 'package:miedza/domain/records/register.dart';
 
 void main() {
   const product = RegisterProduct('Kaliber 240 EW', 'R-5/2020 h.r.', 'x', null);

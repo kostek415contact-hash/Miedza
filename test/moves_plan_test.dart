@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/animals.dart';
-import 'package:miedza/domain/herd.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/animals/animals.dart';
+import 'package:miedza/domain/animals/herd.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/herd_plan.dart';
+import 'package:miedza/ui/animals/herd_plan.dart';
 
 void main() {
   testWidgets('a move is planned on the drawing and done later', (

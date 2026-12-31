@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/land_register.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/land_class.dart';
+import 'package:miedza/data/maps/land_register.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/land_class.dart';
 
 void main() {
   const id = '123456_2.0001.236';

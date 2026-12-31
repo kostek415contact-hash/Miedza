@@ -1,14 +1,14 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/cut.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/shapes.dart';
-import 'package:miedza/ui/crop_form.dart';
-import 'package:miedza/ui/zoom_map.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/fields/cut.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/fields/shapes.dart';
+import 'package:miedza/ui/fields/crop_form.dart';
+import 'package:miedza/ui/fields/zoom_map.dart';
 
 final flat = Flat((lat: 52.8, lon: 17.2));
 final field = [

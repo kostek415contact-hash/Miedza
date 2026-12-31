@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/device_security.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/server_api.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/sync.dart';
-import 'package:miedza/ui/lock_gate.dart';
+import 'package:miedza/data/device/device_security.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/sync/server_api.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/sync/sync.dart';
+import 'package:miedza/ui/home/lock_gate.dart';
 
 class _Keys extends DeviceSecurity {
   const _Keys({this.lost = false});

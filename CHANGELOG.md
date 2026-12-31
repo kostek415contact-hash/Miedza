@@ -1,5 +1,14 @@
 # Zmiany
 
+## 1.0.0
+
+Pierwsze pełne wydanie.
+
+- Ewidencja, historia prac i nawożenie przy wielu wpisach otwierają się dużo szybciej; starsze wpisy są pod „Pokaż starsze”.
+- Pobierany model nie uszkodzi się, gdy wyjdziesz z ekranu i zaczniesz pobieranie drugi raz.
+- Ekran może się wygasić po wyjściu z Asystenta w trakcie odpowiedzi.
+- Porządki w kodzie: moduły tematyczne, teksty w osobnych plikach, usunięte nieużywane.
+
 ## 0.81.0
 
 - Dłuższa wypowiedź („wczoraj zaorałem…, a dziś opryskałem…”) daje osobne wpisy do sprawdzenia i zapisania (z modelem AI).

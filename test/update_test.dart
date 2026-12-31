@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/updater.dart';
+import 'package:miedza/data/sync/updater.dart';
 import 'package:miedza/l10n/pl.dart';
 
 void main() {
@@ -80,7 +80,10 @@ void main() {
 
   test('every update text key has a translation', () {
     final used = RegExp(r"'(update\.[a-z_.]+)'");
-    for (final file in ['lib/data/updater.dart', 'lib/ui/update_dialog.dart']) {
+    for (final file in [
+      'lib/data/sync/updater.dart',
+      'lib/ui/settings/update_dialog.dart',
+    ]) {
       for (final m in used.allMatches(File(file).readAsStringSync())) {
         expect(polish, contains(m[1]));
       }

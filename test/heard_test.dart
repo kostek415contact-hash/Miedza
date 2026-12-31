@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/command.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/heard_page.dart';
-import 'package:miedza/ui/stage.dart';
-import 'package:miedza/ui/treatment_form.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/assistant/command.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/assistant/heard_page.dart';
+import 'package:miedza/ui/common/stage.dart';
+import 'package:miedza/ui/records/treatment_form.dart';
 
 Farm _farm() {
   final farm = Farm(Store.memory(), clock: () => DateTime(2027, 4, 12));

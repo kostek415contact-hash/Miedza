@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/cut.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/scale_to.dart';
+import 'package:miedza/domain/fields/cut.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/scale_to.dart';
 
 void main() {
   final flat = Flat((lat: 52.9, lon: 17.2));

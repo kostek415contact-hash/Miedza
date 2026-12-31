@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/field_list_save.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/field_list.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/imports/field_list_save.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/office/field_list.dart';
 import 'package:miedza/l10n/strings.dart';
 
 void main() {

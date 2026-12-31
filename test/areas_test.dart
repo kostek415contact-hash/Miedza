@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/tile_cache.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/tiles.dart';
+import 'package:miedza/data/maps/tile_cache.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/fields/tiles.dart';
 
 void main() {
   test('areas are said in square metres, ares or hectares', () {

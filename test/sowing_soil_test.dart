@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/fert_plan.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/soil.dart';
-import 'package:miedza/domain/sowing.dart';
-import 'package:miedza/domain/water_rules.dart';
-import 'package:miedza/ui/plan_page.dart';
-import 'package:miedza/ui/soil_pages.dart';
-import 'package:miedza/ui/work_pages.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/fert_plan.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/fields/soil.dart';
+import 'package:miedza/domain/fields/sowing.dart';
+import 'package:miedza/domain/fields/water_rules.dart';
+import 'package:miedza/ui/records/plan_page.dart';
+import 'package:miedza/ui/fields/soil_pages.dart';
+import 'package:miedza/ui/records/work_pages.dart';
 
 void main() {
   test('seed rate, soil classes, lime and limits', () {

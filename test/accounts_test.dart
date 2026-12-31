@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/accounts.dart';
-import 'package:miedza/domain/business.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/document_form.dart';
-import 'package:miedza/ui/documents_page.dart';
-import 'package:miedza/ui/machines_page.dart';
-import 'package:miedza/ui/photo_pages.dart';
-import 'package:miedza/ui/profit_page.dart';
-import 'package:miedza/ui/warehouse_page.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/system/accounts.dart';
+import 'package:miedza/domain/office/business.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/money/document_form.dart';
+import 'package:miedza/ui/money/documents_page.dart';
+import 'package:miedza/ui/records/machines_page.dart';
+import 'package:miedza/ui/fields/photo_pages.dart';
+import 'package:miedza/ui/money/profit_page.dart';
+import 'package:miedza/ui/money/warehouse_page.dart';
 
 Crop crop(String id, int area, [List<String> origin = const []]) => Crop(
   id: id,

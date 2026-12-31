@@ -1,14 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/business.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/preset.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/office/business.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/records/preset.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/documents_page.dart';
-import 'package:miedza/ui/fertilisation_form.dart';
-import 'package:miedza/ui/treatment_form.dart';
+import 'package:miedza/ui/money/documents_page.dart';
+import 'package:miedza/ui/records/fertilisation_form.dart';
+import 'package:miedza/ui/records/treatment_form.dart';
 
 Farm _farm() {
   final farm = Farm(Store.memory());

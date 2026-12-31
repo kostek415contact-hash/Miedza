@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/ai_engine.dart';
-import 'package:miedza/domain/assistant.dart';
+import 'package:miedza/data/ai/ai_engine.dart';
+import 'package:miedza/domain/assistant/assistant.dart';
 import 'package:miedza/l10n/pl.dart';
-import 'package:miedza/ui/law_page.dart';
+import 'package:miedza/ui/office/law_page.dart';
 
 /// Stands in for llama-server: the same switches, health and answers.
 const _fake = r'''#!/usr/bin/env python3
@@ -170,6 +170,26 @@ void main() {
     await fetchFile(Uri.parse('http://127.0.0.1:${server.port}/m'), file);
     expect(range, 'bytes=3-');
     expect(file.readAsStringSync(), 'abcdef');
+  });
+
+  test('one download for a file, however many ask for it', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var asked = 0;
+    server.listen((request) {
+      asked++;
+      request.response.write('abc');
+      request.response.close();
+    });
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() {
+      server.close();
+      dir.deleteSync(recursive: true);
+    });
+    final file = File('${dir.path}/model');
+    final url = Uri.parse('http://127.0.0.1:${server.port}/m');
+    await Future.wait([fetchFile(url, file), fetchFile(url, file)]);
+    expect(asked, 1);
+    expect(file.readAsStringSync(), 'abc');
   });
 
   test('starts the server, asks it and stops it', () async {

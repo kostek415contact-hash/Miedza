@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/lan_search.dart';
-import '../../data/local_server.dart';
-import '../../data/sync.dart';
+import '../../data/sync/lan_search.dart';
+import '../../data/sync/local_server.dart';
+import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
-import '../widgets.dart' show gap;
+import '../common/widgets.dart' show gap;
 import 'pill_tabs.dart';
 import 'server_common.dart';
-import '../stage.dart';
+import '../common/stage.dart';
 
 const proxmoxCommand =
     'bash -c "\$(curl -fsSL https://raw.githubusercontent.com/'

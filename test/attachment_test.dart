@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/register_update.dart';
+import 'package:miedza/data/registers/register_update.dart';
 
 void main() {
   test('finds the files among the links of a page', () {

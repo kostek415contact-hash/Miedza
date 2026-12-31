@@ -5,12 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
-import '../../data/local_server.dart';
-import '../../data/pairing.dart';
-import '../../data/sync.dart';
+import '../../data/sync/local_server.dart';
+import '../../data/sync/pairing.dart';
+import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
-import '../widgets.dart';
-import '../stage.dart';
+import '../common/widgets.dart';
+import '../common/stage.dart';
 
 /// The code another phone photographs to learn the server and the account.
 class PairingPage extends StatefulWidget {

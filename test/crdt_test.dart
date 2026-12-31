@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/crdt.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/system/crdt.dart';
 
 void main() {
   String state(Store s) => canonicalJson({

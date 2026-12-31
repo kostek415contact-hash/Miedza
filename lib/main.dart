@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import 'data/ai_engine.dart';
-import 'data/farm.dart';
-import 'data/register_asset.dart';
-import 'data/store.dart';
-import 'data/vet_register.dart';
+import 'data/ai/ai_engine.dart';
+import 'data/core/farm.dart';
+import 'data/registers/register_asset.dart';
+import 'data/core/store.dart';
+import 'data/registers/vet_register.dart';
 import 'l10n/strings.dart';
-import 'ui/app.dart';
+import 'ui/home/app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

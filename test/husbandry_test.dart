@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/duties.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/husbandry.dart';
-import 'package:miedza/data/phone_widget.dart';
-import 'package:miedza/data/sample.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/business.dart';
-import 'package:miedza/domain/checks.dart';
-import 'package:miedza/domain/herd.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/animal_qr.dart';
+import 'package:miedza/data/core/duties.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/husbandry.dart';
+import 'package:miedza/data/device/phone_widget.dart';
+import 'package:miedza/data/core/sample.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/office/business.dart';
+import 'package:miedza/domain/office/checks.dart';
+import 'package:miedza/domain/animals/herd.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/animals/animal_qr.dart';
 
 void main() {
   Farm make() => Farm(Store.memory(), clock: () => DateTime(2026, 6, 15));

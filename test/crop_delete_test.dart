@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/work_pages.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/records/work_pages.dart';
 
 void main() {
   testWidgets('deleting a crop leads back from its card', (tester) async {

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/register_asset.dart';
-import 'package:miedza/domain/material_dose.dart';
-import 'package:miedza/domain/other_use.dart';
+import 'package:miedza/data/registers/register_asset.dart';
+import 'package:miedza/domain/records/material_dose.dart';
+import 'package:miedza/domain/records/other_use.dart';
 
 void main() {
   test('doses per weight, area and volume are read', () {

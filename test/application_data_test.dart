@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/application_pdf.dart';
+import 'package:miedza/domain/office/application_pdf.dart';
 
 // made-up data laid out as the system prints an application
 const pages = [

@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/sync.dart';
-import '../../data/sync_status.dart';
+import '../../data/sync/sync.dart';
+import '../../data/sync/sync_status.dart';
 import '../../l10n/strings.dart';
-import '../changes_page.dart';
-import '../role_names.dart';
-import '../widgets.dart';
+import '../settings/changes_page.dart';
+import '../settings/role_names.dart';
+import '../common/widgets.dart';
 import 'pairing_page.dart';
 import 'server_common.dart';
 

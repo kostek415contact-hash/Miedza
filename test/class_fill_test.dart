@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/class_map.dart';
-import 'package:miedza/domain/geo.dart';
+import 'package:miedza/domain/fields/class_map.dart';
+import 'package:miedza/domain/fields/geo.dart';
 
 void main() {
   test('a newer reading names only the unnamed fields', () {

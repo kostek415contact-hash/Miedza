@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/geo.dart';
+import 'package:miedza/domain/fields/geo.dart';
 
 void main() {
   test('the name of a slanted parcel stays inside it', () {

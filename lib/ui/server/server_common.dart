@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
-import '../widgets.dart' show PageBody, formatDate;
+import '../common/widgets.dart' show PageBody, formatDate;
 
 /// A card with a title, as on the mockups of the server screens: white, green
 /// for how things stand, sandy for what needs a look.

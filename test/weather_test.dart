@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/weather.dart';
+import 'package:miedza/data/maps/weather.dart';
 
 void main() {
   String station(String name, String lon, String lat, String time) =>

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/checks.dart';
-import 'package:miedza/domain/treatment.dart';
+import 'package:miedza/domain/office/checks.dart';
+import 'package:miedza/domain/records/treatment.dart';
 
 Treatment treatment(String id, int day, String dose, {String permit = 'R'}) =>
     Treatment(

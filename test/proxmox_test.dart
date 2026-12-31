@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/proxmox.dart';
+import 'package:miedza/data/sync/proxmox.dart';
 
 void main() {
   test('containers, power and snapshots over the Proxmox API', () async {

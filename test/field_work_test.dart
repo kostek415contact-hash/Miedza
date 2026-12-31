@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/app.dart';
-import 'package:miedza/ui/fertilisation_form.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/home/app.dart';
+import 'package:miedza/ui/records/fertilisation_form.dart';
 
 void main() {
   test('nitrogen from each type of fertiliser', () {

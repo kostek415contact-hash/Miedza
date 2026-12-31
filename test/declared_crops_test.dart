@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/agency_crops.dart';
-import 'package:miedza/domain/declared_crops.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/models.dart';
+import 'package:miedza/data/imports/agency_crops.dart';
+import 'package:miedza/domain/fields/declared_crops.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/models.dart';
 
 /// A square of [side] metres in EPSG:2180, the last point repeating the first.
 List<List<double>> square(double east, double north, double side) => [

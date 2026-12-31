@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/export.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/treatment.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/export.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/records/treatment.dart';
 
 Treatment treatment(DateTime date, {List<int?> days = const [null]}) =>
     Treatment(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/store.dart';
+import 'package:miedza/data/core/store.dart';
 
 void main() {
   test('records are decoded once and again after any write', () {

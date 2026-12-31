@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/barcode.dart';
-import 'package:miedza/domain/deadlines.dart';
-import 'package:miedza/domain/feed.dart';
-import 'package:miedza/domain/outside.dart';
-import 'package:miedza/domain/schemes.dart';
+import 'package:miedza/domain/records/barcode.dart';
+import 'package:miedza/domain/office/deadlines.dart';
+import 'package:miedza/domain/animals/feed.dart';
+import 'package:miedza/domain/fields/outside.dart';
+import 'package:miedza/domain/office/schemes.dart';
 
 void main() {
   test('a mix is weighed, loaded and counted down', () {

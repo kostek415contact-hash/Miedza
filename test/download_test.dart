@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/updater.dart';
+import 'package:miedza/data/sync/updater.dart';
 
 void main() {
   Future<String> get(List<int> body, {String? encoding}) async {

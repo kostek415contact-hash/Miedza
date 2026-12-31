@@ -1,17 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/uldk.dart';
-import 'package:miedza/domain/deadlines.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/photo.dart';
-import 'package:miedza/domain/schemes.dart';
-import 'package:miedza/ui/deadline_pages.dart';
-import 'package:miedza/ui/map_page.dart';
-import 'package:miedza/ui/photo_pages.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/maps/uldk.dart';
+import 'package:miedza/domain/office/deadlines.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/fields/photo.dart';
+import 'package:miedza/domain/office/schemes.dart';
+import 'package:miedza/ui/office/deadline_pages.dart';
+import 'package:miedza/ui/fields/map_page.dart';
+import 'package:miedza/ui/fields/photo_pages.dart';
 
 const outline =
     'SRID=4326;POLYGON((18.10 52.70,18.11 52.70,18.11 52.71,18.10 52.71,'

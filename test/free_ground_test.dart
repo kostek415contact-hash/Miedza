@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/free_ground.dart';
-import 'package:miedza/domain/geo.dart';
+import 'package:miedza/domain/fields/free_ground.dart';
+import 'package:miedza/domain/fields/geo.dart';
 
 /// A rectangle of about [east] by [north] metres, starting [x] metres east of
 /// a made-up corner.

@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/register_asset.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/treatment_form.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/registers/register_asset.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/records/treatment_form.dart';
 
 void main() {
   testWidgets('a registered use fills the treatment', (tester) async {

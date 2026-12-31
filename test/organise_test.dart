@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/demo.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/machine_export.dart';
-import 'package:miedza/domain/organise.dart';
-import 'package:miedza/domain/outside.dart';
+import 'package:miedza/data/core/demo.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/records/machine_export.dart';
+import 'package:miedza/domain/rotation/organise.dart';
+import 'package:miedza/domain/fields/outside.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/organise_page.dart';
+import 'package:miedza/ui/rotation/organise_page.dart';
 
 List<List<GeoPoint>> square(double west) => parseOutline(
   'POLYGON(($west 52,${west + 0.001} 52,${west + 0.001} 52.001,'

@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/rotation.dart';
-import 'package:miedza/domain/rotation_extras.dart';
-import 'package:miedza/domain/soil.dart';
-import 'package:miedza/ui/rotation_page.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/rotation/rotation.dart';
+import 'package:miedza/domain/rotation/rotation_extras.dart';
+import 'package:miedza/domain/fields/soil.dart';
+import 'package:miedza/ui/rotation/rotation_page.dart';
 
 Crop _crop(int season, String name, String parcel, int area) => Crop(
   id: '$season$name$parcel',

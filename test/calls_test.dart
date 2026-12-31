@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/schedule.dart';
-import 'package:miedza/domain/calls.dart';
-import 'package:miedza/domain/deadlines.dart';
+import 'package:miedza/data/core/schedule.dart';
+import 'package:miedza/domain/system/calls.dart';
+import 'package:miedza/domain/office/deadlines.dart';
 
 void main() {
   final calls = parseCalls(

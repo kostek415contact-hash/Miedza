@@ -3,13 +3,13 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/other_use.dart';
-import 'package:miedza/domain/records_pdf.dart';
-import 'package:miedza/domain/treatment.dart';
-import 'package:miedza/ui/other_use_form.dart';
-import 'package:miedza/ui/records_page.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/other_use.dart';
+import 'package:miedza/domain/records/records_pdf.dart';
+import 'package:miedza/domain/records/treatment.dart';
+import 'package:miedza/ui/records/other_use_form.dart';
+import 'package:miedza/ui/records/records_page.dart';
 
 void main() {
   testWidgets('seed treatment is saved with its rate', (tester) async {

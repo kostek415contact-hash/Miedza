@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/register_asset.dart';
-import 'package:miedza/domain/checks.dart';
-import 'package:miedza/domain/treatment.dart';
+import 'package:miedza/data/registers/register_asset.dart';
+import 'package:miedza/domain/office/checks.dart';
+import 'package:miedza/domain/records/treatment.dart';
 
 void main() {
   final register = decodeRegister(

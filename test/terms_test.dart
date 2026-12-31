@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
 import 'package:miedza/l10n/pl.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/terms_page.dart';
+import 'package:miedza/ui/settings/terms_page.dart';
 
 void main() {
   test('every part of the terms has its text', () {

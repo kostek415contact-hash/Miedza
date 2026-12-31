@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/domain/models.dart';
+import 'package:miedza/domain/fields/models.dart';
 
 Crop crop(
   String id,

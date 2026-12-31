@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/class_shapes.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/class_map.dart';
-import 'package:miedza/domain/geo.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/ui/map_page.dart';
-import 'package:miedza/ui/zoom_map.dart';
+import 'package:miedza/data/maps/class_shapes.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/fields/class_map.dart';
+import 'package:miedza/domain/fields/geo.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/ui/fields/map_page.dart';
+import 'package:miedza/ui/fields/zoom_map.dart';
 
 void main() {
   const outline = 'POLYGON((17 52,17.003 52,17.003 52.002,17 52.002,17 52))';

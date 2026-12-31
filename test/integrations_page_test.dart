@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/outside.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/maps/outside.dart';
 import 'package:miedza/l10n/strings.dart';
-import 'package:miedza/ui/integrations_page.dart';
+import 'package:miedza/ui/settings/integrations_page.dart';
 
 import 'dart:typed_data';
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/hedge.dart';
+import 'package:miedza/data/maps/hedge.dart';
 
 void main() {
   const soon = Duration(milliseconds: 20);

@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/domain/field_work.dart';
-import 'package:miedza/domain/hints.dart';
-import 'package:miedza/domain/models.dart';
-import 'package:miedza/domain/schemes.dart';
-import 'package:miedza/ui/end_crop_page.dart';
-import 'package:miedza/ui/work_pages.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/domain/records/field_work.dart';
+import 'package:miedza/domain/records/hints.dart';
+import 'package:miedza/domain/fields/models.dart';
+import 'package:miedza/domain/office/schemes.dart';
+import 'package:miedza/ui/fields/end_crop_page.dart';
+import 'package:miedza/ui/records/work_pages.dart';
 
 const _parcel = Parcel(id: 'p', number: '7', area: 500, slope: true);
 

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/sync.dart';
+import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
-import '../update_dialog.dart';
-import '../widgets.dart';
+import '../settings/update_dialog.dart';
+import '../common/widgets.dart';
 import 'server_common.dart';
 import 'server_state.dart';
 

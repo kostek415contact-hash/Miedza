@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:miedza/data/farm.dart';
-import 'package:miedza/data/lan_search.dart';
-import 'package:miedza/data/local_server.dart';
-import 'package:miedza/data/pairing.dart';
-import 'package:miedza/data/store.dart';
-import 'package:miedza/data/sync.dart';
-import 'package:miedza/data/sync_status.dart';
+import 'package:miedza/data/core/farm.dart';
+import 'package:miedza/data/sync/lan_search.dart';
+import 'package:miedza/data/sync/local_server.dart';
+import 'package:miedza/data/sync/pairing.dart';
+import 'package:miedza/data/core/store.dart';
+import 'package:miedza/data/sync/sync.dart';
+import 'package:miedza/data/sync/sync_status.dart';
 import 'package:miedza/ui/server/new_server_page.dart';
 import 'package:miedza/ui/server/pairing_page.dart';
 import 'package:miedza/ui/server/pill_tabs.dart';
-import 'package:miedza/ui/sync_page.dart';
+import 'package:miedza/ui/settings/sync_page.dart';
 
 void main() {
   test('a pairing code carries the address and the account, nothing else', () {

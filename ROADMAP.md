@@ -184,7 +184,8 @@ Przed 1.0.0, w tej kolejności:
 - [x] 1. Wpisy przygotowane przez model z dłuższej wypowiedzi, zawsze do zatwierdzenia (do sprawdzenia na prawdziwym modelu).
 - [x] 2. Model w telefonie: silnik w aplikacji, pobieranie i usuwanie modelu (do sprawdzenia na Samsungu A16).
 - [x] 3. Podpowiedź ze zdjęcia (choroby, szkodniki, chwasty, niedobory) jako funkcja próbna (trafność do sprawdzenia na zdjęciach z pola).
-- [ ] 4. Testy na urządzeniach, poprawki, przegląd kodu i testów, dokumentacja i wydanie 1.0.0.
+- [x] 4. Przegląd kodu i testów, podział na moduły, wydajność, dokumentacja i wydanie 1.0.0.
+- [ ] Testy na urządzeniach i poprawki po nich (po wydaniu, w wersjach 1.0.x).
 
 Docelowo działa w całej aplikacji:
 

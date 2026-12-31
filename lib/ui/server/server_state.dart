@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/server_api.dart';
-import '../../data/sync.dart';
+import '../../data/sync/server_api.dart';
+import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
 import 'server_common.dart';
 

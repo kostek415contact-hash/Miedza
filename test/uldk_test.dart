@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:miedza/data/uldk.dart';
-import 'package:miedza/domain/autofill.dart';
+import 'package:miedza/data/maps/uldk.dart';
+import 'package:miedza/domain/records/autofill.dart';
 
 void main() {
   test('reads an answer of the parcel service', () {
