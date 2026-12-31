@@ -11,7 +11,19 @@
 - [x] Płodozmian: zaznaczanie jak w „Zaznacz uprawę” z podpowiedziami (0.68.0)
 - [x] Kontrola ewidencji 2027, zwrot akcyzy, kalendarz opłat, ubezpieczenia, teczka na kontrolę, terminy i obowiązki azotowe, lista zdjęć do ekoschematów (0.68.0)
 
+- [x] Pogoda do oprysku, pszczoły, zaraza ziemniaka, sygnalizacja agrofagów, odmiany, notatki z pola, szkody, sprzedaż, ceny (link i własne średnie), zapas na sezon, historia partii, rejestr PIORiN (0.69.0)
+
 ## Do zrobienia
+
+### Z długiej listy (21–27)
+
+- [ ] 21. Mleko i przyrosty: udój, ważenia, która sztuka się nie opłaca.
+- [ ] 22. Karencja przed sprzedażą zwierzęcia: blokada z dużym ostrzeżeniem.
+- [ ] 23. QR przy stanowisku: skan otwiera kartę zwierzęcia.
+- [ ] 24. Szybki wpis „jak ostatnio”: jeden dotyk i gotowy zabieg.
+- [ ] 25. Widżet na telefonie: dzisiejsze terminy.
+- [ ] 26. Próbne odtworzenie kopii raz na kwartał, z komunikatem, że działa.
+- [ ] 27. Dane przykładowe dla nowych użytkowników z GitHuba.
 
 - [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat
 - [x] Płodozmian w planerze pól

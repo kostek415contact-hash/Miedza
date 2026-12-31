@@ -341,6 +341,8 @@ class _TreatmentFormState extends State<TreatmentForm> {
           register: register,
         ))
           '• ${t(w.key, w.args)}',
+      // the plant flowers: bees are on it
+      if (_bbch.text.trim().startsWith('6')) '• ${t('check.bees')}',
     };
     if (warnings.isNotEmpty) {
       final yes = await confirm(

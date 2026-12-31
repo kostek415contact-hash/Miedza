@@ -11,6 +11,9 @@ import 'barcode_page.dart';
 import 'deadline_pages.dart';
 import 'documents_page.dart';
 import 'duties_page.dart';
+import 'market_page.dart';
+import 'spots_page.dart';
+import 'spray_window_page.dart';
 import 'farm_icons.dart';
 import 'feed_page.dart';
 import 'history_page.dart';
@@ -85,6 +88,18 @@ class MorePage extends StatelessWidget {
               icon: 'receipt',
               open: true,
               tiles: [
+                tile(
+                  '',
+                  Icons.sell_outlined,
+                  'sale.title',
+                  () => SalesPage(farm: farm),
+                ),
+                tile(
+                  '',
+                  Icons.shopping_basket_outlined,
+                  'shop.title',
+                  () => ShoppingPage(farm: farm),
+                ),
                 tile(
                   '',
                   Icons.payments_outlined,
@@ -193,6 +208,30 @@ class MorePage extends StatelessWidget {
                 Icons.cloud_outlined,
                 'outside.title',
                 () => OutsidePage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.cloud_outlined,
+                'spray.title',
+                () => SprayWindowPage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.add_location_alt_outlined,
+                'spot.title',
+                () => SpotsPage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.report_outlined,
+                'spot.damage',
+                () => SpotsPage(farm: farm, damage: true),
+              ),
+              tile(
+                '',
+                Icons.bar_chart,
+                'variety.title',
+                () => VarietiesPage(farm: farm),
               ),
               tile(
                 '',

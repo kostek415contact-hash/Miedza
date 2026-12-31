@@ -91,7 +91,9 @@ List<int> _leads(String key, NotifySettings s) => switch (key) {
   'due.krus' ||
   'due.tax' ||
   'due.excise_end' ||
-  'due.policy' => s.money ? const [7, 1] : const [],
+  'due.policy' ||
+  'due.buyer' => s.money ? const [7, 1] : const [],
+  'due.damage' => s.other ? const [2, 0] : const [],
   'due.excise_open' => s.money ? const [0] : const [],
   // from this day on something is allowed: said on the day itself
   'due.catch_open' ||

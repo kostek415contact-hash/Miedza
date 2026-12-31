@@ -23,10 +23,18 @@ import 'stage.dart';
 import 'widgets.dart';
 
 class DocumentForm extends StatefulWidget {
-  const DocumentForm({super.key, required this.farm, this.paper});
+  const DocumentForm({
+    super.key,
+    required this.farm,
+    this.paper,
+    this.sale = false,
+  });
 
   final Farm farm;
   final Paper? paper;
+
+  /// A new document starts as a sale.
+  final bool sale;
 
   @override
   State<DocumentForm> createState() => _DocumentFormState();
@@ -35,7 +43,7 @@ class DocumentForm extends StatefulWidget {
 class _DocumentFormState extends State<DocumentForm> {
   late final _id = widget.paper?.id ?? Store.newId();
   late var _kind = widget.paper?.kind ?? PaperKind.invoice;
-  late var _sale = widget.paper?.sale ?? false;
+  late var _sale = widget.paper?.sale ?? widget.sale;
   late var _date = widget.paper?.date ?? widget.farm.today;
   late var _payBy = widget.paper?.payBy;
   late final _number = TextEditingController(text: widget.paper?.number);

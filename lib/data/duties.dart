@@ -28,6 +28,7 @@ extension Duties on Farm {
     ),
   );
 
+  bool get lowDrift => dutySettings['low_drift'] as bool? ?? false;
   bool get paysKrus => dutySettings['krus'] as bool? ?? true;
   bool get paysTax => dutySettings['tax'] as bool? ?? true;
   double get exciseRateSet =>
@@ -135,7 +136,18 @@ extension Duties on Farm {
         for (final p in policies) Deadline(p.until, 'due.policy', {
           'name': p.name,
         }),
+        for (final p in papers)
+          if (p.sale && p.payBy != null && !done.contains('paid-${p.id}'))
+            Deadline(p.payBy!, 'due.buyer', {'name': p.party}),
       ],
+      // game damage is best reported within three days of seeing it
+      for (final s in spots)
+        if (s.kind == 'game' && !done.contains('damage-${s.id}'))
+          Deadline(
+            DateTime(s.date.year, s.date.month, s.date.day + 3),
+            'due.damage',
+            const {},
+          ),
       if (crops.any((c) => c.season == day.year && !c.ended)) ...[
         Deadline(DateTime(day.year, 10, 20), 'due.n_mineral', const {}),
         Deadline(DateTime(day.year, 10, 31), 'due.n_solid', const {}),
@@ -146,4 +158,53 @@ extension Duties on Farm {
         if (!d.date.isBefore(from) && d.date.isBefore(to)) d,
     ];
   }
+}
+
+/// A point noted in a field, or damage to be reported. [kind] is `stone`,
+/// `wet`, `weeds`, `boar`, `other`, or for damage `game` and `weather`.
+typedef Spot = ({
+  String id,
+  String kind,
+  DateTime date,
+  String parcelId,
+  int area,
+  double? lat,
+  double? lon,
+  String note,
+});
+
+const spotKinds = ['stone', 'wet', 'weeds', 'boar', 'other'];
+const damageKinds = ['game', 'weather'];
+
+extension Spots on Farm {
+  List<Spot> get spots => [
+    for (final p in presets('spot'))
+      (
+        id: p.id,
+        kind: p.data['kind'] as String? ?? 'other',
+        date: DateTime.parse(p.data['date'] as String),
+        parcelId: p.data['parcel'] as String? ?? '',
+        area: p.data['area'] as int? ?? 0,
+        lat: (p.data['lat'] as num?)?.toDouble(),
+        lon: (p.data['lon'] as num?)?.toDouble(),
+        note: p.data['note'] as String? ?? '',
+      ),
+  ]..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveSpot(Spot s) => savePreset(
+    Preset(
+      id: s.id,
+      form: 'spot',
+      name: s.id,
+      data: {
+        'kind': s.kind,
+        'date': s.date.toIso8601String().substring(0, 10),
+        'parcel': s.parcelId,
+        'area': s.area,
+        'lat': s.lat,
+        'lon': s.lon,
+        'note': s.note,
+      },
+    ),
+  );
 }

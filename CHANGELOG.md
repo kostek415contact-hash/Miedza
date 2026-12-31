@@ -1,5 +1,17 @@
 # Zmiany
 
+## 0.69.0
+
+- Więcej → Pogoda do oprysku: godziny zielone, żółte i czerwone (wiatr, deszcz,
+  temperatura, Delta T), zasady dla pszczół, ostrzeżenie o zarazie ziemniaka i
+  linki do sygnalizacji agrofagów. Ostrzeżenie o pszczołach przy zapisie
+  oprysku w kwitnącej uprawie.
+- Więcej → Punkty w polu i Szkody: punkt na mapie ze zdjęciem, zestawienie
+  szkód w PDF, przypomnienie o zgłoszeniu szkody łowieckiej.
+- Więcej → Sprzedaż plonów: należności, średnie ceny, historia partii (PDF),
+  rejestr PIORiN dla ziemniaków.
+- Więcej → Lista zakupów i Plony i odmiany.
+
 ## 0.68.0
 
 - Płodozmian: uprawę na działce zaznaczasz tak samo jak w „Zaznacz uprawę”
