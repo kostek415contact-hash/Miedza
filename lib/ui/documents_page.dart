@@ -11,6 +11,7 @@ import 'document_form.dart';
 import 'records_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
 
 /// Złoty with a comma and two places.
 String formatMoney(double v) =>
@@ -172,7 +173,6 @@ class _DocumentsPageState extends State<DocumentsPage> {
       ];
       final years = {for (final p in all) p.date.year}.toList()
         ..sort((a, b) => b.compareTo(a));
-      final error = Theme.of(context).colorScheme.tertiary;
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -199,17 +199,11 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ),
               gap,
             ],
-            if (all.any((p) => p.kind != PaperKind.count)) ...[
-              OutlinedButton.icon(
-                onPressed: () => _export(papers),
-                icon: const Icon(Icons.download),
-                label: Text(t('paper.export')),
-              ),
+            if (all.isEmpty) ...[
+              Text(t('paper.empty'), textAlign: TextAlign.center),
               gap,
-            ],
-            if (all.isEmpty)
-              Text(t('paper.empty'), textAlign: TextAlign.center)
-            else ...[
+              InfoCard(title: t('paper.why'), sub: t('paper.why.text')),
+            ] else if (all.length > 5) ...[
               TextField(
                 onChanged: (v) => setState(() => _search = v),
                 decoration: InputDecoration(
@@ -220,41 +214,35 @@ class _DocumentsPageState extends State<DocumentsPage> {
               gap,
             ],
             for (final p in papers)
-              Card(
-                shape: p.payBy == null
-                    ? null
-                    : RoundedRectangleBorder(
-                        side: BorderSide(color: error, width: 2.5),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                child: ListTile(
-                  leading: Icon(
-                    p.kind == PaperKind.count
-                        ? Icons.inventory_2_outlined
-                        : p.sale
-                        ? Icons.south_west
-                        : Icons.receipt_long,
-                  ),
-                  title: Text(paperTitle(p)),
-                  subtitle: Text(
-                    [
-                      formatDate(p.date),
-                      if (p.payBy case final day?)
-                        t('paper.pay_until', {'date': formatDate(day)}),
-                      p.lines.map((l) => l.name).join(', '),
-                    ].join(' · '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: p.kind == PaperKind.count
-                      ? null
-                      : Text(
-                          '${p.sale ? '+' : '−'}${formatMoney(p.total)}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                  onTap: () => openPaper(context, farm, p),
+              InfoCard(
+                warn: p.payBy != null,
+                leading: Icon(
+                  p.kind == PaperKind.count
+                      ? Icons.inventory_2_outlined
+                      : p.sale
+                      ? Icons.south_west
+                      : Icons.receipt_long,
                 ),
+                title: paperTitle(p),
+                sub: [
+                  formatDate(p.date),
+                  if (p.payBy case final day?)
+                    t('paper.pay_until', {'date': formatDate(day)}),
+                  p.lines.map((l) => l.name).join(', '),
+                ].join(' · '),
+                trailing: p.kind == PaperKind.count
+                    ? null
+                    : '${p.sale ? '+' : '−'}${formatMoney(p.total)}',
+                onTap: () => openPaper(context, farm, p),
               ),
+            if (all.any((p) => p.kind != PaperKind.count)) ...[
+              gap,
+              OutlinedButton.icon(
+                onPressed: () => _export(papers),
+                icon: const Icon(Icons.download),
+                label: Text(t('paper.export')),
+              ),
+            ],
           ],
         ),
         bottomNavigationBar: FormFooter(

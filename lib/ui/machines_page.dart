@@ -8,6 +8,7 @@ import '../l10n/strings.dart';
 import 'documents_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
 
 class MachinesPage extends StatelessWidget {
   const MachinesPage({super.key, required this.farm});
@@ -27,7 +28,6 @@ class MachinesPage extends StatelessWidget {
     builder: (context, _) {
       final machines = farm.machines;
       final soon = farm.today.add(const Duration(days: 30));
-      final error = Theme.of(context).colorScheme.tertiary;
       // the newest line of any machine's book of repairs
       ({DateTime date, String text, String machine})? last;
       for (final m in machines) {
@@ -44,46 +44,36 @@ class MachinesPage extends StatelessWidget {
         ),
         body: PageBody(
           children: [
-            if (machines.isEmpty)
-              Text(t('machine.empty'), textAlign: TextAlign.center),
+            if (machines.isEmpty) ...[
+              Text(t('machine.empty')),
+              gap,
+              InfoCard(title: t('machine.why'), sub: t('machine.why.text')),
+            ],
             for (final m in machines)
-              Card(
-                shape:
-                    [
-                      m.inspection,
-                      m.insurance,
-                      m.service,
-                    ].any((d) => d != null && d.isBefore(soon))
-                    ? RoundedRectangleBorder(
-                        side: BorderSide(color: error, width: 2.5),
-                        borderRadius: BorderRadius.circular(16),
-                      )
-                    : null,
-                child: ListTile(
-                  leading: const Icon(Icons.agriculture),
-                  title: Text(m.name),
-                  subtitle: Text(
-                    [
-                      if (m.plate.isNotEmpty) m.plate,
-                      for (final (date, key) in [
-                        (m.inspection, 'machine.inspection'),
-                        (m.insurance, 'machine.insurance'),
-                        (m.service, 'machine.service'),
-                      ])
-                        if (date != null) '${t(key)}: ${formatDate(date)}',
-                    ].join('\n'),
-                  ),
-                  onTap: () => _open(context, m),
-                ),
+              InfoCard(
+                leading: const Icon(Icons.agriculture),
+                warn: [
+                  m.inspection,
+                  m.insurance,
+                  m.service,
+                ].any((d) => d != null && d.isBefore(soon)),
+                title: m.name,
+                sub: [
+                  if (m.plate.isNotEmpty) m.plate,
+                  for (final (date, key) in [
+                    (m.inspection, 'machine.inspection'),
+                    (m.insurance, 'machine.insurance'),
+                    (m.service, 'machine.service'),
+                  ])
+                    if (date != null) '${t(key)}: ${formatDate(date)}',
+                ].join('\n'),
+                trailing: '›',
+                onTap: () => _open(context, m),
               ),
             if (last != null)
-              Card(
-                child: ListTile(
-                  title: Text(t('machine.last')),
-                  subtitle: Text(
-                    '${last.machine}: ${last.text}, ${formatDate(last.date)}',
-                  ),
-                ),
+              InfoCard(
+                title: t('machine.last'),
+                sub: '${last.machine}: ${last.text}, ${formatDate(last.date)}',
               ),
           ],
         ),

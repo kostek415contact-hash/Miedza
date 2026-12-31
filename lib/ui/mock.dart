@@ -198,3 +198,29 @@ class Fold extends StatelessWidget {
     children: children,
   );
 }
+
+/// A window wide enough for two columns.
+bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
+
+/// Two columns in a wide window, one after the other on a phone.
+List<Widget> split(
+  BuildContext context,
+  List<Widget> left,
+  List<Widget> right,
+) => isWide(context)
+    ? [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
+          children: [
+            for (final column in [left, right])
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: column,
+                ),
+              ),
+          ],
+        ),
+      ]
+    : [...left, ...right];

@@ -214,9 +214,10 @@ Zasady:
 
 ## Ekrany w starym układzie (przegląd 0.74.0)
 
-- [ ] Mapa, płodozmian, dziennik.
-- [ ] Faktury, nowy dokument, koszty, sprzedaż, skaner.
-- [ ] Pogoda, zdjęcia, maszyny, dokumenty na kontrolę.
-- [ ] Ustawienia, synchronizacja, aktualizacje.
-- [ ] Mleko, pasze, prace polowe, szczegóły formularzy oprysku i nawożenia.
-- [ ] Z makiet: pulsujące stanowisko z karencją, animowane ikony, osobne układy na komputer dla paneli.
+- [x] Mapa, płodozmian, dziennik.
+- [x] Faktury, nowy dokument, koszty, sprzedaż, skaner.
+- [x] Pogoda, zdjęcia, maszyny, dokumenty na kontrolę.
+- [x] Ustawienia, aktualizacje (synchronizacja miała już układ z kartami).
+- [x] Mleko, pasze, prace polowe, nawożenie.
+- [ ] Ekran „Dane z internetu” nadal w starym układzie.
+- [ ] Z makiet: pulsujące stanowisko z karencją, animowane ikony, upuszczanie plików na komputerze, mapa obok listy pól.

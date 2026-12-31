@@ -13,6 +13,8 @@ import 'records_page.dart';
 import 'widgets.dart';
 import 'stage.dart';
 import 'kit.dart';
+import 'mock.dart';
+import 'documents_page.dart';
 
 String _number(double v) => v == v.roundToDouble()
     ? '${v.round()}'
@@ -227,101 +229,99 @@ class SalesPage extends StatelessWidget {
             c.season >= farm.today.year - 1 &&
             c.name.toLowerCase().startsWith(t('crops.potato').toLowerCase()),
       );
+      final prices = salePrices(sales);
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('document') ? t('sale.add') : null,
+          icon: Icons.add,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => DocumentForm(farm: farm, sale: true),
+            ),
+          ),
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('sale.title')),
         ),
         body: PageBody(
           children: [
-            FilledButton.icon(
-              icon: const Icon(Icons.add),
-              label: Text(t('sale.add')),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DocumentForm(farm: farm, sale: true),
-                ),
+            Head(t('sale.prices')),
+            if (prices.isEmpty) Text(t('sale.prices.none')),
+            for (final e in prices.entries)
+              InfoCard(
+                title: e.key.$1,
+                trailing:
+                    '${e.value.toStringAsFixed(2).replaceAll('.', ',')} '
+                    'zł/${t('unit.${e.key.$2}')}',
               ),
-            ),
-            Text(t('sale.hint')),
             if (owed > 0)
-              _head(
-                context,
-                t('sale.owed', {
+              InfoCard(
+                warn: true,
+                title: t('sale.owed', {
                   'money': owed.toStringAsFixed(2).replaceAll('.', ','),
                 }),
               ),
-            for (final p in sales)
-              Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ListTile(
-                      title: Text(
-                        p.lines
-                            .map(
-                              (l) =>
-                                  '${l.name} ${_number(l.quantity)} '
-                                  '${t('unit.${l.unit}')}',
-                            )
-                            .join(', '),
-                      ),
-                      subtitle: Text(
-                        '${formatDate(p.date)} · ${p.party} · '
-                        '${p.total.toStringAsFixed(2).replaceAll('.', ',')} zł',
-                      ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => DocumentForm(farm: farm, paper: p),
-                        ),
-                      ),
-                    ),
-                    if (p.payBy != null)
-                      CheckboxListTile(
-                        title: Text(
-                          t('sale.paid', {'date': formatDate(p.payBy!)}),
-                        ),
-                        value: done.contains('paid-${p.id}'),
-                        onChanged: (v) => farm.setDone('paid-${p.id}', v!),
-                      ),
-                    if (_crops(p).isNotEmpty)
-                      TextButton.icon(
-                        icon: const Icon(Icons.picture_as_pdf_outlined),
-                        label: Text(t('batch.make')),
-                        onPressed: () => _batch(context, p),
-                      ),
-                  ],
+            if (sales.isNotEmpty) Head(t('sale.last')),
+            for (final p in sales) ...[
+              InfoCard(
+                title: p.lines
+                    .map(
+                      (l) =>
+                          '${l.name} ${_number(l.quantity)} '
+                          '${t('unit.${l.unit}')}',
+                    )
+                    .join(', '),
+                sub: '${formatDate(p.date)} · ${p.party}',
+                trailing: formatMoney(p.total),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => DocumentForm(farm: farm, paper: p),
+                  ),
                 ),
               ),
-            _head(context, t('sale.prices')),
-            if (salePrices(sales).isEmpty) Text(t('sale.prices.none')),
-            for (final e in salePrices(sales).entries)
-              Text(
-                '${e.key.$1}: ${e.value.toStringAsFixed(2).replaceAll('.', ',')} '
-                'zł/${t('unit.${e.key.$2}')}',
-              ),
-            gap,
-            Text(t('sale.market')),
-            const LinkButton(
-              label: 'ZSRIR',
-              url: 'https://www.gov.pl/web/rolnictwo/program-zsrir',
-            ),
-            if (potatoes.isNotEmpty) ...[
-              _head(context, t('potato.title')),
-              Text(t('potato.text')),
-              TextFormField(
-                initialValue: _piorin,
-                decoration: InputDecoration(labelText: t('potato.number')),
-                onChanged: (v) => farm.setDuty('piorin', v.trim()),
-              ),
-              const LinkButton(
-                label: 'PIORiN',
-                url: 'https://www.gov.pl/web/piorin/zasady-rejestracji-upraw-i-kontrole-obrotu-ziemniakami-w-polsce',
-              ),
+              if (p.payBy != null)
+                CheckboxListTile(
+                  title: Text(t('sale.paid', {'date': formatDate(p.payBy!)})),
+                  value: done.contains('paid-${p.id}'),
+                  onChanged: (v) => farm.setDone('paid-${p.id}', v!),
+                ),
+              if (_crops(p).isNotEmpty)
+                LinkRow(
+                  label: t('batch.make'),
+                  onTap: () => _batch(context, p),
+                ),
             ],
+            Fold(title: t('sale.hint.title'), children: [Text(t('sale.hint'))]),
+            Fold(
+              title: t('sale.market.title'),
+              children: [
+                Text(t('sale.market')),
+                const LinkButton(
+                  label: 'ZSRIR',
+                  url: 'https://www.gov.pl/web/rolnictwo/program-zsrir',
+                ),
+              ],
+            ),
+            if (potatoes.isNotEmpty)
+              Fold(
+                title: t('potato.title'),
+                children: [
+                  Text(t('potato.text')),
+                  gap,
+                  TextFormField(
+                    initialValue: _piorin,
+                    decoration: InputDecoration(labelText: t('potato.number')),
+                    onChanged: (v) => farm.setDuty('piorin', v.trim()),
+                  ),
+                  const LinkButton(
+                    label: 'PIORiN',
+                    url: 'https://www.gov.pl/web/piorin/zasady-rejestracji-upraw-i-kontrole-obrotu-ziemniakami-w-polsce',
+                  ),
+                ],
+              ),
           ],
         ),
       );

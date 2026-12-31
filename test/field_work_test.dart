@@ -54,7 +54,7 @@ void main() {
     await tap(find.textContaining('żyto · '));
     await tap(find.text('+ Zapisz pracę'));
     await tap(find.text('Dodaj nawożenie'));
-    await tap(find.text('Baza nawozów'));
+    await tap(find.textContaining('Baza nawozów'));
     await tester.enterText(
       find.widgetWithText(TextField, 'Szukaj nawozu'),
       'potas',
@@ -111,14 +111,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('Baza nawozów');
+    Future<void> tapBase() async {
+      await tester.ensureVisible(find.textContaining('Baza nawozów'));
+      await tester.tap(find.textContaining('Baza nawozów'));
+      await tester.pumpAndSettle();
+    }
+
+    await tapBase();
     expect(find.text('Azotowe'), findsOneWidget);
     expect(find.text('RSM 32'), findsNothing);
     await tester.tapAt(const Offset(2, 2));
     await tester.pumpAndSettle();
     await tap('Mineralny stały');
     await tap('Mineralny płynny (np. RSM)');
-    await tap('Baza nawozów');
+    await tapBase();
     expect(find.text('RSM 32'), findsOneWidget);
     expect(find.text('Saletra amonowa'), findsNothing);
     await tap('RSM 32');

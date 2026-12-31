@@ -60,9 +60,7 @@ void main() {
         home: WorkForm(farm: farm, cropId: 'c'),
       ),
     );
-    await tester.tap(find.byType(DropdownButtonFormField<WorkKind>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Siew lub sadzenie').last);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Siew lub sadzenie'));
     await tester.pumpAndSettle();
     for (final (label, value) in [
       ('Obsada (roślin/m²)', '350'),

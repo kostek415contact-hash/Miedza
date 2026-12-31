@@ -19,6 +19,7 @@ import 'shape_page.dart';
 import 'stage.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
+import 'mock.dart';
 
 typedef FieldStep = ({
   DateTime date,
@@ -554,11 +555,25 @@ class _WorkFormState extends State<WorkForm> {
     Navigator.pop(context);
   }
 
-  String _cropLabel(Crop c) {
+  String _numbersOf(Crop c) {
     final numbers = {for (final p in widget.farm.allParcels) p.id: p.number};
-    return '${c.name} · '
-        '${c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', ')}';
+    return t('parcel.title', {
+      'number': c.parts.map((p) => numbers[p.parcelId] ?? '?').join(', '),
+    });
   }
+
+  var _allKinds = false;
+
+  /// The daily works first; the picked one is always among them.
+  List<WorkKind> get _kinds => _allKinds
+      ? WorkKind.values
+      : {
+          WorkKind.ploughing,
+          WorkKind.sowing,
+          WorkKind.harvest,
+          WorkKind.cultivation,
+          _kind,
+        }.toList();
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -581,40 +596,47 @@ class _WorkFormState extends State<WorkForm> {
           WorkKind.harvest || WorkKind.mowing => Scene.harvest,
           _ => Scene.drive,
         }),
+        Head(t('work.what')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final k in _kinds)
+              ChoiceChip(
+                label: Text(t('work.kind.${k.name}')),
+                selected: _kind == k,
+                onSelected: (_) => setState(() {
+                  _kind = k;
+                  if (w == null) _fillFromLast();
+                  _fillSowing();
+                }),
+              ),
+            if (!_allKinds)
+              ActionChip(
+                label: Text(t('work.other_kinds')),
+                onPressed: () => setState(() => _allKinds = true),
+              ),
+          ],
+        ),
+        gap,
         if (w == null && _choice.length > 1) ...[
-          Text(t('work.fields')),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final c in _choice)
-                FilterChip(
-                  label: Text(_cropLabel(c)),
-                  selected: _picked.contains(c.id),
-                  onSelected: (on) => setState(() {
-                    on ? _picked.add(c.id) : _picked.remove(c.id);
-                    _fillSowing();
-                  }),
-                ),
-            ],
-          ),
+          Head(t('work.fields')),
+          for (final c in _choice)
+            InfoCard(
+              title: c.name,
+              sub: '${_numbersOf(c)} · ${formatHectares(c.area)} ha',
+              trailing: _picked.contains(c.id) ? '✓' : null,
+              warn: _picked.contains(c.id),
+              onTap: () => setState(() {
+                _picked.contains(c.id)
+                    ? _picked.remove(c.id)
+                    : _picked.add(c.id);
+                _fillSowing();
+              }),
+            ),
           if (_area > 0) Text(t('work.area', {'area': formatHectares(_area)})),
           gap,
         ],
-        DropdownButtonFormField<WorkKind>(
-          initialValue: _kind,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: t('work.kind')),
-          items: [
-            for (final k in WorkKind.values)
-              DropdownMenuItem(value: k, child: Text(t('work.kind.${k.name}'))),
-          ],
-          onChanged: (v) => setState(() {
-            _kind = v!;
-            if (w == null) _fillFromLast();
-            _fillSowing();
-          }),
-        ),
-        gap,
         DateField(
           label: t('work.date'),
           value: _date,

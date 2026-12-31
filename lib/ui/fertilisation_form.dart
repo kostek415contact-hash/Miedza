@@ -13,6 +13,7 @@ import 'hint_boxes.dart';
 import 'preset_bar.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
 
 part 'fertiliser_dialog.dart';
 
@@ -411,11 +412,7 @@ class _FertilisationFormState extends State<FertilisationForm> {
                     v!.trim().isEmpty ? t('error.required') : null,
               ),
               const SizedBox(height: 4),
-              OutlinedButton.icon(
-                onPressed: _browse,
-                icon: const Icon(Icons.list),
-                label: Text(t('fert.catalog')),
-              ),
+              LinkRow(label: t('fert.catalog'), onTap: _browse),
               gap,
               for (final part in [for (final c in _picked) ...c.parts])
                 for (final parcel in widget.farm.allParcels.where(
@@ -492,14 +489,13 @@ class _FertilisationFormState extends State<FertilisationForm> {
                 ),
               gap,
               if (perHa != null) ...[
-                Text(
-                  t('fert.result', {
+                InfoCard(
+                  title: t('fert.result', {
                     'perHa': formatAmount(perHa),
                     'total': area == null
                         ? '?'
                         : formatAmount(perHa * area / 100),
                   }),
-                  style: Theme.of(context).textTheme.titleMedium,
                 ),
                 for (final n in Nutrient.values)
                   if (positive(_others[n]!.text) case final c?)

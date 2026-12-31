@@ -304,7 +304,10 @@ class UpdatesPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: farm,
     builder: (context, _) => Scaffold(
-      appBar: AppBar(title: Text(t('update.page'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('update.page')),
+      ),
       bottomNavigationBar: const FormFooter(),
       body: PageBody(
         children: [

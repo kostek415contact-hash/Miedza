@@ -19,6 +19,7 @@ import 'theme.dart';
 import 'update_dialog.dart';
 import 'widgets.dart';
 import 'wipe_page.dart';
+import 'mock.dart';
 
 class NormsPage extends StatelessWidget {
   const NormsPage({super.key});
@@ -87,137 +88,167 @@ class SettingsPage extends StatelessWidget {
     ),
     bottomNavigationBar: Navigator.canPop(context) ? const FormFooter() : null,
     body: PageBody(
-      children: [
-        Card(
-          child: SwitchListTile(
-            title: Text(t('settings.big_text')),
-            subtitle: Text(t('settings.big_text.why')),
-            value: farm.bigText,
-            onChanged: farm.setBigText,
+      maxWidth: 1100,
+      children: split(
+        context,
+        [
+          Card(
+            child: SwitchListTile(
+              title: Text(t('settings.big_text')),
+              subtitle: Text(t('settings.big_text.why')),
+              value: farm.bigText,
+              onChanged: farm.setBigText,
+            ),
           ),
-        ),
-        Card(
-          child: SwitchListTile(
-            title: Text(t('settings.motion')),
-            subtitle: Text(t('settings.motion.why')),
-            value: farm.motion,
-            onChanged: farm.setMotion,
+          Card(
+            child: SwitchListTile(
+              title: Text(t('settings.motion')),
+              subtitle: Text(t('settings.motion.why')),
+              value: farm.motion,
+              onChanged: farm.setMotion,
+            ),
           ),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final e in themes.entries)
-              ChoiceChip(
-                avatar: CircleAvatar(
-                  backgroundColor: e.value.colorScheme.primary,
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final e in themes.entries)
+                ChoiceChip(
+                  avatar: CircleAvatar(
+                    backgroundColor: e.value.colorScheme.primary,
+                  ),
+                  label: Text(t('theme.${e.key}')),
+                  selected: farm.theme == e.key,
+                  onSelected: (_) => farm.setTheme(e.key),
                 ),
-                label: Text(t('theme.${e.key}')),
-                selected: farm.theme == e.key,
-                onSelected: (_) => farm.setTheme(e.key),
+            ],
+          ),
+          gap,
+          _link(
+            context,
+            'norms.title',
+            'settings.norms.sub',
+            const NormsPage(),
+          ),
+          _link(
+            context,
+            'notify.title',
+            'settings.notify.sub',
+            NotifyPage(
+              farm: farm,
+              sink: PhoneNotifications.supported ? PhoneNotifications() : null,
+            ),
+          ),
+          _link(
+            context,
+            'sync.title',
+            'settings.sync.sub',
+            SyncPage(status: sync),
+          ),
+        ],
+        [
+          Fold(
+            title: t('settings.bases'),
+            children: [
+              const RegisterButton(),
+              gap,
+              _FertiliserButton(farm: farm),
+            ],
+          ),
+          Fold(
+            title: t('settings.backup'),
+            children: [
+              OutlinedButton(
+                onPressed: () => makeBackup(context, farm),
+                child: Text(t('backup.make')),
               ),
+              gap,
+              OutlinedButton(
+                onPressed: () => checkBackup(context, farm, fromFile: false),
+                child: Text(t('backup.try_now')),
+              ),
+              gap,
+              OutlinedButton(
+                onPressed: () => checkBackup(context, farm, fromFile: true),
+                child: Text(t('backup.try_file')),
+              ),
+              if (farm.isOwner) ...[
+                gap,
+                OutlinedButton(
+                  onPressed: () => restoreBackup(context, farm),
+                  child: Text(t('backup.restore')),
+                ),
+              ],
+            ],
+          ),
+          Fold(
+            title: t('update.page'),
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('update.at_start')),
+                value: farm.autoUpdate,
+                onChanged: farm.setAutoUpdate,
+              ),
+              OutlinedButton(
+                onPressed: () => checkForUpdate(context, farm, manual: true),
+                child: Text(t('update.check')),
+              ),
+            ],
+          ),
+          if (farm.mayLoadSample || farm.hasSample)
+            Fold(
+              // open on a new farm, where it is what one looks for
+              open: farm.mayLoadSample,
+              title: t('settings.sample'),
+              children: [
+                if (farm.mayLoadSample)
+                  OutlinedButton(
+                    onPressed: farm.loadSample,
+                    child: Text(t('sample.load')),
+                  ),
+                if (farm.hasSample && farm.isOwner)
+                  OutlinedButton(
+                    onPressed: farm.removeSample,
+                    child: Text(t('sample.remove')),
+                  ),
+                Text(t('sample.note')),
+              ],
+            ),
+          if (farm.isOwner) ...[
+            gap,
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.error,
+                  width: 2,
+                ),
+              ),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => WipePage(status: sync)),
+              ),
+              child: Text(t('wipe.title')),
+            ),
           ],
-        ),
-        gap,
-        OutlinedButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const NormsPage()),
-          ),
-          child: Text(t('norms.title')),
-        ),
-        gap,
-        OutlinedButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => NotifyPage(
-                farm: farm,
-                sink: PhoneNotifications.supported
-                    ? PhoneNotifications()
-                    : null,
-              ),
-            ),
-          ),
-          child: Text(t('notify.title')),
-        ),
-        gap,
-        OutlinedButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => SyncPage(status: sync)),
-          ),
-          child: Text(t('sync.title')),
-        ),
-        gap,
-        const RegisterButton(),
-        gap,
-        _FertiliserButton(farm: farm),
-        gap,
-        OutlinedButton(
-          onPressed: () => makeBackup(context, farm),
-          child: Text(t('backup.make')),
-        ),
-        gap,
-        OutlinedButton(
-          onPressed: () => checkBackup(context, farm, fromFile: false),
-          child: Text(t('backup.try_now')),
-        ),
-        gap,
-        OutlinedButton(
-          onPressed: () => checkBackup(context, farm, fromFile: true),
-          child: Text(t('backup.try_file')),
-        ),
-        gap,
-        if (farm.mayLoadSample)
-          OutlinedButton(
-            onPressed: farm.loadSample,
-            child: Text(t('sample.load')),
-          ),
-        if (farm.hasSample && farm.isOwner)
-          OutlinedButton(
-            onPressed: farm.removeSample,
-            child: Text(t('sample.remove')),
-          ),
-        if (farm.mayLoadSample || farm.hasSample) Text(t('sample.note')),
-        gap,
-        if (farm.isOwner)
-          OutlinedButton(
-            onPressed: () => restoreBackup(context, farm),
-            child: Text(t('backup.restore')),
-          ),
-        gap,
-        SwitchListTile(
-          title: Text(t('update.at_start')),
-          value: farm.autoUpdate,
-          onChanged: farm.setAutoUpdate,
-        ),
-        OutlinedButton(
-          onPressed: () => checkForUpdate(context, farm, manual: true),
-          child: Text(t('update.check')),
-        ),
-        gap,
-        if (farm.isOwner)
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.error,
-                width: 2,
-              ),
-            ),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => WipePage(status: sync)),
-            ),
-            child: Text(t('wipe.title')),
-          ),
-        gap,
-        Text(t('settings.version', {'version': appVersion})),
-      ],
+          gap,
+          Text(t('settings.version', {'version': appVersion})),
+        ],
+      ),
     ),
   );
+
+  Widget _link(BuildContext context, String title, String sub, Widget page) =>
+      InfoCard(
+        title: t(title),
+        sub: t(sub),
+        trailing: '›',
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => page),
+        ),
+      );
 }
 
 /// Shows the date of the product database and refreshes it from gov.pl.

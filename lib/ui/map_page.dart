@@ -17,6 +17,8 @@ import 'photo_pages.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 import 'stage.dart';
+import 'mock.dart';
+import 'crop_form.dart';
 
 part 'map_painter.dart';
 
@@ -371,7 +373,15 @@ class _MapPageState extends State<MapPage> {
         byClass[s.name] = (byClass[s.name] ?? 0) + s.area;
       }
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('crop') && farm.parcels.isNotEmpty
+              ? t('shape.pick')
+              : null,
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => CropForm(farm: farm)),
+          ),
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('map.title')),
@@ -399,24 +409,46 @@ class _MapPageState extends State<MapPage> {
                 ),
               )
             else ...[
-              SwitchListTile(
-                title: Text(t('map.ortho')),
-                subtitle: Text(t('map.ortho_note')),
-                value: _ortho,
-                onChanged: (v) => setState(() {
-                  _ortho = v;
-                  _error = null;
-                }),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (names.isNotEmpty)
+                      FilterChip(
+                        label: Text(t('map.crops')),
+                        selected: _crops && !_classes,
+                        onSelected: (v) => setState(() {
+                          _crops = v;
+                          _classes = false;
+                        }),
+                      ),
+                    FilterChip(
+                      label: Text(t('map.classes')),
+                      selected: _classes,
+                      onSelected: (v) {
+                        setState(() => _classes = v);
+                        if (v) _fetchClasses();
+                      },
+                    ),
+                    FilterChip(
+                      label: Text(t('map.ortho')),
+                      tooltip: t('map.ortho_note'),
+                      selected: _ortho,
+                      onSelected: (v) => setState(() {
+                        _ortho = v;
+                        _error = null;
+                      }),
+                    ),
+                  ],
+                ),
               ),
-              SwitchListTile(
-                title: Text(t('map.classes')),
-                subtitle: Text(t('map.classes_note')),
-                value: _classes,
-                onChanged: (v) {
-                  setState(() => _classes = v);
-                  if (v) _fetchClasses();
-                },
-              ),
+              if (_classes)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(t('map.classes_note')),
+                ),
               if (_classes && _askingClasses) const LinearProgressIndicator(),
               if (_classes && _classesFailed && !_askingClasses)
                 Text(t('map.class_error')),
@@ -442,9 +474,9 @@ class _MapPageState extends State<MapPage> {
                   ),
                 ),
               if (names.isNotEmpty)
-                SwitchListTile(
-                  title: Text(t('map.crops')),
-                  subtitle: Text(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                  child: Text(
                     t('map.total', {
                       'area': '${formatHectares(whole)} ha',
                       'used': '${formatHectares(used)} ha',
@@ -453,8 +485,6 @@ class _MapPageState extends State<MapPage> {
                       ),
                     }),
                   ),
-                  value: _crops,
-                  onChanged: (v) => setState(() => _crops = v),
                 ),
               if (_crops && !_classes && names.isNotEmpty)
                 SizedBox(
@@ -516,22 +546,16 @@ class _MapPageState extends State<MapPage> {
                 ),
               ),
             ],
-            Padding(
-              // room for the round button of the bottom bar
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PhotosPage(farm: farm),
-                    ),
+            if (photos.isNotEmpty)
+              LinkRow(
+                label: t('photo.title'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PhotosPage(farm: farm),
                   ),
-                  child: Text(t('photo.title')),
                 ),
               ),
-            ),
           ],
         ),
       );

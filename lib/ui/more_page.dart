@@ -100,7 +100,7 @@ class MorePage extends StatelessWidget {
                     '',
                     Icons.cloud_outlined,
                     'more.weather',
-                    () => OutsidePage(farm: farm),
+                    () => SprayWindowPage(farm: farm),
                   ),
                   if (farm.sees('photo') || farm.sees('note'))
                     tile(
@@ -273,9 +273,9 @@ class MorePage extends StatelessWidget {
                     tiles: [
                       tile(
                         '',
-                        Icons.cloud_outlined,
-                        'spray.title',
-                        () => SprayWindowPage(farm: farm),
+                        Icons.satellite_alt_outlined,
+                        'outside.title',
+                        () => OutsidePage(farm: farm),
                       ),
                       tile(
                         '',

@@ -14,6 +14,7 @@ import 'records_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 import 'stage.dart';
+import 'mock.dart';
 
 enum _Kind { spray, fertiliser, work, other }
 
@@ -108,6 +109,36 @@ class _JournalPageState extends State<JournalPage> {
     ];
   }
 
+  Widget _table(List<_Entry> entries) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: DataTable(
+      showCheckboxColumn: false,
+      dataRowMaxHeight: double.infinity,
+      columns: [
+        DataColumn(label: Text(t('journal.date'))),
+        DataColumn(label: Text(t('journal.what'))),
+        DataColumn(label: Text(t('journal.details'))),
+      ],
+      rows: [
+        for (final e in entries)
+          DataRow(
+            onSelectChanged: (_) => e.open(),
+            cells: [
+              DataCell(
+                Text(
+                  e.done
+                      ? _day(e.date)
+                      : '${_day(e.date)} · ${t('journal.planned')}',
+                ),
+              ),
+              DataCell(Text(e.title)),
+              DataCell(Text(e.subtitle)),
+            ],
+          ),
+      ],
+    ),
+  );
+
   String _day(DateTime d) => d.year == widget.farm.today.year
       ? '${d.day} ${t('month.${d.month}')}'
       : '${d.day} ${t('month.${d.month}')} ${d.year}';
@@ -137,19 +168,18 @@ class _JournalPageState extends State<JournalPage> {
     );
     DateTime? last;
     return Scaffold(
-      bottomNavigationBar: const FormFooter(),
+      bottomNavigationBar: FormFooter(
+        label: t('journal.export'),
+        icon: Icons.download,
+        onPressed: () => _open(ExportPage(farm: farm)),
+        back: Navigator.canPop(context),
+      ),
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(t('journal.title')),
-        actions: [
-          IconButton(
-            tooltip: t('export.title'),
-            icon: const Icon(Icons.download),
-            onPressed: () => _open(ExportPage(farm: farm)),
-          ),
-        ],
       ),
       body: PageBody(
+        maxWidth: 1100,
         children: [
           Wrap(
             spacing: 6,
@@ -176,9 +206,13 @@ class _JournalPageState extends State<JournalPage> {
               child: Text(t('add.action')),
             ),
           ],
-          if (planned.isNotEmpty) title(t('journal.planned')),
-          for (final e in planned) _EntryRow(entry: e, date: _day(e.date)),
-          for (final e in done.take(_shown)) ...[
+          if (isWide(context) && all.isNotEmpty)
+            _table([...planned, ...done.take(_shown)]),
+          if (!isWide(context) && planned.isNotEmpty)
+            title(t('journal.planned')),
+          for (final e in isWide(context) ? <_Entry>[] : planned)
+            _EntryRow(entry: e, date: _day(e.date)),
+          for (final e in isWide(context) ? <_Entry>[] : done.take(_shown)) ...[
             if (e.date != last) title(_day(last = e.date)),
             _EntryRow(entry: e),
           ],

@@ -12,6 +12,7 @@ import 'records_page.dart';
 import 'treatment_form.dart';
 import 'widgets.dart';
 import 'stage.dart';
+import 'mock.dart';
 
 String _number(double v) => v == v.roundToDouble()
     ? '${v.round()}'
@@ -514,49 +515,48 @@ class _InspectionState extends State<InspectionPage> {
       final done = farm.doneDuties;
       final photos = _photos;
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: t('duty.folder.save'),
+          icon: Icons.folder_zip_outlined,
+          onPressed: _folder,
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('duty.inspection')),
         ),
         body: PageBody(
-          children: [
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final year in [farm.today.year - 1, farm.today.year])
-                  ChoiceChip(
-                    label: Text('$year'),
-                    selected: _year == year,
-                    onSelected: (_) => setState(() => _year = year),
-                  ),
-              ],
-            ),
-            gap,
-            FilledButton.icon(
-              icon: const Icon(Icons.folder_zip_outlined),
-              label: Text(t('duty.folder.make', {'year': _year})),
-              onPressed: _folder,
-            ),
-            Text(
-              t('duty.folder.about'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            _head(context, 'duty.sprays'),
-            Text(t('duty.sprays.note')),
-            Text(
-              t(gaps.isEmpty ? 'duty.sprays.full' : 'duty.sprays.gaps', {
-                'count': gaps.length,
-                'all': sprays.length,
-              }),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            for (final x in gaps)
-              Card(
-                child: ListTile(
+          maxWidth: 1100,
+          children: split(
+            context,
+            [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final year in [farm.today.year - 1, farm.today.year])
+                    ChoiceChip(
+                      label: Text('$year'),
+                      selected: _year == year,
+                      onSelected: (_) => setState(() => _year = year),
+                    ),
+                ],
+              ),
+              gap,
+              InfoCard(
+                title: t('duty.sprays'),
+                sub: t(gaps.isEmpty ? 'duty.sprays.full' : 'duty.sprays.gaps', {
+                  'count': gaps.length,
+                  'all': sprays.length,
+                }),
+                warn: gaps.isNotEmpty,
+                trailing: gaps.isEmpty ? '✓' : '!',
+              ),
+              for (final x in gaps)
+                InfoCard(
+                  warn: true,
                   leading: const Icon(Icons.warning_amber),
-                  title: Text('${formatDate(x.date)} · ${x.cropName}'),
-                  subtitle: Text(missingText(x)),
+                  title: '${formatDate(x.date)} · ${x.cropName}',
+                  sub: missingText(x),
+                  trailing: '›',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(
@@ -564,38 +564,55 @@ class _InspectionState extends State<InspectionPage> {
                     ),
                   ),
                 ),
+            ],
+            [
+              InfoCard(
+                title: t('duty.nitrogen'),
+                sub: [
+                  t('duty.n.farm', {
+                    'ha': _number(farm.farmland),
+                    'djp': _number(farm.allUnits),
+                  }),
+                  for (final key in nitrogenDuties(
+                    farm.farmland,
+                    farm.allUnits,
+                  ))
+                    t(key),
+                ].join('\n'),
               ),
-            _head(context, 'duty.nitrogen'),
-            Text(
-              t('duty.n.farm', {
-                'ha': _number(farm.farmland),
-                'djp': _number(farm.allUnits),
-              }),
-            ),
-            for (final key in nitrogenDuties(farm.farmland, farm.allUnits))
-              Text(t(key)),
-            Text(
-              t('duty.n.dates'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            _head(context, 'duty.photos'),
-            if (photos.isEmpty) Text(t('duty.photos.none')),
-            for (final p in photos)
-              CheckboxListTile(
-                title: Text(t('parcel.title', {'number': p.parcels})),
-                subtitle: Text(t('duty.photos.by', {'date': formatDate(p.by)})),
-                value: done.contains(p.key),
-                onChanged: (v) => farm.setDone(p.key, v!),
+              InfoCard(
+                title: t('duty.photos'),
+                sub: photos.isEmpty ? t('duty.photos.none') : null,
+                warn: photos.any((p) => !done.contains(p.key)),
+                trailing: photos.every((p) => done.contains(p.key)) ? '✓' : '!',
               ),
-            Text(
-              t('duty.photos.note'),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const LinkButton(
-              label: 'Mobilna ARiMR',
-              url: 'https://www.gov.pl/web/arimr/mobilna-arimr',
-            ),
-          ],
+              for (final p in photos)
+                CheckboxListTile(
+                  title: Text(t('parcel.title', {'number': p.parcels})),
+                  subtitle: Text(
+                    t('duty.photos.by', {'date': formatDate(p.by)}),
+                  ),
+                  value: done.contains(p.key),
+                  onChanged: (v) => farm.setDone(p.key, v!),
+                ),
+              Fold(
+                title: t('explain.why'),
+                children: [
+                  Text(t('duty.folder.about')),
+                  gap,
+                  Text(t('duty.sprays.note')),
+                  gap,
+                  Text(t('duty.n.dates')),
+                  gap,
+                  Text(t('duty.photos.note')),
+                  const LinkButton(
+                    label: 'Mobilna ARiMR',
+                    url: 'https://www.gov.pl/web/arimr/mobilna-arimr',
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     },

@@ -250,7 +250,10 @@ class _BarcodeState extends State<BarcodePage> {
         decoration: InputDecoration(labelText: t(label)),
       );
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('document') ? t('pack.add') : null,
+          onPressed: _add,
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('pack.title')),
@@ -259,10 +262,38 @@ class _BarcodeState extends State<BarcodePage> {
           children: [
             if (_busy) const LinearProgressIndicator(),
             if (Platform.isAndroid) ...[
-              FilledButton.icon(
-                icon: const Icon(Icons.qr_code_scanner),
-                label: Text(t('pack.code')),
-                onPressed: _busy ? null : _scan,
+              Material(
+                color: const Color(0xFF2A2B26),
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _busy ? null : _scan,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 40,
+                      horizontal: 16,
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.qr_code_scanner,
+                          color: Colors.white,
+                          size: 48,
+                        ),
+                        gap,
+                        Text(
+                          t('pack.code'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
               gap,
               OutlinedButton.icon(
@@ -342,8 +373,6 @@ class _BarcodeState extends State<BarcodePage> {
             if (stock.isNotEmpty)
               Text(t('pack.stock', {'amount': stock.join(', ')})),
             gap,
-            if (farm.can('document'))
-              FilledButton(onPressed: _add, child: Text(t('pack.add'))),
             if (farm.can('preset'))
               TextButton(
                 onPressed: () {

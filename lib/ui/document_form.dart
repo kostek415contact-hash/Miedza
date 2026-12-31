@@ -22,6 +22,7 @@ import 'documents_page.dart';
 import 'live_scan_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
 
 class DocumentForm extends StatefulWidget {
   const DocumentForm({
@@ -153,7 +154,7 @@ class _DocumentFormState extends State<DocumentForm> {
         }
       }
       _read = [
-        t('paper.check'),
+        t('paper.verify'),
         if (r.currency.isNotEmpty)
           t(r.converted ? 'paper.converted' : 'paper.foreign', {
             'currency': r.currency,
@@ -397,205 +398,224 @@ class _DocumentFormState extends State<DocumentForm> {
         title: Text(t(widget.paper == null ? 'paper.add' : 'paper.edit')),
       ),
       body: PageBody(
-        children: [
-          SegmentedButton<PaperKind>(
-            segments: [
-              for (final k in PaperKind.values)
-                ButtonSegment(value: k, label: Text(t('paper.kind.${k.name}'))),
-            ],
-            selected: {_kind},
-            onSelectionChanged: (v) => setState(() => _kind = v.first),
-          ),
-          gap,
-          if (!count) ...[
-            OutlinedButton.icon(
-              onPressed: _ksef,
-              icon: const Icon(Icons.description_outlined),
-              label: Text(t('paper.ksef')),
-            ),
-            gap,
-            SegmentedButton<bool>(
+        maxWidth: 1100,
+        children: split(
+          context,
+          [
+            SegmentedButton<PaperKind>(
               segments: [
-                ButtonSegment(value: false, label: Text(t('paper.cost'))),
-                ButtonSegment(value: true, label: Text(t('paper.sale'))),
-              ],
-              selected: {_sale},
-              onSelectionChanged: (v) => setState(() => _sale = v.first),
-            ),
-            gap,
-          ],
-          DateField(
-            label: t('paper.date'),
-            value: _date,
-            clearable: false,
-            onChanged: (d) => setState(() => _date = d ?? _date),
-          ),
-          if (!count) ...[
-            gap,
-            TextField(
-              controller: _number,
-              decoration: InputDecoration(labelText: t('paper.number')),
-            ),
-            gap,
-            SuggestField(
-              controller: _party,
-              label: t(_sale ? 'paper.buyer' : 'paper.seller'),
-              capitalization: TextCapitalization.words,
-              options: suggestions([
-                for (final p in widget.farm.papers)
-                  if (p.sale == _sale) p.party,
-              ]),
-            ),
-          ],
-          gap,
-          for (final (i, l) in _lines.indexed)
-            Card(
-              child: ListTile(
-                title: Text(l.name),
-                subtitle: Text(
-                  [
-                    t('paper.category.${l.category.name}'),
-                    if (l.quantity != 0)
-                      '${formatQuantity(l.quantity)} ${t('unit.${l.unit}')}',
-                  ].join(' · '),
-                ),
-                trailing: count ? null : Text(formatMoney(l.value)),
-                onTap: () => _line(i),
-              ),
-            ),
-          OutlinedButton.icon(
-            onPressed: _line,
-            icon: const Icon(Icons.add),
-            label: Text(t('paper.add_line')),
-          ),
-          if (!count && _lines.isNotEmpty) ...[
-            gap,
-            Text(
-              t('paper.total', {
-                'total': formatMoney(_lines.fold(0, (s, l) => s + l.value)),
-              }),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (_printed case final printed?
-                when (_lines.fold(0.0, (s, l) => s + l.value) - printed).abs() >
-                    0.05)
-              Text(
-                t('paper.sum_differs', {'total': formatMoney(printed)}),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-          ],
-          gap,
-          if (image &&
-              (_picked != null || saved != null && saved.existsSync())) ...[
-            () {
-              final ImageProvider provider = _picked != null
-                  ? MemoryImage(Uint8List.fromList(_picked!.$2))
-                  : FileImage(saved!);
-              return InkWell(
-                onTap: () => _zoom(provider),
-                child: Image(image: provider, height: 260, fit: BoxFit.contain),
-              );
-            }(),
-            Text(t('paper.tap_to_zoom'), textAlign: TextAlign.center),
-          ],
-          if (_extension == 'pdf') Text(t('paper.pdf_attached')),
-          if (_picked == null && saved != null && saved.existsSync()) ...[
-            gap,
-            OutlinedButton.icon(
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final error = await openFile(saved.path);
-                if (error != null) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(t('file.error', {'error': error}))),
-                  );
-                }
-              },
-              icon: const Icon(Icons.open_in_new),
-              label: Text(t('paper.open_file')),
-            ),
-          ],
-          gap,
-          if (!count && Platform.isAndroid) ...[
-            FilledButton.icon(
-              onPressed: _reading ? null : _live,
-              icon: const Icon(Icons.document_scanner),
-              label: Text(t('paper.live')),
-            ),
-            gap,
-          ],
-          if (hasCamera) ...[
-            OutlinedButton.icon(
-              onPressed: _camera,
-              icon: const Icon(Icons.photo_camera),
-              label: Text(t('paper.take_photo')),
-            ),
-            gap,
-          ],
-          OutlinedButton.icon(
-            onPressed: _file,
-            icon: const Icon(Icons.attach_file),
-            label: Text(t('paper.pick_file')),
-          ),
-          if (!count && canRead(_extension)) ...[
-            gap,
-            OutlinedButton.icon(
-              onPressed: _reading ? null : _readFile,
-              icon: const Icon(Icons.document_scanner_outlined),
-              label: Text(t(_reading ? 'paper.reading' : 'paper.read')),
-            ),
-          ],
-          if (!count) ...[
-            gap,
-            TextButton.icon(
-              onPressed: _paste,
-              icon: const Icon(Icons.content_paste),
-              label: Text(t('paper.paste')),
-            ),
-          ],
-          if (_read.isNotEmpty) ...[
-            gap,
-            Text(
-              _read,
-              style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
-            ),
-          ],
-          if (!count && !_sale) ...[
-            gap,
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                ChoiceChip(
-                  label: Text(t('paper.paid')),
-                  selected: _payBy == null,
-                  onSelected: (_) => setState(() => _payBy = null),
-                ),
-                ChoiceChip(
-                  label: Text(t('paper.unpaid')),
-                  selected: _payBy != null,
-                  onSelected: (_) => setState(
-                    () => _payBy ??= _date.add(const Duration(days: 14)),
+                for (final k in PaperKind.values)
+                  ButtonSegment(
+                    value: k,
+                    label: Text(t('paper.kind.${k.name}')),
                   ),
+              ],
+              selected: {_kind},
+              onSelectionChanged: (v) => setState(() => _kind = v.first),
+            ),
+            gap,
+            if (!count && Platform.isAndroid) ...[
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
                 ),
+                onPressed: _reading ? null : _live,
+                icon: const Icon(Icons.document_scanner),
+                label: Text(t('paper.live')),
+              ),
+              gap,
+            ],
+            if (hasCamera) ...[
+              OutlinedButton.icon(
+                onPressed: _camera,
+                icon: const Icon(Icons.photo_camera),
+                label: Text(t('paper.take_photo')),
+              ),
+              gap,
+            ],
+            Pairs(
+              columns: 1,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _file,
+                  icon: const Icon(Icons.attach_file),
+                  label: Text(t('paper.pick_file')),
+                ),
+                if (!count)
+                  OutlinedButton.icon(
+                    onPressed: _ksef,
+                    icon: const Icon(Icons.description_outlined),
+                    label: Text(t('paper.ksef')),
+                  ),
               ],
             ),
-            if (_payBy != null) ...[
+            if (!count && canRead(_extension)) ...[
               gap,
-              DateField(
-                label: t('paper.pay_by'),
-                value: _payBy,
-                clearable: false,
-                onChanged: (d) => setState(() => _payBy = d ?? _payBy),
+              OutlinedButton.icon(
+                onPressed: _reading ? null : _readFile,
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: Text(t(_reading ? 'paper.reading' : 'paper.read')),
               ),
             ],
-          ],
-          if (widget.paper != null) ...[
+            if (!count) LinkRow(label: t('paper.paste'), onTap: _paste),
             gap,
-            if (widget.farm.mayRemove('document'))
-              TextButton(onPressed: _delete, child: Text(t('action.delete'))),
           ],
-        ],
+          [
+            if (!count) ...[
+              Head(t('paper.verify')),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, label: Text(t('paper.cost'))),
+                  ButtonSegment(value: true, label: Text(t('paper.sale'))),
+                ],
+                selected: {_sale},
+                onSelectionChanged: (v) => setState(() => _sale = v.first),
+              ),
+              gap,
+            ],
+            DateField(
+              label: t('paper.date'),
+              value: _date,
+              clearable: false,
+              onChanged: (d) => setState(() => _date = d ?? _date),
+            ),
+            if (!count) ...[
+              gap,
+              TextField(
+                controller: _number,
+                decoration: InputDecoration(labelText: t('paper.number')),
+              ),
+              gap,
+              SuggestField(
+                controller: _party,
+                label: t(_sale ? 'paper.buyer' : 'paper.seller'),
+                capitalization: TextCapitalization.words,
+                options: suggestions([
+                  for (final p in widget.farm.papers)
+                    if (p.sale == _sale) p.party,
+                ]),
+              ),
+            ],
+            gap,
+            for (final (i, l) in _lines.indexed)
+              Card(
+                child: ListTile(
+                  title: Text(l.name),
+                  subtitle: Text(
+                    [
+                      t('paper.category.${l.category.name}'),
+                      if (l.quantity != 0)
+                        '${formatQuantity(l.quantity)} ${t('unit.${l.unit}')}',
+                    ].join(' · '),
+                  ),
+                  trailing: count ? null : Text(formatMoney(l.value)),
+                  onTap: () => _line(i),
+                ),
+              ),
+            OutlinedButton.icon(
+              onPressed: _line,
+              icon: const Icon(Icons.add),
+              label: Text(t('paper.add_line')),
+            ),
+            if (!count && _lines.isNotEmpty) ...[
+              gap,
+              Text(
+                t('paper.total', {
+                  'total': formatMoney(_lines.fold(0, (s, l) => s + l.value)),
+                }),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (_printed case final printed?
+                  when (_lines.fold(0.0, (s, l) => s + l.value) - printed)
+                          .abs() >
+                      0.05)
+                Text(
+                  t('paper.sum_differs', {'total': formatMoney(printed)}),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+            gap,
+            if (image &&
+                (_picked != null || saved != null && saved.existsSync())) ...[
+              () {
+                final ImageProvider provider = _picked != null
+                    ? MemoryImage(Uint8List.fromList(_picked!.$2))
+                    : FileImage(saved!);
+                return InkWell(
+                  onTap: () => _zoom(provider),
+                  child: Image(
+                    image: provider,
+                    height: 260,
+                    fit: BoxFit.contain,
+                  ),
+                );
+              }(),
+              Text(t('paper.tap_to_zoom'), textAlign: TextAlign.center),
+            ],
+            if (_extension == 'pdf') Text(t('paper.pdf_attached')),
+            if (_picked == null && saved != null && saved.existsSync()) ...[
+              gap,
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await openFile(saved.path);
+                  if (error != null) {
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(t('file.error', {'error': error})),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.open_in_new),
+                label: Text(t('paper.open_file')),
+              ),
+            ],
+            gap,
+            if (_read.isNotEmpty) ...[
+              gap,
+              Text(
+                _read,
+                style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
+              ),
+            ],
+            if (!count && !_sale) ...[
+              gap,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: Text(t('paper.paid')),
+                    selected: _payBy == null,
+                    onSelected: (_) => setState(() => _payBy = null),
+                  ),
+                  ChoiceChip(
+                    label: Text(t('paper.unpaid')),
+                    selected: _payBy != null,
+                    onSelected: (_) => setState(
+                      () => _payBy ??= _date.add(const Duration(days: 14)),
+                    ),
+                  ),
+                ],
+              ),
+              if (_payBy != null) ...[
+                gap,
+                DateField(
+                  label: t('paper.pay_by'),
+                  value: _payBy,
+                  clearable: false,
+                  onChanged: (d) => setState(() => _payBy = d ?? _payBy),
+                ),
+              ],
+            ],
+            if (widget.paper != null) ...[
+              gap,
+              if (widget.farm.mayRemove('document'))
+                TextButton(onPressed: _delete, child: Text(t('action.delete'))),
+            ],
+          ],
+        ),
       ),
       bottomNavigationBar: FormFooter(
         label: widget.farm.can('document') ? t('action.save') : null,

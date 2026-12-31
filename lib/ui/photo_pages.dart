@@ -10,6 +10,8 @@ import '../l10n/strings.dart';
 import 'notes_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
+import 'add_sheet.dart';
 
 /// The parcel whose border holds [place], if any.
 String parcelAt(Farm farm, GeoPoint? place) {
@@ -109,11 +111,6 @@ class _PhotosState extends State<PhotosPage> {
       ];
       final names = {for (final c in farm.crops) c.id: c.name};
       final canPhoto = farm.can('photo');
-      final main = !canPhoto
-          ? null
-          : hasCamera
-          ? (label: 'photo.take', source: takePhoto)
-          : (label: 'photo.pick', source: pickPhoto);
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -126,6 +123,11 @@ class _PhotosState extends State<PhotosPage> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  ChoiceChip(
+                    label: Text(t('journal.all')),
+                    selected: chosen == null,
+                    onSelected: (_) => setState(() => _crop = ''),
+                  ),
                   for (final c in crops)
                     ChoiceChip(
                       label: Text('${c.plotLabel} ${c.name}'.trim()),
@@ -137,69 +139,63 @@ class _PhotosState extends State<PhotosPage> {
               ),
               gap,
             ],
-            if (photos.isEmpty && notes.isEmpty)
+            if (photos.isEmpty && notes.isEmpty) ...[
               Text(
                 t(withNotes ? 'fieldnotes.empty' : 'photo.empty'),
                 textAlign: TextAlign.center,
               ),
-            for (final n in notes)
-              Card(
-                child: ListTile(
-                  leading: Icon(n.audio.isEmpty ? Icons.notes : Icons.mic),
-                  title: Text(
-                    n.text.isEmpty ? t('note.recording') : n.text,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    [formatDate(n.date), ?names[n.cropId]].join(' · '),
-                  ),
-                  onTap: () => openNote(context, farm, n),
-                ),
-              ),
-            for (final x in photos)
-              Card(
-                child: ListTile(
-                  leading: SizedBox.square(
-                    dimension: 56,
-                    child: photoImage(farm, x, width: 160),
-                  ),
-                  title: Text(
-                    [
-                      formatDate(x.date),
-                      if (numbers[x.parcelId] case final number?)
-                        t('parcel.title', {'number': number}),
-                    ].join(' · '),
-                  ),
-                  subtitle: Text(
-                    x.note.isNotEmpty
-                        ? x.note
-                        : t(x.lat == null ? 'photo.no_place' : 'photo.placed'),
-                  ),
-                  onTap: () => openPhoto(context, farm, x),
-                ),
-              ),
-            gap,
-            if (withNotes && farm.can('note')) ...[
-              OutlinedButton.icon(
-                onPressed: () => openNote(context, farm),
-                icon: const Icon(Icons.mic),
-                label: Text(t('note.add')),
-              ),
               gap,
             ],
-            if (canPhoto && hasCamera)
-              OutlinedButton.icon(
-                onPressed: () => _add(context, pickPhoto),
-                icon: const Icon(Icons.folder_open),
-                label: Text(t('photo.pick')),
+            for (final n in notes)
+              InfoCard(
+                leading: Icon(n.audio.isEmpty ? Icons.notes : Icons.mic),
+                title: n.text.isEmpty ? t('note.recording') : n.text,
+                sub: [formatDate(n.date), ?names[n.cropId]].join(' · '),
+                trailing: '›',
+                onTap: () => openNote(context, farm, n),
               ),
+            for (final x in photos)
+              InfoCard(
+                leading: SizedBox.square(
+                  dimension: 56,
+                  child: photoImage(farm, x, width: 160),
+                ),
+                title: [
+                  formatDate(x.date),
+                  if (numbers[x.parcelId] case final number?)
+                    t('parcel.title', {'number': number}),
+                ].join(' · '),
+                sub: x.note.isNotEmpty
+                    ? x.note
+                    : t(x.lat == null ? 'photo.no_place' : 'photo.placed'),
+                trailing: '›',
+                onTap: () => openPhoto(context, farm, x),
+              ),
+            gap,
+            Pairs(
+              columns: canPhoto && hasCamera ? 2 : 1,
+              children: [
+                if (canPhoto && hasCamera)
+                  MenuTile(
+                    icon: Icons.photo_camera_outlined,
+                    label: t('photo.take'),
+                    onTap: () => _add(context, takePhoto),
+                  ),
+                if (withNotes && farm.can('note'))
+                  MenuTile(
+                    icon: Icons.mic,
+                    label: t('note.add'),
+                    onTap: () => openNote(context, farm),
+                  ),
+              ],
+            ),
+            gap,
             if (withPhotos) Text(t('photo.not_arimr')),
           ],
         ),
         bottomNavigationBar: FormFooter(
-          label: main == null ? null : t(main.label),
-          onPressed: main == null ? null : () => _add(context, main.source),
+          label: canPhoto ? t('photo.pick') : null,
+          onPressed: () => _add(context, pickPhoto),
         ),
       );
     },

@@ -10,6 +10,9 @@ import 'documents_page.dart';
 import 'records_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
+import 'mock.dart';
+import 'duties_page.dart';
+import 'fields_page.dart';
 
 class ProfitPage extends StatelessWidget {
   const ProfitPage({super.key, required this.farm});
@@ -60,76 +63,97 @@ class ProfitPage extends StatelessWidget {
           ),
         ),
       );
-      final best = [for (final c in crops) (results[c.id]?.result ?? 0).abs()]
-          .fold(0.0, (a, b) => a > b ? a : b);
+      void details(String title, List<Widget> children) =>
+          showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            builder: (context) => SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: card(title, children),
+              ),
+            ),
+          );
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('profit.title')),
         ),
         body: PageBody(
-          children: [
-            card(t('profit.year', {'year': farm.season}), [
-              Text(
-                formatMoney(year.income - year.spending),
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: year.income < year.spending
-                      ? theme.colorScheme.error
-                      : null,
-                ),
+          maxWidth: 1100,
+          children: split(
+            context,
+            [
+              SeasonPicker(farm: farm),
+              gap,
+              InfoCard(
+                title: t('profit.left', {
+                  'money': formatMoney(year.income - year.spending),
+                }),
+                warn: year.income < year.spending,
+                sub:
+                    '${t('profit.income')}: ${formatMoney(year.income)} · '
+                    '${t('profit.spending')}: ${formatMoney(year.spending)}',
               ),
-              row(t('profit.income'), year.income),
-              row(t('profit.spending'), year.spending),
-              const Divider(),
-              row(
-                t('profit.result'),
-                year.income - year.spending,
-                strong: true,
-              ),
-              if (year.byCategory.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                for (final e in year.byCategory.entries)
-                  row('· ${t('paper.category.${e.key.name}')}', e.value),
-              ],
-            ]),
-            gap,
-            Text(t('profit.crops_help')),
-            gap,
-            if (crops.isEmpty)
-              Text(t('profit.no_crops'), textAlign: TextAlign.center),
-            for (final c in crops)
-              if (results[c.id] case final r?)
-                card(
-                  '${[c.plotLabel, c.name].where((s) => s.isNotEmpty).join(' ')} · ${formatHectares(c.area)} ha',
-                  [
-                    LinearProgressIndicator(
-                      value: best == 0 ? 0 : r.result.abs() / best,
-                      minHeight: 10,
-                      borderRadius: BorderRadius.circular(99),
-                      color: r.result < 0 ? theme.colorScheme.error : null,
-                    ),
-                    const SizedBox(height: 6),
-                    row(t('profit.income'), r.income),
-                    row(t('profit.material'), r.material),
-                    row(t('profit.direct'), r.direct),
-                    const Divider(),
-                    row(t('profit.result'), r.result, strong: true),
-                    if (c.area > 0)
-                      row(t('profit.per_ha'), r.result * 100 / c.area),
-                    if (r.unpriced.isNotEmpty)
-                      Text(
-                        t('profit.unpriced', {
-                          'names': (r.unpriced.toList()..sort()).join(', '),
-                        }),
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
+              if (year.byCategory.isNotEmpty)
+                Fold(
+                  title: t('profit.by_category'),
+                  children: [
+                    for (final e in year.byCategory.entries)
+                      row(t('paper.category.${e.key.name}'), e.value),
                   ],
                 ),
-          ],
+            ],
+            [
+              Head(t('profit.fields')),
+              if (crops.isEmpty)
+                Text(t('profit.no_crops'), textAlign: TextAlign.center),
+              for (final c in crops)
+                if (results[c.id] case final r?)
+                  if ([c.plotLabel, c.name].where((s) => s.isNotEmpty).join(' ')
+                      case final name)
+                    InfoCard(
+                      title: name,
+                      warn: r.result < 0,
+                      sub: [
+                        '${formatHectares(c.area)} ha',
+                        if (c.area > 0)
+                          '${t('profit.per_ha')}: ${formatMoney(r.result * 100 / c.area)}',
+                        if (r.unpriced.isNotEmpty)
+                          t('profit.unpriced', {
+                            'names': (r.unpriced.toList()..sort()).join(', '),
+                          }),
+                      ].join(' · '),
+                      trailing: formatMoney(r.result),
+                      onTap: () =>
+                          details('$name · ${formatHectares(c.area)} ha', [
+                            row(t('profit.income'), r.income),
+                            row(t('profit.material'), r.material),
+                            row(t('profit.direct'), r.direct),
+                            const Divider(),
+                            row(t('profit.result'), r.result, strong: true),
+                            if (c.area > 0)
+                              row(t('profit.per_ha'), r.result * 100 / c.area),
+                          ]),
+                    ),
+              Fold(
+                title: t('profit.how'),
+                children: [Text(t('profit.crops_help'))],
+              ),
+              LinkRow(
+                label: t('duty.money'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => MoneyDutiesPage(farm: farm),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         bottomNavigationBar: FormFooter(
-          label: crops.isEmpty ? null : t('profit.export'),
+          label: crops.isEmpty ? null : t('profit.export.short'),
           onPressed: () => saveToFile(
             context,
             'miedza-wynik-upraw-${farm.season}.csv',

@@ -91,8 +91,8 @@ void main() {
     await tester.tap(find.text('Pozostałe dane'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, 'pług 4'), findsOneWidget);
-    await tester.tap(find.text('żyto a · 7'));
-    await tester.tap(find.text('żyto b · 8'));
+    await tester.tap(find.text('żyto a'));
+    await tester.tap(find.text('żyto b'));
     await tester.pumpAndSettle();
     expect(find.text('Razem: 8,00 ha'), findsOneWidget);
     await tester.enterText(

@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.75.0
+
+Pozostałe ekrany w nowym układzie:
+
+- Mapa: warstwy jako przyciski, „Zaznacz uprawę” na dole.
+- Płodozmian na telefonie: jedna działka, lata jeden pod drugim.
+- Mleko: pole na każdą sztukę i jeden przycisk „Zapisz udój”.
+- Praca w polu: rodzaje i pola do dotknięcia zamiast list.
+- Faktury, nowy dokument, koszty, sprzedaż, skaner, pasze, maszyny, zdjęcia.
+- Pogoda: „Więcej → Pogoda” pokazuje, do której godziny można pryskać; dane z internetu pod osobnym przyciskiem.
+- Dokumenty na kontrolę i ustawienia jako karty; dziennik z przyciskiem „Eksport”.
+- Komputer: dwie kolumny w płodozmianie, mleku, kosztach, nowym dokumencie, kontroli, ustawieniach i pogodzie; dziennik jako tabela.
+
 ## 0.74.0
 
 - Naprawiony szary ekran po „Użyj zaznaczenia”, gdy zaznaczenie zajmowało całą działkę (układ działki w płodozmianie).

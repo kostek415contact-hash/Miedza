@@ -332,6 +332,7 @@ class _SatelliteState extends State<_Satellite> {
             controller: _id,
             decoration: const InputDecoration(labelText: 'Client ID'),
           ),
+          const SizedBox(height: 8),
           TextField(
             controller: _secret,
             obscureText: true,

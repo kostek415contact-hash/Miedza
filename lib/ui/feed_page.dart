@@ -13,7 +13,7 @@ import '../l10n/strings.dart';
 import 'rotation_page.dart';
 import 'widgets.dart';
 import 'stage.dart';
-import 'kit.dart';
+import 'mock.dart';
 
 part 'fodder_page.dart';
 
@@ -57,53 +57,41 @@ class FeedMixPage extends StatelessWidget {
     builder: (context, _) {
       final stock = _feedStock(farm);
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('preset') ? t('feedmix.new') : null,
+          icon: Icons.add,
+          onPressed: () => _open(context, MixForm(farm: farm)),
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('feedmix.title')),
         ),
         body: PageBody(
           children: [
-            Explain(children: [Text(t('feedmix.about'))]),
+            Text(t('feedmix.from_store')),
             gap,
             for (final r in _recipes(farm))
-              Card(
-                child: ListTile(
-                  title: Text(r.name),
-                  subtitle: Text(
-                    [
-                      if (r.group.isNotEmpty) r.group,
-                      for (final p in r.parts)
-                        '${p.name} ${_plain(p.percent)}%',
-                      if (daysLeft(r, (n) => stock[n.toLowerCase()]?.kg)
-                          case final left?)
-                        t('feedmix.lasts', {
-                          'days': left.days,
-                          'name': left.first,
-                        }),
-                    ].join(' · '),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      _open(context, MixBatchPage(farm: farm, id: r.id)),
-                ),
+              InfoCard(
+                title: r.name,
+                sub: [
+                  if (r.group.isNotEmpty) r.group,
+                  for (final p in r.parts) '${p.name} ${_plain(p.percent)}%',
+                  if (daysLeft(r, (n) => stock[n.toLowerCase()]?.kg)
+                      case final left?)
+                    t('feedmix.lasts', {'days': left.days, 'name': left.first}),
+                ].join(' · '),
+                trailing: '›',
+                onTap: () => _open(context, MixBatchPage(farm: farm, id: r.id)),
               ),
-            if (farm.can('preset'))
-              FilledButton.icon(
-                icon: const Icon(Icons.add),
-                label: Text(t('feedmix.new')),
-                onPressed: () => _open(context, MixForm(farm: farm)),
-              ),
-            gap,
-            OutlinedButton(
-              onPressed: () => _open(context, MixValuesPage(farm: farm)),
-              child: Text(t('feedmix.values')),
+            LinkRow(
+              label: t('feedmix.values'),
+              onTap: () => _open(context, MixValuesPage(farm: farm)),
             ),
-            gap,
-            OutlinedButton(
-              onPressed: () => _open(context, FodderPage(farm: farm)),
-              child: Text(t('feedmix.demand')),
+            LinkRow(
+              label: t('feedmix.demand'),
+              onTap: () => _open(context, FodderPage(farm: farm)),
             ),
+            Fold(title: t('explain.why'), children: [Text(t('feedmix.about'))]),
           ],
         ),
       );
