@@ -1,5 +1,36 @@
 # Zmiany
 
+## 0.67.0
+
+- Terminy ekoschematów: kiedy można siać międzyplon ozimy, do kiedy, od kiedy
+  wolno go mulczować i uprawiać pole, od kiedy kosić rośliny miododajne oraz
+  przypomnienie o słomie po zbiorze.
+- Układ działki: szerokość siewnika (granica przeskakuje co pełny przejazd),
+  szerokość pasa, liczba przejazdów, materiał siewny i NPK dla każdej rośliny.
+- Więcej → Dane z internetu: ostrzeżenia IMGW dla powiatu, susza rolnicza IUNG,
+  spadki terenu z GUGiK i kondycja upraw z satelity Copernicus (z własnym
+  darmowym kontem).
+- Więcej → Mieszanie pasz: receptury, wsady do mieszalnika, zdejmowanie
+  składników z magazynu, koszt, białko i energia, na ile dni starczy zapas
+  oraz ile kiszonki, zboża i siana potrzeba na rok.
+- Kilka stad w jednym budynku: właściciele zwierząt i lista zaplanowanych
+  przenosin na stanowiska.
+- Więcej → Skaner kodów i etykiet: zapamiętuje kody z opakowań, odczytuje
+  etykietę ze zdjęcia i dodaje do magazynu.
+
+## 0.66.1
+
+- Usunięte zaznaczanie dojazdu do działki: po usunięciu automatu nie było potrzebne. Małe uprawy (np. ziemniaki) są układane na jednym końcu działki.
+- W ustawieniach płodozmianu zostały tylko plon i wysiew: ceny, koszty i dopłaty służyły automatowi. Zysk liczysz w „Koszty i zysk”.
+
+## 0.66.0
+
+- Koniec z automatem: rośliny i hektary ustawiasz sam. Usunięte „Rozłóż na działkach”, warianty i automatyczny plan płodozmianu.
+- Płodozmian: dotknij pola w tabeli (działka i rok), dodaj rośliny i hektary.
+- Na mapie działki pasy wzdłuż; granicę przeciągasz palcem, hektary zmieniają się na żywo.
+- Podpowiedzi przy każdej roślinie (przerwa, ta sama co rok temu, gleba, pH, za późny siew, herbicydy) i „Dobrze pasowałyby tu”.
+- Zestawienie sezonu: hektary roślin, wolne, nasiona, NPK, próchnica.
+
 ## 0.65.0
 
 - Płodozmian: na jednej działce można ustawić kilka roślin z hektarami dla każdej, przy propozycjach i w planie na kolejne lata.

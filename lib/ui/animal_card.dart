@@ -13,6 +13,7 @@ import '../domain/herd.dart';
 import '../domain/vet.dart';
 import '../l10n/strings.dart';
 import 'farm_icons.dart';
+import 'herd_moves_page.dart';
 import 'herd_plan.dart';
 import 'stage.dart';
 import 'widgets.dart';
@@ -144,6 +145,8 @@ class AnimalCardPage extends StatelessWidget {
           row('herd.field.age', ageLabel(born, farm.today)),
         ],
         row(pig ? 'herd.field.own_number' : 'animal.tag', a.tag),
+        if (farm.ownerName(a.owner) case final owner when owner.isNotEmpty)
+          row('owner.field', owner),
       ]),
       box([
         row('herd.field.building', building?.name ?? t('herd.place.none')),
@@ -151,6 +154,9 @@ class AnimalCardPage extends StatelessWidget {
           row('herd.field.keeping', t('herd.keeping.${a.place[0]}')),
           row('herd.field.place', placeLabel(a.place)),
         ],
+        if (farm.buildings.where((b) => b.id == a.toBuilding).firstOrNull
+            case final to?)
+          row('moves.planned', '${to.name}, ${placeLabel(a.toPlace)}'),
         gap,
         Wrap(
           spacing: 8,
@@ -166,6 +172,13 @@ class AnimalCardPage extends StatelessWidget {
               OutlinedButton(
                 onPressed: () => Navigator.pop(context, 'move'),
                 child: Text(t('herd.move')),
+              ),
+            if (farm.can('animal') &&
+                farm.buildings.any((b) => b.species == a.kind.species))
+              OutlinedButton(
+                onPressed: () =>
+                    _open(context, MovesPage(farm: farm, animal: a.id)),
+                child: Text(t('moves.plan')),
               ),
           ],
         ),
@@ -320,6 +333,7 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
   ];
   late HerdKind _kind = old?.kind ?? _kinds.first;
   late bool? _female = old?.female;
+  late String _owner = old?.owner ?? '';
   late DateTime? _born = old?.born;
   late final _tag = TextEditingController(text: old?.tag);
   late final _name = TextEditingController(text: old?.name);
@@ -350,6 +364,7 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
         'name': _name.text.trim(),
         'female': female,
         'born': _born?.toIso8601String().substring(0, 10),
+        'owner': _owner,
         'count': _kind.group ? int.tryParse(_number.text) ?? 1 : 1,
       }),
     );
@@ -419,6 +434,19 @@ class _AnimalDataFormState extends State<AnimalDataForm> {
             ],
             selected: {?_female},
             onSelectionChanged: (v) => setState(() => _female = v.firstOrNull),
+          ),
+          gap,
+        ],
+        if (widget.farm.presets('herd_owner').isNotEmpty) ...[
+          DropdownButtonFormField<String>(
+            initialValue: widget.farm.ownerName(_owner).isEmpty ? '' : _owner,
+            decoration: InputDecoration(labelText: t('owner.field')),
+            items: [
+              DropdownMenuItem(value: '', child: Text(t('owner.mine'))),
+              for (final o in widget.farm.presets('herd_owner'))
+                DropdownMenuItem(value: o.id, child: Text(o.name)),
+            ],
+            onChanged: (v) => setState(() => _owner = v!),
           ),
           gap,
         ],

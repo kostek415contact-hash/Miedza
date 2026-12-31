@@ -36,6 +36,7 @@ List<Deadline> deadlines({
   required List<Fertilisation> fertilisations,
   List<Call> calls = const [],
   List<AnimalEvent> animals = const [],
+  List<({String parcel, int season, DateTime date})> harvests = const [],
 }) {
   final out = <Deadline>[];
   void add(DateTime date, String key, [Map<String, Object> args = const {}]) =>
@@ -81,14 +82,19 @@ List<Deadline> deadlines({
         due(year, 4, 1, 'due.grass_start');
         due(year, 9, 30, 'due.grass_end');
       case EcoScheme.catchCrop:
+        // the window opens, closes, then what may be done and from when
+        due(year, 7, 1, 'due.catch_open');
         due(year, 10, 1, 'due.catch_sow');
+        due(year, 11, 16, 'due.catch_mulch');
         due(year + 1, 2, 15, 'due.catch_keep');
+        due(year + 1, 2, 16, 'due.catch_free');
       case EcoScheme.nutrientPlan || EcoScheme.nutrientPlanLime:
         // as in 2026: by the end of late applications, winter crops later
         add(DateTime(end.year, end.month, end.day + 25), 'due.plan', args);
         due(year, 9, 30, 'due.plan_winter');
       case EcoScheme.pollinators:
         due(year, 8, 31, 'due.pollinators');
+        due(year, 9, 1, 'due.pollinators_free');
       case EcoScheme.certifiedSeed:
         // the invoice or the release note, 25 days after the application ends
         add(
@@ -111,6 +117,14 @@ List<Deadline> deadlines({
           EcoScheme.straw ||
           EcoScheme.integratedProduction:
         break;
+    }
+  }
+
+  // the straw of a harvested crop has to go into the soil and be written down
+  for (final h in harvests) {
+    final wanted = declared[(h.season, EcoScheme.straw)] ?? const [];
+    if (wanted.contains(h.parcel)) {
+      add(h.date, 'due.straw', {'parcels': h.parcel});
     }
   }
 

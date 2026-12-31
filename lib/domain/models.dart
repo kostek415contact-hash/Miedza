@@ -56,7 +56,6 @@ class Parcel {
     this.excluded = '',
     this.eligible = '',
     this.classMap = '',
-    this.access = '',
     this.arable = 0,
     this.origin = const [],
     this.retired,
@@ -79,7 +78,6 @@ class Parcel {
     excluded: j['excluded'] as String? ?? '',
     eligible: j['eligible'] as String? ?? '',
     classMap: j['class_map'] as String? ?? '',
-    access: j['access'] as String? ?? '',
     arable: j['arable'] as int? ?? 0,
     origin: [for (final x in j['origin'] as List? ?? const []) '$x'],
     retired: j['retired'] as int?,
@@ -115,9 +113,6 @@ class Parcel {
   /// The fields of the land classes with their shapes and areas, as text.
   final String classMap;
 
-  /// The edge one drives in over: "lon lat,lon lat".
-  final String access;
-
   /// The ground on it which can be farmed, without buildings, ditches and
   /// trees; 0 when not known.
   final Ares arable;
@@ -147,7 +142,6 @@ class Parcel {
     if (excluded.isNotEmpty) 'excluded': excluded,
     if (eligible.isNotEmpty) 'eligible': eligible,
     if (classMap.isNotEmpty) 'class_map': classMap,
-    if (access.isNotEmpty) 'access': access,
     if (arable > 0) 'arable': arable,
     if (origin.isNotEmpty) 'origin': origin,
     'retired': ?retired,

@@ -10,6 +10,7 @@ import '../domain/herd_export.dart';
 import '../l10n/strings.dart';
 import 'animal_tiles.dart';
 import 'herd_extras.dart';
+import 'herd_moves_page.dart';
 import 'farm_icons.dart';
 import 'herd_plan.dart';
 import 'records_page.dart';
@@ -83,6 +84,14 @@ class AnimalsPage extends StatelessWidget {
                     child: Text(t('feed.title')),
                   ),
                 OutlinedButton(
+                  onPressed: () => _open(context, OwnersPage(farm: farm)),
+                  child: Text(t('owner.title')),
+                ),
+                OutlinedButton(
+                  onPressed: () => _open(context, MovesPage(farm: farm)),
+                  child: Text(t('moves.title')),
+                ),
+                OutlinedButton(
                   onPressed: () => _open(context, HerdDaysPage(farm: farm)),
                   child: Text(t('herd.days.title')),
                 ),
@@ -106,6 +115,10 @@ class AnimalsPage extends StatelessWidget {
                         farm.buildings,
                         t('csv.animals').split('|'),
                         t,
+                        owners: {
+                          for (final o in farm.presets('herd_owner'))
+                            o.id: o.name,
+                        },
                       ),
                     ),
                   ),
@@ -227,6 +240,7 @@ class _AnimalFormState extends State<AnimalForm> {
       old?.species ??
       (_all.isEmpty ? Species.cattle : inOrder(_all).last.species);
   late bool _welfare = old?.welfare ?? false;
+  late String _owner = old?.owner ?? '';
   late AnimalKind _kind = old?.kind ?? AnimalKind.birth;
   late DateTime _date = old?.date ?? widget.farm.today;
   late bool? _female = old?.female;
@@ -298,6 +312,7 @@ class _AnimalFormState extends State<AnimalForm> {
             ? cleanTag(_mother.text)
             : '',
         note: _note.text.trim(),
+        owner: _owner,
         restricted: pig && _restricted,
         welfare: _species.small && _kind == AnimalKind.birth && _welfare,
         reported: old?.reported,
@@ -340,6 +355,19 @@ class _AnimalFormState extends State<AnimalForm> {
             onChanged: (v) => setState(() => _kind = v!),
           ),
           gap,
+          if (widget.farm.presets('herd_owner').isNotEmpty) ...[
+            DropdownButtonFormField<String>(
+              initialValue: widget.farm.ownerName(_owner).isEmpty ? '' : _owner,
+              decoration: InputDecoration(labelText: t('owner.field')),
+              items: [
+                DropdownMenuItem(value: '', child: Text(t('owner.mine'))),
+                for (final o in widget.farm.presets('herd_owner'))
+                  DropdownMenuItem(value: o.id, child: Text(o.name)),
+              ],
+              onChanged: (v) => setState(() => _owner = v!),
+            ),
+            gap,
+          ],
           DateField(
             label: t('animal.date'),
             value: _date,

@@ -7,15 +7,18 @@ import '../data/notifier.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
 import 'add_sheet.dart';
+import 'barcode_page.dart';
 import 'deadline_pages.dart';
 import 'documents_page.dart';
 import 'farm_icons.dart';
+import 'feed_page.dart';
 import 'history_page.dart';
 import 'info_pages.dart';
 import 'integrations_page.dart';
 import 'machines_page.dart';
 import 'map_page.dart';
 import 'notify_page.dart';
+import 'outside_page.dart';
 import 'photo_pages.dart';
 import 'plan_page.dart';
 import 'profit_page.dart';
@@ -95,6 +98,18 @@ class MorePage extends StatelessWidget {
                 ),
                 tile(
                   '',
+                  Icons.qr_code_scanner,
+                  'scan.title',
+                  () => BarcodePage(farm: farm),
+                ),
+                tile(
+                  '',
+                  Icons.blender_outlined,
+                  'mix.title',
+                  () => FeedMixPage(farm: farm),
+                ),
+                tile(
+                  '',
                   Icons.inventory_2_outlined,
                   'stock.title',
                   () => WarehousePage(farm: farm),
@@ -166,6 +181,12 @@ class MorePage extends StatelessWidget {
                   'machine.title',
                   () => MachinesPage(farm: farm),
                 ),
+              tile(
+                '',
+                Icons.cloud_outlined,
+                'outside.title',
+                () => OutsidePage(farm: farm),
+              ),
               tile(
                 '',
                 Icons.menu_book_outlined,

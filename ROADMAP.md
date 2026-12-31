@@ -12,21 +12,22 @@
 
 - [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat
 - [x] Płodozmian w planerze pól
-- [ ] Planer: przesuwanie granicy palcem z hektarami na żywo
-- [ ] Planer: pasy jako wielokrotność szerokości siewnika i opryskiwacza
-- [ ] Planer: potrzeby kukurydzy i zbóż z liczby zwierząt
-- [ ] Planer: po zapisie ilość nasion, nawozów i terminy siewu
+- [x] Układ działki: przesuwanie granicy palcem z hektarami na żywo
+- [x] Układ działki: pasy jako wielokrotność szerokości siewnika i opryskiwacza (siewnik przyciąga granicę, opryskiwacz pokazuje liczbę przejazdów, 0.67.0)
+- [x] Układ działki: potrzeby kukurydzy i zbóż z liczby zwierząt (jako podpowiedź) (w Mieszaniu pasz, 0.67.0)
+- [x] Układ działki: ilość materiału siewnego i NPK pod każdą rośliną (0.67.0)
+- [ ] Układ działki: terminy siewu (jako podpowiedź)
 
-- [ ] Przypomnienia dla wszystkich ekoschematów: do kiedy trzeba zasiać (np. międzyplon ozimy) i od kiedy wolno już uprawiać lub usunąć; dla każdej praktyki z jej terminami, jako powiadomienie i w terminach.
+- [x] Przypomnienia dla wszystkich ekoschematów: do kiedy trzeba zasiać (np. międzyplon ozimy) i od kiedy wolno już uprawiać lub usunąć; dla każdej praktyki z jej terminami, jako powiadomienie i w terminach. (międzyplon, miododajne, słoma; pozostałe praktyki bez nowych dat, 0.67.0)
 
 - Uprawy z ARiMR: zadeklarowane uprawy z publicznej mapy są pobierane (0.61.0). Powierzchnia uprawna (MKO) i wolne miejsce na mapie w 0.61.3.
 
 Dane z internetu (wybrane 2026-12-30):
 
-- [ ] IMGW: ostrzeżenia meteorologiczne dla powiatu gospodarstwa (pogoda już jest).
-- [ ] IUNG: zagrożenie suszą dla gminy i upraw (monitoring suszy).
-- [ ] GUGiK: spadki terenu z numerycznego modelu terenu, na mapie i w płodozmianie.
-- [ ] Zdjęcia satelitarne Copernicus: kondycja upraw (NDVI) na mapie. Wymaga darmowego konta i klucza, wpisywanych w Integracjach.
+- [x] IMGW: ostrzeżenia meteorologiczne dla powiatu gospodarstwa (pogoda już jest). (0.67.0, do sprawdzenia na żywo)
+- [x] IUNG: zagrożenie suszą dla gminy i upraw (monitoring suszy). (0.67.0, do sprawdzenia na żywo)
+- [x] GUGiK: spadki terenu z numerycznego modelu terenu, na mapie i w płodozmianie. (w liczbach i podpowiedziach, bez warstwy na mapie, 0.67.0)
+- [x] Zdjęcia satelitarne Copernicus: kondycja upraw (NDVI) na mapie. Wymaga darmowego konta i klucza, wpisywanych w Integracjach. (klucz wpisywany na ekranie Dane z internetu, 0.67.0, nie sprawdzone z kontem)
 
 W tej kolejności:
 
@@ -109,40 +110,34 @@ Poza tą kolejnością: asystent AI.
 - [x] Tereny bez płatności (szare pasy z mapek wniosku) na mapie działki.
 - [ ] Drzewa, oczka, rowy i miedze z mapek (NEK, OP): potrzebny wniosek, na którego mapkach występują.
 
-### Planer pól (płodozmian na mapie)
+### Ręczny układ działki i podpowiedzi
+
+Automatyczne rozkładanie usunięte w 0.66.0: układ jest ręczny, aplikacja tylko podpowiada.
 
 - [x] Płodozmian dobierany do klasy ziemi.
 - [x] Klasy w obrębie działki: powierzchnia każdej klasy i dobór roślin do kawałków (granice klas z mapy rejestru gruntów).
-- [x] Planowanie nie tylko na istniejących uprawach: wpisuję, ile czego chcę, a aplikacja sama dzieli działki i pokazuje na mapie, gdzie co ma być.
-- [x] Uwzględnianie dojazdu do każdego kawałka.
-- [x] Uwzględnianie kolejności koszenia: da się dojechać bez przejazdu przez niezebraną uprawę.
-- [x] Bez skrawków (np. 1 a): minimalna wielkość i histereza, żeby podział nie zmieniał się przy drobnej zmianie powierzchni.
-- [x] Zaznaczenie krawędzi działki, przy której jest dojazd.
-- [ ] Szerokość maszyn: kawałki na wielokrotność siewnika, opryskiwacza i hedera, bez klinów.
-- [ ] Proste podziały: pasy wzdłuż dłuższego boku z miejscem na uwrocia.
-- [ ] Scalanie: ta sama roślina obok siebie, także na sąsiednich działkach.
+- [ ] Szerokość maszyn: podpowiedź dla hedera (siewnik i opryskiwacz są od 0.67.0).
+- [x] Proste podziały: pasy wzdłuż dłuższego boku z miejscem na uwrocia.
+- [ ] Scalanie: podpowiedź, gdy ta sama roślina może leżeć obok siebie na sąsiednich działkach.
 - [ ] Odległość od gospodarstwa: kiszonka i buraki bliżej, dojazd pod pryzmę i odbiór.
 - [ ] Miejsca w polu: mokre, kamieniste, zacienione, zaznaczane raz.
 - [ ] Skarpy i woda: strefy buforowe i ostrzeżenia przed erozją.
 - [ ] Ugór i pasy kwietne na najsłabszych kawałkach.
-- [ ] Ręczne przesuwanie granicy na mapie, reszta przelicza się sama.
-- [ ] Blokada przyjętych granic do czasu odblokowania.
+- [x] Ręczne przesuwanie granicy na mapie.
 - [ ] Kolejka prac: orka, siew i zbiór z jak najmniejszą liczbą przejazdów.
-- [ ] Zapotrzebowanie na paszę z liczby zwierząt: ile hektarów kukurydzy, zboża i traw potrzeba.
+- [x] Zapotrzebowanie na paszę z liczby zwierząt: ile hektarów kukurydzy, zboża i traw potrzeba. (0.67.0)
 - [ ] Kontraktacje i magazyn: ile trzeba zebrać i czy zmieści się w silosach.
 - [ ] Eksport granic i linii do AgOpenWeb albo odbiornika RTK.
 - [ ] Plan do wniosku: nowe uprawy z powierzchniami i ekoschematami do przepisania do eWniosekPlus.
-- [ ] Czas i paliwo: koszt prac i przejazdów dla każdego wariantu.
-- [ ] „Co, jeśli”: przeliczenie po wymarznięciu, suszy albo zmianie cen.
 - [ ] Plan a wykonanie: co miało być, co zasiano i zebrano.
 
 ### Mieszanie pasz
 
-- [ ] Receptury dla grup zwierząt (krowy, opasy, tuczniki, warchlaki): składniki i udział procentowy.
-- [ ] Kalkulator partii: wpisuję kilogramy, aplikacja liczy składniki i dzieli na porcje mieszalnika (jak przy zaprawianiu nasion).
-- [ ] Rozchód z magazynu po wymieszaniu i ostrzeżenie, na ile dni starczy zapasu.
-- [ ] Koszt tony mieszanki.
-- [ ] Białko i energia mieszanki z wartości składników (wartości do potwierdzenia z wiarygodnego źródła).
+- [x] Receptury dla grup zwierząt (krowy, opasy, tuczniki, warchlaki): składniki i udział procentowy. (0.67.0)
+- [x] Kalkulator partii: wpisuję kilogramy, aplikacja liczy składniki i dzieli na porcje mieszalnika (jak przy zaprawianiu nasion). (0.67.0)
+- [x] Rozchód z magazynu po wymieszaniu i ostrzeżenie, na ile dni starczy zapasu. (0.67.0)
+- [x] Koszt tony mieszanki. (0.67.0)
+- [x] Białko i energia mieszanki z własnych wartości składników, bez wbudowanych norm. (0.67.0)
 
 ## Integracje
 
@@ -198,6 +193,6 @@ Zasady:
 
 ## Pomysły
 
-- [ ] Skaner kodów kreskowych i etykiet: skan opakowania środka, nawozu lub nasion rozpoznaje produkt, dodaje go do magazynu i podpowiada w opryskach i nawożeniu.
-- [ ] Kilka stad w jednym budynku, różni właściciele: każde zwierzę należy do stada, plan budynku pokazuje, czyje jest, a rejestry i zgłoszenia są osobne dla każdego właściciela.
-- [ ] Lista przenosin: plan, które zwierzę ma trafić na które stanowisko; po przeprowadzeniu odhacza się i plan budynku sam się zmienia.
+- [x] Skaner kodów kreskowych i etykiet: skan opakowania środka, nawozu lub nasion rozpoznaje produkt, dodaje go do magazynu i podpowiada w opryskach i nawożeniu. (0.67.0, do sprawdzenia aparatem)
+- [x] Kilka stad w jednym budynku, różni właściciele: każde zwierzę należy do stada, plan budynku pokazuje, czyje jest, a rejestry i zgłoszenia są osobne dla każdego właściciela. (właściciel na karcie i w zdarzeniach, szukanie po właścicielu, eksport, 0.67.0)
+- [x] Lista przenosin: plan, które zwierzę ma trafić na które stanowisko; po przeprowadzeniu odhacza się i plan budynku sam się zmienia. (0.67.0)

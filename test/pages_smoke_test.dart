@@ -4,6 +4,17 @@ import 'package:miedza/data/farm.dart';
 import 'package:miedza/data/store.dart';
 import 'package:miedza/data/sync.dart';
 import 'package:miedza/data/sync_status.dart';
+import 'package:miedza/domain/animals.dart';
+import 'package:miedza/domain/herd.dart';
+import 'package:miedza/domain/models.dart';
+import 'package:miedza/domain/preset.dart';
+import 'package:miedza/ui/animal_card.dart';
+import 'package:miedza/ui/animal_pages.dart';
+import 'package:miedza/ui/barcode_page.dart';
+import 'package:miedza/ui/feed_page.dart';
+import 'package:miedza/ui/herd_moves_page.dart';
+import 'package:miedza/ui/outside_page.dart';
+import 'package:miedza/ui/rotation_page.dart';
 import 'package:miedza/ui/fertilisation_list.dart';
 import 'package:miedza/ui/info_pages.dart';
 import 'package:miedza/ui/notes_page.dart';
@@ -18,6 +29,53 @@ void main() {
     addTearDown(tester.view.reset);
     final farm = Farm(Store.memory(), clock: () => DateTime(2027, 3, 1));
     final sync = Sync(farm);
+    farm
+      ..saveParcel(
+        const Parcel(
+          id: 'p',
+          number: '236',
+          area: 100,
+          cadastralId: '302807_2.0026.236',
+          outline: 'POLYGON((17 52,17.001 52,17.001 52.001,17 52.001,17 52))',
+        ),
+      )
+      ..saveBuilding(
+        const Building(
+          id: 'b',
+          name: 'Obora',
+          species: Species.cattle,
+          rows: 1,
+          perRow: 4,
+        ),
+      )
+      ..saveAnimal(
+        const Animal(
+          id: 'PL1',
+          kind: HerdKind.cow,
+          tag: 'PL1',
+          owner: 'o',
+          toBuilding: 'b',
+          toPlace: 's1',
+        ),
+      )
+      ..savePreset(
+        const Preset(id: 'o', form: 'herd_owner', name: 'Jan', data: {}),
+      )
+      ..savePreset(
+        const Preset(
+          id: 'mix',
+          form: 'feed_recipe',
+          name: 'Dla krów',
+          data: {
+            'mixer': 500,
+            'daily': 200,
+            'parts': [
+              {'name': 'Śruta jęczmienna', 'percent': 70},
+              {'name': 'Makuch rzepakowy', 'percent': 30},
+            ],
+          },
+        ),
+      );
     for (final page in [
       const NormsPage(),
       SettingsPage(
@@ -27,6 +85,18 @@ void main() {
       PhotosPage(farm: farm),
       NoteForm(farm: farm),
       RolesPage(sync: sync),
+      OutsidePage(farm: farm),
+      FeedMixPage(farm: farm),
+      MixForm(farm: farm),
+      MixBatchPage(farm: farm, id: 'mix'),
+      MixValuesPage(farm: farm),
+      FodderPage(farm: farm),
+      OwnersPage(farm: farm),
+      MovesPage(farm: farm, animal: 'PL1'),
+      BarcodePage(farm: farm),
+      RotationSettingsPage(farm: farm),
+      AnimalDataForm(farm: farm, species: Species.cattle),
+      AnimalForm(farm: farm),
       Scaffold(
         body: Builder(
           builder: (context) =>

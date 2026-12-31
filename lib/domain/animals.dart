@@ -41,6 +41,7 @@ class AnimalEvent {
     this.restricted = false,
     this.welfare = false,
     this.reported,
+    this.owner = '',
   });
 
   factory AnimalEvent.fromJson(String id, Map<String, Object?> j) =>
@@ -57,6 +58,7 @@ class AnimalEvent {
         restricted: j['restricted'] as bool? ?? false,
         welfare: j['welfare'] as bool? ?? false,
         reported: DateTime.tryParse(j['reported'] as String? ?? ''),
+        owner: j['owner'] as String? ?? '',
       );
 
   final String id;
@@ -84,6 +86,9 @@ class AnimalEvent {
   /// When the farmer marked it as sent to IRZplus.
   final DateTime? reported;
 
+  /// The owner of the herd when it is not our own.
+  final String owner;
+
   AnimalEvent markReported(DateTime? when) => AnimalEvent(
     id: id,
     species: species,
@@ -97,6 +102,7 @@ class AnimalEvent {
     restricted: restricted,
     welfare: welfare,
     reported: when,
+    owner: owner,
   );
 
   Map<String, Object?> toJson() => {
@@ -111,6 +117,7 @@ class AnimalEvent {
     'restricted': restricted,
     'welfare': welfare,
     'reported': reported == null ? null : _day(reported!),
+    'owner': owner,
   };
 
   /// The last day for the report, or null when there is nothing to send.

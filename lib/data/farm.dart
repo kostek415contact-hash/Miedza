@@ -42,15 +42,13 @@ class Farm extends ChangeNotifier {
     rotationCrops = {
       for (final k in saved?['rotationCrops'] as List? ?? const []) '$k',
     };
-    rotationYears = saved?['rotationYears'] as int? ?? 3;
-    rotationSequence = [
-      for (final k in saved?['rotationSequence'] as List? ?? const []) '$k',
-    ];
     rotationBreaks = {
       for (final e in (saved?['rotationBreaks'] as Map? ?? const {}).entries)
         '${e.key}': e.value as int,
     };
     tank = saved?['tank'] as String? ?? '';
+    seeder = saved?['seeder'] as String? ?? '';
+    sprayWidth = saved?['sprayWidth'] as String? ?? '';
     notify = NotifySettings.fromJson(
       (saved?['notify'] as Map?)?.cast<String, Object?>(),
     );
@@ -96,20 +94,11 @@ class Farm extends ChangeNotifier {
   /// Crops to propose in the rotation; empty means those grown so far.
   late Set<String> rotationCrops;
 
-  /// Settings of the automatic rotation: seasons ahead, an own order of
-  /// crops, breaks in years by the name of a crop group.
-  late int rotationYears;
-  late List<String> rotationSequence;
+  /// Breaks in years by the name of a crop group.
   late Map<String, int> rotationBreaks;
 
-  void setRotationPlan({
-    int? years,
-    List<String>? sequence,
-    Map<String, int>? breaks,
-  }) {
-    rotationYears = years ?? rotationYears;
-    rotationSequence = sequence ?? rotationSequence;
-    rotationBreaks = breaks ?? rotationBreaks;
+  void setRotationBreaks(Map<String, int> breaks) {
+    rotationBreaks = breaks;
     _saveSettings();
   }
 
@@ -122,6 +111,9 @@ class Farm extends ChangeNotifier {
 
   /// Spray liquid in litres per hectare and the sprayer's tank, as typed.
   late String water, tank;
+
+  /// Working widths of the drill and the sprayer in metres, as typed.
+  late String seeder, sprayWidth;
 
   /// Where the declared crops are asked for, if not at the usual address;
   /// "{year}" stands for the year.
@@ -469,20 +461,6 @@ class Farm extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Rules of the automatic rotation: hectares wanted of a crop, parcels not
-  /// to be planned, crops not allowed on them and crops set by hand.
-  Map<String, ({Ares? min, Ares? max})> get rotationLimits => {
-    for (final e in store.all('rotation_rule').entries)
-      if (e.key.startsWith('crop:'))
-        e.key.substring(5): (
-          min: e.value['min'] as int?,
-          max: e.value['max'] as int?,
-        ),
-  };
-
-  void setRotationLimit(String crop, Ares? min, Ares? max) =>
-      setRotationRule('crop:$crop', {'min': min, 'max': max});
-
   /// The stored rule of a crop (`crop:key`), a parcel (`parcel:id`) or the
   /// whole farm (`farm`).
   Map<String, Object?> rotationRule(String id) =>
@@ -497,57 +475,14 @@ class Farm extends ChangeNotifier {
     _rule(id, data);
   }
 
-  Map<String, ({bool fixed, Set<String> banned})> get rotationFields => {
-    for (final e in store.all('rotation_rule').entries)
-      if (e.key.startsWith('parcel:'))
-        e.key.substring(7): (
-          fixed: e.value['fixed'] == true,
-          banned: {for (final k in e.value['banned'] as List? ?? []) '$k'},
-        ),
+  /// Crops the farmer does not want on a parcel; the hints say so.
+  Set<String> bannedOn(String parcel) => {
+    for (final k in rotationRule('parcel:$parcel')['banned'] as List? ?? [])
+      '$k',
   };
 
-  void setRotationField(String parcel, bool fixed, Set<String> banned) =>
-      setRotationRule('parcel:$parcel', {
-        'fixed': fixed ? true : null,
-        'banned': banned.toList(),
-      });
-
-  /// Season, parcel id, crop key.
-  Map<int, Map<String, String>> get rotationPins {
-    final out = <int, Map<String, String>>{};
-    for (final e in store.all('rotation_rule').entries) {
-      final id = e.key.split(':');
-      if (id.first == 'pin') {
-        (out[int.parse(id[1])] ??= {})[id[2]] = '${e.value['crop']}';
-      }
-    }
-    return out;
-  }
-
-  void setRotationPin(int season, String parcel, String? crop) =>
-      _rule('pin:$season:$parcel', {'crop': ?crop});
-
-  /// Several crops set on one parcel: season, parcel id, crop key to ares.
-  Map<int, Map<String, Map<String, Ares>>> get rotationSplits {
-    final out = <int, Map<String, Map<String, Ares>>>{};
-    for (final e in store.all('rotation_rule').entries) {
-      final id = e.key.split(':');
-      final split = e.value['split'];
-      if (id.first == 'pin' && split is Map) {
-        (out[int.parse(id[1])] ??= {})[id[2]] = Map<String, int>.from(split);
-      }
-    }
-    return out;
-  }
-
-  /// The largest of them is also the pin, which the automatic choice sees.
-  void setRotationSplit(int season, String parcel, Map<String, Ares> split) =>
-      _rule('pin:$season:$parcel', {
-        if (split.isNotEmpty) ...{
-          'crop': split.entries.reduce((a, b) => b.value > a.value ? b : a).key,
-          'split': split,
-        },
-      });
+  void setBanned(String parcel, Set<String> banned) =>
+      setRotationRule('parcel:$parcel', {'banned': banned.toList()});
 
   void _rule(String id, Map<String, Object?> data) {
     if (data.isNotEmpty) {
@@ -591,6 +526,7 @@ class Farm extends ChangeNotifier {
               ? HerdKind.bull
               : HerdKind.cow,
           female: e.value.female,
+          owner: e.value.owner,
           born: e.value.kind == AnimalKind.birth ? e.value.date : null,
         ),
     };
@@ -616,6 +552,28 @@ class Farm extends ChangeNotifier {
 
   void saveAnimal(Animal a) => _put('animal', a.id, a.toJson());
 
+  /// The name of another herd's owner; empty for our own animals.
+  String ownerName(String id) =>
+      presets('herd_owner').where((o) => o.id == id).firstOrNull?.name ?? '';
+
+  /// Why [a] cannot stand on [place] of [b], as a key of the text; null when
+  /// it can.
+  String? moveProblem(Animal a, Building b, String place) {
+    if (a.kind.species != b.species) return 'herd.move.species';
+    if (!b.places.contains(place)) return 'moves.gone';
+    if (a.kind.group && !place.startsWith('p')) return 'herd.move.group';
+    final there = animals
+        .where(
+          (x) =>
+              x.id != a.id &&
+              x.goneEvent.isEmpty &&
+              x.building == b.id &&
+              x.place == place,
+        )
+        .fold(0, (sum, x) => sum + x.count);
+    return there + a.count > b.capacity(place) ? 'herd.move.full' : null;
+  }
+
   void deleteAnimal(String id) {
     store.delete('animal', id);
     notifyListeners();
@@ -623,7 +581,9 @@ class Farm extends ChangeNotifier {
 
   /// [count] heads leave the farm by [event]; a part of a group stays.
   void removeAnimal(Animal a, AnimalEvent event) {
-    saveAnimalEvent(event);
+    saveAnimalEvent(
+      AnimalEvent.fromJson(event.id, {...event.toJson(), 'owner': a.owner}),
+    );
     if (a.kind.group && event.count < a.count) {
       saveAnimal(a.change({'count': a.count - event.count}));
       saveAnimal(
@@ -769,6 +729,15 @@ class Farm extends ChangeNotifier {
     fertilisations: fertilisations,
     calls: schedule?.calls ?? const [],
     animals: animalEvents,
+    harvests: [
+      for (final c in crops)
+        if (c.endKind == EndKind.harvest)
+          if (c.endedOn case final day?)
+            for (final part in c.parts)
+              if (allParcels.where((p) => p.id == part.parcelId).firstOrNull
+                  case final parcel?)
+                (parcel: parcel.number, season: c.season, date: day),
+    ],
   );
 
   /// What the phone should remind of: the dates above and, for every growing
@@ -873,6 +842,16 @@ class Farm extends ChangeNotifier {
     store.put('setting', 'app', _settings());
   }
 
+  /// Does not notify: it is saved while the user types.
+  void setWidths({required String seeder, required String sprayWidth}) {
+    this.seeder = seeder;
+    this.sprayWidth = sprayWidth;
+    store.put('setting', 'app', _settings());
+  }
+
+  double? get seederWidth => double.tryParse(seeder.replaceAll(',', '.'));
+  double? get sprayerWidth => double.tryParse(sprayWidth.replaceAll(',', '.'));
+
   void setAgencyAddress(String value) {
     agencyAddress = value;
     _saveSettings();
@@ -889,10 +868,10 @@ class Farm extends ChangeNotifier {
     'motion': motion,
     'water': water,
     'rotationCrops': rotationCrops.toList(),
-    'rotationYears': rotationYears,
-    'rotationSequence': rotationSequence,
     'rotationBreaks': rotationBreaks,
     'tank': tank,
+    'seeder': seeder,
+    'sprayWidth': sprayWidth,
     'notify': notify.toJson(),
   };
 

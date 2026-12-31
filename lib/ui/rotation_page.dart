@@ -14,21 +14,16 @@ import '../domain/rotation_extras.dart';
 import '../domain/soil.dart';
 import '../l10n/strings.dart';
 import 'fields_page.dart' show SeasonPicker;
-import 'records_page.dart' show savePdf;
 import 'soil_pages.dart';
-import 'stage.dart';
 import 'widgets.dart';
 import '../domain/class_map.dart';
 import '../domain/field_plan.dart';
 import '../domain/shapes.dart';
 import 'zoom_map.dart';
 
-part 'field_planner_page.dart';
-part 'rotation_map_page.dart';
-part 'rotation_plan_page.dart';
-part 'rotation_planning.dart';
+part 'parcel_plan_page.dart';
+part 'rotation_facts.dart';
 part 'rotation_settings_pages.dart';
-part 'rotation_split.dart';
 
 /// The catalogue key of a crop name; the name itself when it is not there.
 String cropKey(String name) =>
@@ -61,6 +56,18 @@ List<String> _cropsIn(Farm farm, String parcel, int season) {
     }
   }
   return areas.keys.toList()..sort((a, b) => areas[b]!.compareTo(areas[a]!));
+}
+
+/// The ares of every main crop of a parcel in a season.
+Map<String, Ares> _cropAreas(Farm farm, String parcel, int season) {
+  final areas = <String, Ares>{};
+  for (final c in farm.crops) {
+    if (c.season == season && c.kind == CropKind.main && c.areaOn(parcel) > 0) {
+      final key = cropKey(c.name);
+      areas[key] = (areas[key] ?? 0) + c.areaOn(parcel);
+    }
+  }
+  return areas;
 }
 
 /// The key of the largest main crop of a parcel in every season.
@@ -267,12 +274,6 @@ class RotationPage extends StatefulWidget {
 }
 
 class _RotationState extends State<RotationPage> {
-  /// The proposal picked for a parcel; the best one when none was.
-  final _picked = <String, String>{};
-
-  /// Parcels on which several crops were chosen instead.
-  final _split = <String, Map<String, Ares>>{};
-
   Farm get farm => widget.farm;
 
   @override
@@ -288,44 +289,32 @@ class _RotationState extends State<RotationPage> {
     final season = farm.season;
     final theme = Theme.of(context);
     final report = gaec7(season, farm.crops, cropKey, lineage: farm.lineage);
-    final wanted = _wantedOn(farm);
     final parcels = farm.parcels;
     final history = {for (final p in parcels) p.id: _historyOf(farm, p.id)};
     String percent(double v) => '${(v * 100).floor()}%';
-    final free = <(Parcel, List<Proposal>)>[
-      for (final p in parcels)
-        if (history[p.id]![season] == null)
-          (
-            p,
-            proposals(
-              season: season,
-              history: history[p.id]!,
-              wanted: wanted,
-              soil: _soilOf(farm, p.id),
-              breaks: _breaksOn(farm),
-            ).take(3).toList(),
-          ),
-    ];
-    final chosen = [
-      for (final (p, options) in free)
-        if (options.isNotEmpty) (p, _choice(p, options)),
-    ];
     return [
       SeasonPicker(farm: farm),
       if (parcels.isEmpty)
         Text(t('rotation.no_parcels'))
-      else
+      else ...[
         _CropTable(
-          years: [for (var y = season - 3; y <= season; y++) y],
+          years: [for (var y = season - 1; y <= season + 2; y++) y],
           parcels: parcels,
           cell: (year, p) => (
             key: history[p.id]![year],
             text: _together(_cropsIn(farm, p.id, year)),
             marked: year == season,
             icon: null,
-            tap: null,
+            tap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ParcelPlanPage(farm: farm, parcel: p.id, season: year),
+              ),
+            ),
           ),
         ),
+        Text(t('rotation.hint.tap'), style: theme.textTheme.bodySmall),
+      ],
       for (final p in parcels)
         if (history[p.id]![season - 1] case final last?)
           if (history[p.id]![season - 2] == last &&
@@ -387,170 +376,16 @@ class _RotationState extends State<RotationPage> {
           ),
         ),
       ),
-      FilledButton.icon(
-        icon: const Icon(Icons.grid_view),
-        label: Text(t('planner.title')),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => FieldPlannerPage(farm: farm)),
-        ),
-      ),
-      const SizedBox(height: 8),
-      FilledButton.icon(
-        icon: const Icon(Icons.auto_awesome),
-        label: Text(t('rotation.auto')),
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => RotationPlanPage(farm: farm)),
-        ),
-      ),
-      const SizedBox(height: 8),
+      ..._facts(context, farm),
       _inputs(context, farm),
-      gap,
-      if (chosen.isNotEmpty) ...[
-        Text(
-          t('rotation.pick', {'season': season}),
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        for (final (p, options) in free)
-          if (options.isNotEmpty) _parcel(context, p, history[p.id]!, options),
-        if (widget.farm.can('crop'))
-          FilledButton.icon(
-            icon: const Icon(Icons.check),
-            label: Text(t('rotation.add_chosen')),
-            onPressed: () => _add(context, chosen),
-          ),
-        gap,
-        Text(t('rotation.advice_note'), style: theme.textTheme.bodySmall),
-      ],
-    ];
-  }
-
-  String _choice(Parcel p, List<Proposal> options) =>
-      options.any((o) => o.key == _picked[p.id])
-      ? _picked[p.id]!
-      : options.first.key;
-
-  Widget _parcel(
-    BuildContext context,
-    Parcel parcel,
-    Map<int, String> history,
-    List<Proposal> options,
-  ) {
-    final theme = Theme.of(context);
-    final last = history[farm.season - 1];
-    final choice = _choice(parcel, options);
-    final advice = options.firstWhere((o) => o.key == choice).advice;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${parcel.number} · ${formatHectares(parcel.area)} ha',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (last != null)
-                  Text(
-                    t('rotation.after', {'crop': _nameOf(last)}),
-                    style: theme.textTheme.bodySmall,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final o in options)
-                  ChoiceChip(
-                    label: Text(t(o.key)),
-                    selected: o.key == choice,
-                    onSelected: (_) =>
-                        setState(() => _picked[parcel.id] = o.key),
-                  ),
-              ],
-            ),
-            if (_split[parcel.id] case final split?)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  split.entries
-                      .map((e) => '${t(e.key)} ${formatHectares(e.value)} ha')
-                      .join(' + '),
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-            Wrap(
-              children: [
-                TextButton.icon(
-                  icon: const Icon(Icons.call_split),
-                  label: Text(t('rotation.split')),
-                  onPressed: () async {
-                    final split = await _askSplit(
-                      context,
-                      parcel,
-                      _split[parcel.id] ?? _halves(parcel, choice),
-                    );
-                    if (split != null && mounted) {
-                      setState(() => _split[parcel.id] = split);
-                    }
-                  },
-                ),
-                if (_split.containsKey(parcel.id))
-                  TextButton(
-                    onPressed: () => setState(() => _split.remove(parcel.id)),
-                    child: Text(t('rotation.split.one')),
-                  ),
-              ],
-            ),
-            if (advice.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  advice.map((a) => t('rotation.advice.${a.name}')).join(' · '),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-          ],
-        ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.tune),
+        label: Text(t('rotation.settings')),
+        onPressed: () =>
+            _open(context, farm, () => RotationSettingsPage(farm: farm)),
       ),
-    );
-  }
-
-  Future<void> _add(BuildContext context, List<(Parcel, String)> chosen) async {
-    final parts = [
-      for (final (parcel, key) in chosen)
-        for (final e in (_split[parcel.id] ?? {key: parcel.area}).entries)
-          (parcel, e.key, e.value),
     ];
-    final yes = await confirm(
-      context,
-      t('rotation.add_chosen'),
-      t('rotation.add_chosen.question', {
-        'season': farm.season,
-        'list': parts
-            .map((c) => '${c.$1.number}: ${t(c.$2)} ${formatHectares(c.$3)} ha')
-            .join('\n'),
-      }),
-      t('rotation.add'),
-    );
-    if (!yes) return;
-    for (final (parcel, key, area) in parts) {
-      farm.saveCrop(
-        Crop(
-          id: Store.newId(),
-          name: t(key),
-          season: farm.season,
-          eppo: cropCatalog[key]!,
-          parts: [CropPart(parcel.id, area)],
-        ),
-      );
-    }
   }
 }
 
@@ -622,9 +457,10 @@ class RotationCropsPage extends StatelessWidget {
                             for (var n = 1; n <= 6; n++)
                               DropdownMenuItem(value: n, child: Text('$n')),
                           ],
-                          onChanged: (n) => farm.setRotationPlan(
-                            breaks: {...farm.rotationBreaks, e.key.name: n!},
-                          ),
+                          onChanged: (n) => farm.setRotationBreaks({
+                            ...farm.rotationBreaks,
+                            e.key.name: n!,
+                          }),
                         ),
                       ],
                     ),

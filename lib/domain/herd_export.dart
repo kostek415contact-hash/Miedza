@@ -39,11 +39,12 @@ String animalsCsv(
   Iterable<Animal> animals,
   Iterable<Building> buildings,
   List<String> header,
-  Label t,
-) {
+  Label t, {
+  Map<String, String> owners = const {},
+}) {
   final names = {for (final b in buildings) b.id: b.name};
   return _csv([
-    header,
+    [...header, if (owners.isNotEmpty) t('owner.column')],
     for (final a in animals)
       if (a.goneEvent.isEmpty)
         [
@@ -56,6 +57,7 @@ String animalsCsv(
           names[a.building] ?? '',
           '${a.count}',
           t('herd.tag.${a.tagState.name}'),
+          if (owners.isNotEmpty) owners[a.owner] ?? '',
         ],
   ]);
 }

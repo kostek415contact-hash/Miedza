@@ -106,7 +106,14 @@ class ReportsPage extends StatelessWidget {
             for (final e in waiting)
               Card(
                 child: ListTile(
-                  title: Text(animalTitle(e)),
+                  title: Text(
+                    [
+                      animalTitle(e),
+                      if (farm.ownerName(e.owner) case final o
+                          when o.isNotEmpty)
+                        o,
+                    ].join(' · '),
+                  ),
                   subtitle: Text(
                     '${daysLeft(e.reportBy!, farm.today)} · '
                     '${t('animal.by', {'date': formatDate(e.reportBy!)})}',

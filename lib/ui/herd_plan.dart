@@ -10,6 +10,7 @@ import 'animal_card.dart';
 import 'animal_pages.dart';
 import 'reports_page.dart';
 import 'farm_icons.dart';
+import 'herd_moves_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
 
@@ -106,7 +107,9 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
   bool _matches(Animal a) {
     final q = foldText(_query.text);
     return q.isNotEmpty &&
-        (foldText('${a.name} ${t('herd.kind.${a.kind.name}')}').contains(q) ||
+        (foldText(
+              '${a.name} ${t('herd.kind.${a.kind.name}')} ${farm.ownerName(a.owner)}',
+            ).contains(q) ||
             foldText(a.tag).contains(q));
   }
 
@@ -330,6 +333,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             for (final s in Species.values)
               ('+ ${t(buildingKind(s))}', () => _edit(null, s)),
           ],
+          (t('moves.title'), () => _push<void>(context, MovesPage(farm: farm))),
           (
             t('herd.register'),
             () => _push<void>(context, AnimalsPage(farm: farm)),

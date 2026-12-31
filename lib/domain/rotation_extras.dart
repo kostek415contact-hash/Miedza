@@ -48,32 +48,6 @@ Map<CropGroup, int> breaksFor(
   return out;
 }
 
-enum Machine { beet, potato, forage, vegetable }
-
-const machineCrops = {
-  Machine.beet: {'crops.sugar_beet', 'crops.fodder_beet'},
-  Machine.potato: {'crops.potato'},
-  Machine.forage: {'crops.maize'},
-  Machine.vegetable: {'crops.onion', 'crops.carrot', 'crops.cabbage'},
-};
-
-const _early = {
-  'crops.winter_barley',
-  'crops.winter_rape',
-  'crops.winter_wheat',
-  'crops.winter_rye',
-  'crops.winter_triticale',
-  'crops.peas',
-};
-
-/// Whether a catch crop fits between [crop] and [next]: an early harvest and
-/// a spring sowing after it.
-bool catchCropFits(String? crop, String? next) =>
-    _early.contains(crop) &&
-    next != null &&
-    !next.contains('winter_') &&
-    !{'crops.grass', 'crops.alfalfa', 'crops.clover'}.contains(next);
-
 enum Harvest { july, august, autumn }
 
 Harvest? harvestOf(String key) => switch (key) {
@@ -173,38 +147,4 @@ const seedRates = <String, double>{
     p * yieldPerHa * ha,
     k * yieldPerHa * ha,
   );
-}
-
-/// Manure at [rate] t/ha to the crops which pay best for it, until the
-/// [tonnes] run out. Index of the field and the tonnes for it.
-Map<int, double> manureOrder(
-  List<(String, Ares)> fields,
-  double tonnes, {
-  double rate = 30,
-}) {
-  const order = [
-    CropGroup.potato,
-    CropGroup.beet,
-    CropGroup.vegetable,
-    CropGroup.maize,
-    CropGroup.rape,
-  ];
-  final wanted =
-      [
-        for (final (i, f) in fields.indexed)
-          if (order.contains(groupOf(f.$1))) (i, f),
-      ]..sort(
-        (a, b) => order
-            .indexOf(groupOf(a.$2.$1))
-            .compareTo(order.indexOf(groupOf(b.$2.$1))),
-      );
-  final out = <int, double>{};
-  var left = tonnes;
-  for (final (i, f) in wanted) {
-    if (left <= 0) break;
-    final give = f.$2 / 100 * rate;
-    out[i] = give < left ? give : left;
-    left -= give;
-  }
-  return out;
 }

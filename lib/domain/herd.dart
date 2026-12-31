@@ -124,6 +124,9 @@ class Animal {
     this.calved,
     this.count = 1,
     this.goneEvent = '',
+    this.owner = '',
+    this.toBuilding = '',
+    this.toPlace = '',
   });
 
   factory Animal.fromJson(String id, Map<String, Object?> j) {
@@ -143,6 +146,9 @@ class Animal {
       calved: day('calved'),
       count: j['count'] as int? ?? 1,
       goneEvent: j['gone_event'] as String? ?? '',
+      owner: j['owner'] as String? ?? '',
+      toBuilding: j['to_building'] as String? ?? '',
+      toPlace: j['to_place'] as String? ?? '',
     );
   }
 
@@ -166,6 +172,12 @@ class Animal {
   /// The register event by which it left the farm.
   final String goneEvent;
 
+  /// Whose it is when another herd shares the building; empty for our own.
+  final String owner;
+
+  /// Where it is planned to go; empty when no move is planned.
+  final String toBuilding, toPlace;
+
   Map<String, Object?> toJson() => {
     'kind': kind.name,
     'tag': tag,
@@ -180,6 +192,9 @@ class Animal {
     'calved': _day(calved),
     'count': count,
     'gone_event': goneEvent,
+    'owner': owner,
+    'to_building': toBuilding,
+    'to_place': toPlace,
   };
 
   Animal at(String building, String place) =>
