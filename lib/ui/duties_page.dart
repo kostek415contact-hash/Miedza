@@ -180,7 +180,12 @@ class MoneyDutiesPage extends StatelessWidget {
   Future<void> _policy(BuildContext context, [Policy? old]) async {
     final result = await showDialog<Policy>(
       context: context,
-      builder: (_) => _PolicyDialog(today: farm.today, old: old),
+      builder: (_) => _PolicyDialog(
+        today: farm.today,
+        old: old,
+        before: farm.policies,
+        cropArea: farm.insured.$2,
+      ),
     );
     if (result != null) farm.savePolicy(result);
   }
@@ -256,10 +261,19 @@ class MoneyDutiesPage extends StatelessWidget {
 }
 
 class _PolicyDialog extends StatefulWidget {
-  const _PolicyDialog({required this.today, this.old});
+  const _PolicyDialog({
+    required this.today,
+    required this.before,
+    required this.cropArea,
+    this.old,
+  });
 
   final DateTime today;
   final Policy? old;
+
+  /// Earlier policies and the area of crops, to fill a new one.
+  final List<Policy> before;
+  final int cropArea;
 
   @override
   State<_PolicyDialog> createState() => _PolicyState();
@@ -274,6 +288,22 @@ class _PolicyState extends State<_PolicyDialog> {
   late var _until =
       widget.old?.until ??
       DateTime(widget.today.year + 1, widget.today.month, widget.today.day);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.old == null) _fill();
+  }
+
+  /// The name of the last policy of this kind, and for crops their area.
+  void _fill() {
+    final last = widget.before.where((p) => p.kind == _kind).toList()
+      ..sort((a, b) => b.until.compareTo(a.until));
+    _name.text = last.firstOrNull?.name ?? '';
+    _area.text = _kind == 'crops' && widget.cropArea > 0
+        ? formatHectares(widget.cropArea)
+        : '';
+  }
 
   @override
   void dispose() {
@@ -296,7 +326,10 @@ class _PolicyState extends State<_PolicyDialog> {
                 ChoiceChip(
                   label: Text(t('duty.policy.$kind')),
                   selected: _kind == kind,
-                  onSelected: (_) => setState(() => _kind = kind),
+                  onSelected: (_) => setState(() {
+                    _kind = kind;
+                    if (widget.old == null) _fill();
+                  }),
                 ),
             ],
           ),

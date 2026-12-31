@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/sample.dart';
 import '../domain/command.dart';
 import '../domain/field_work.dart';
 import '../l10n/strings.dart';
@@ -113,6 +114,18 @@ class StartPage extends StatelessWidget {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
+                            ),
+                          if (farm.mayLoadSample)
+                            TextButton.icon(
+                              onPressed: farm.loadSample,
+                              icon: const Icon(Icons.science_outlined),
+                              label: Text(t('sample.try')),
+                            ),
+                          if (farm.hasSample && farm.isOwner)
+                            TextButton.icon(
+                              onPressed: farm.removeSample,
+                              icon: const Icon(Icons.delete_sweep_outlined),
+                              label: Text(t('sample.remove')),
                             ),
                         ],
                       ),

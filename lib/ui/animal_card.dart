@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
+import '../data/husbandry.dart';
 import '../data/store.dart';
 import '../data/updater.dart';
 import '../data/vet_register.dart';
@@ -567,7 +568,23 @@ class _TreatingFormState extends State<TreatingForm> {
     _product = null;
   });
 
+  /// The medicine given before comes with its days, periods, unit and vet;
+  /// the periods of the register win over the remembered ones.
+  void _likeBefore(String drug) {
+    final last = _earlier.where((x) => x.drug == drug.trim()).firstOrNull;
+    if (last == null || drug.trim().isEmpty) return;
+    setState(() {
+      _days.text = '${last.days}';
+      _meat.text = last.meatDays > 0 ? '${last.meatDays}' : '';
+      _milk.text = last.milkHours > 0 ? '${last.milkHours}' : '';
+      _unit = last.unit;
+      if (_vet.text.trim().isEmpty) _vet.text = last.vet;
+      if (_what.text.trim().isEmpty) _what.text = last.what;
+    });
+  }
+
   void _pick(String title) {
+    _likeBefore(title);
     final product = vetRegister.where((p) => p.title == title).firstOrNull;
     if (product == null) return;
     final periods = product.periods(animal.kind.species);
@@ -856,7 +873,20 @@ class _LeaveFormState extends State<LeaveForm> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
+    final until = _kind == AnimalKind.death
+        ? null
+        : widget.farm.withdrawalUntil(animal.id, _date);
+    if (until != null &&
+        !await confirm(
+          context,
+          t('withdraw.title'),
+          t('withdraw.text', {'date': formatDate(until)}),
+          t('withdraw.anyway'),
+        )) {
+      return;
+    }
+    if (!mounted) return;
     // pigs are counted by number, the others are known by their ear tags
     final tagged = animal.kind.species != Species.pigs;
     final typed = int.tryParse(_count.text.trim()) ?? animal.count;
@@ -921,7 +951,7 @@ class _LeaveFormState extends State<LeaveForm> {
                 ),
             ],
           ),
-          if (sale && until.isNotEmpty)
+          if (_kind != AnimalKind.death && until.isNotEmpty)
             Card(
               color: Theme.of(context).colorScheme.errorContainer,
               child: ListTile(

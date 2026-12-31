@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/store.dart';
+import '../domain/autofill.dart';
 import '../domain/accounts.dart';
 import '../domain/business.dart';
 import '../domain/feed.dart';
@@ -203,9 +204,10 @@ class _MixFormState extends State<MixForm> {
             decoration: InputDecoration(labelText: t('feedmix.name')),
           ),
           gap,
-          TextField(
+          SuggestField(
             controller: _group,
-            decoration: InputDecoration(labelText: t('feedmix.group')),
+            label: t('feedmix.group'),
+            options: suggestions(_recipes(widget.farm).map((r) => r.group)),
           ),
           gap,
           for (final (i, r) in _parts.indexed) ...[

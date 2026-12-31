@@ -4,6 +4,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/husbandry.dart';
 import '../data/farm.dart';
 import '../data/ocr.dart';
 import '../data/register_asset.dart';
@@ -235,6 +236,7 @@ class _BarcodeState extends State<BarcodePage> {
     listenable: farm,
     builder: (context, _) {
       final name = _name.text.trim();
+      final paid = farm.seesMoney ? farm.lastPrice(name, _unit) : null;
       final stock = [
         for (final s in warehouse(farm.papers, farm.used))
           if (s.name.toLowerCase() == name.toLowerCase())
@@ -324,6 +326,14 @@ class _BarcodeState extends State<BarcodePage> {
             ),
             gap,
             if (farm.seesMoney) number(_price, 'pack.price'),
+            if (paid != null)
+              Text(
+                t('price.last', {
+                  'price': paid.price.toStringAsFixed(2).replaceAll('.', ','),
+                  'unit': t('unit.$_unit'),
+                  'date': formatDate(paid.date),
+                }),
+              ),
             if (stock.isNotEmpty)
               Text(t('pack.stock', {'amount': stock.join(', ')})),
             gap,

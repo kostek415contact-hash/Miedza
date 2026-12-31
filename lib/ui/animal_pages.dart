@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/husbandry.dart';
+import '../data/photo_source.dart';
+import 'animal_qr.dart';
+import 'milk_page.dart';
 import '../data/store.dart';
 import '../domain/animals.dart';
 import '../domain/autofill.dart';
@@ -41,7 +45,22 @@ class AnimalsPage extends StatelessWidget {
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       );
       return Scaffold(
-        appBar: AppBar(title: Text(t('herd.register'))),
+        appBar: AppBar(
+          title: Text(t('herd.register')),
+          actions: [
+            if (hasCamera)
+              IconButton(
+                icon: const Icon(Icons.qr_code_scanner),
+                tooltip: t('qr.scan'),
+                onPressed: () => scanAnimal(context, farm),
+              ),
+            IconButton(
+              icon: const Icon(Icons.qr_code_2),
+              tooltip: t('qr.print'),
+              onPressed: () => printQrSheet(context, farm),
+            ),
+          ],
+        ),
         body: PageBody(
           children: [
             Text(
@@ -58,6 +77,12 @@ class AnimalsPage extends StatelessWidget {
             ),
             gap,
             AnimalTiles(farm: farm),
+            gap,
+            OutlinedButton.icon(
+              onPressed: () => _open(context, MilkPage(farm: farm)),
+              icon: const Icon(Icons.water_drop_outlined),
+              label: Text(t('milk.title')),
+            ),
             gap,
             OutlinedButton.icon(
               onPressed: () => _open(context, ReportsPage(farm: farm)),
@@ -295,6 +320,22 @@ class _AnimalFormState extends State<AnimalForm> {
           t('animal.check'),
           t(cattle ? 'animal.not_here' : 'animal.too_many'),
           t('action.save'),
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    final treated = cattle && (_kind == AnimalKind.sale || _kind == AnimalKind.slaughter)
+        ? widget.farm.animalByTag(tag)
+        : null;
+    final until = treated == null
+        ? null
+        : widget.farm.withdrawalUntil(treated.id, _date);
+    if (until != null &&
+        !await confirm(
+          context,
+          t('withdraw.title'),
+          t('withdraw.text', {'date': formatDate(until)}),
+          t('withdraw.anyway'),
         )) {
       return;
     }

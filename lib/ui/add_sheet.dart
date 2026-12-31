@@ -30,8 +30,8 @@ const workIcons = {
 /// "What did you do?": every kind of entry one tap away.
 /// The kind of record an entry of the sheet writes.
 String _kind(Object value) => switch (value) {
-  'spray' => 'treatment',
-  'fertilisation' => 'fertilisation',
+  'spray' || 'spray_again' => 'treatment',
+  'fertilisation' || 'fertilisation_again' => 'fertilisation',
   'animal' => 'animal_event',
   'photo' => 'photo',
   'paper' => 'document',
@@ -72,6 +72,31 @@ Future<void> openEntry(BuildContext context, Farm farm, Object choice) async {
   void open(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   switch (choice) {
+    case 'spray_again':
+      final last = farm.treatments.firstOrNull;
+      if (last == null) return;
+      open(
+        TreatmentForm(
+          farm: farm,
+          copyOf: last,
+          cropId: _growing(farm).any((c) => c.id == last.cropId)
+              ? last.cropId
+              : null,
+        ),
+      );
+    case 'fertilisation_again':
+      final last = farm.fertilisations.firstOrNull;
+      if (last == null) return;
+      open(
+        FertilisationForm(
+          farm: farm,
+          name: last.name,
+          dose: last.dose,
+          cropId: _growing(farm).any((c) => c.id == last.cropId)
+              ? last.cropId
+              : null,
+        ),
+      );
     case 'spray':
       open(TreatmentForm(farm: farm));
     case 'fertilisation':
@@ -147,6 +172,8 @@ class _AddSheet extends StatelessWidget {
       ('paper', Icons.receipt_long, t('add.paper')),
       ('note', Icons.mic, t('add.note')),
     ];
+    final spray = farm.treatments.firstOrNull;
+    final fed = farm.fertilisations.firstOrNull;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -155,6 +182,31 @@ class _AddSheet extends StatelessWidget {
           children: [
             Text(t('add.title'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 12),
+            for (final (value, icon, label) in [
+              if (spray != null)
+                (
+                  'spray_again',
+                  Icons.replay,
+                  t('add.again_spray', {
+                    'what': spray.products.map((p) => p.name).join(', '),
+                  }),
+                ),
+              if (fed != null)
+                (
+                  'fertilisation_again',
+                  Icons.replay,
+                  t('add.again_fert', {'what': '${fed.name} ${fed.dose}'}),
+                ),
+            ])
+              if (_allowed(farm, value))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton.icon(
+                    icon: Icon(icon),
+                    label: Text(label),
+                    onPressed: () => Navigator.pop(context, value),
+                  ),
+                ),
             TileGrid(
               children: [
                 for (final (value, icon, label) in items)

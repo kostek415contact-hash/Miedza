@@ -58,6 +58,12 @@ class _EndCropPageState extends State<EndCropPage> {
   @override
   void initState() {
     super.initState();
+    // what was done with the residue of this plant the last time
+    final before = [
+      for (final c in widget.farm.crops)
+        if (c.name == widget.crop.name && c.residue.isNotEmpty) c,
+    ]..sort((a, b) => b.season.compareTo(a.season));
+    _residue.text = before.firstOrNull?.residue ?? '';
     if (widget.total case final total?) {
       _total.text = total;
       _convert(total, _yield, (t) => t * 100 / widget.crop.area);

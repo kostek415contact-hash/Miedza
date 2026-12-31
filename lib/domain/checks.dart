@@ -17,6 +17,12 @@ String? normalizeTime(String text) {
   return '${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
 }
 
+/// The hour and minute of this moment, as typed in the forms.
+String timeNow([DateTime? at]) {
+  final now = at ?? DateTime.now();
+  return normalizeTime('${now.hour}:${now.minute.toString().padLeft(2, '0')}')!;
+}
+
 /// Growth stage: empty, one of 00 to 99, or a range such as 31-32.
 bool isBbch(String text) =>
     RegExp(r'^(\d{2}(\s*-\s*\d{2})?)?$').hasMatch(text.trim());

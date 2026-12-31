@@ -575,6 +575,30 @@ class Farm extends ChangeNotifier {
     return there + a.count > b.capacity(place) ? 'herd.move.full' : null;
   }
 
+  /// Removes the records whose id starts with [prefix] and the field records
+  /// of crops with such an id.
+  void removeStartingWith(String prefix) {
+    for (final kind in [
+      'parcel',
+      'crop',
+      'work',
+      'treatment',
+      'fertilisation',
+      'building',
+      'animal',
+      'vet_treatment',
+    ]) {
+      for (final e in store.all(kind).entries.toList()) {
+        if (e.key.startsWith(prefix) ||
+            '${e.value['crop_id'] ?? ''}'.startsWith(prefix) ||
+            '${e.value['animal'] ?? ''}'.startsWith(prefix)) {
+          store.delete(kind, e.key);
+        }
+      }
+    }
+    notifyListeners();
+  }
+
   void deleteAnimal(String id) {
     store.delete('animal', id);
     notifyListeners();

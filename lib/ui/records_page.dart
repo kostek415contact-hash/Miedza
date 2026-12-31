@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
+import '../data/store.dart';
 import '../domain/export.dart';
 import '../domain/models.dart';
 import '../domain/other_use.dart';
@@ -496,6 +497,40 @@ Future<void> makeBackup(BuildContext context, Farm farm) => saveToFile(
   'miedza-kopia-${farm.today.toIso8601String().substring(0, 10)}.db',
   Uint8List.fromList(farm.store.snapshot()),
 );
+
+/// Restores a backup into nowhere, to see that it works: the chosen file, or
+/// without [fromFile] one made now.
+Future<void> checkBackup(
+  BuildContext context,
+  Farm farm, {
+  required bool fromFile,
+}) async {
+  Directory? dir;
+  try {
+    final picked = fromFile ? await FilePicker.pickFile() : null;
+    if (fromFile && picked == null) return;
+    dir = Directory.systemTemp.createTempSync('miedza');
+    final copy = File('${dir.path}/check.db')
+      ..writeAsBytesSync(
+        picked == null ? farm.store.snapshot() : await picked.readAsBytes(),
+      );
+    final count = Store.tryBackup(copy.path);
+    farm.store.setLocal(
+      'backup_checked',
+      farm.today.toIso8601String().substring(0, 10),
+    );
+    farm.reload();
+    if (context.mounted) {
+      _say(context, t('backup.works', {'count': count}));
+    }
+  } on FormatException {
+    if (context.mounted) _say(context, t('backup.not_backup'));
+  } catch (e) {
+    if (context.mounted) _say(context, t('file.error', {'error': e}));
+  } finally {
+    dir?.deleteSync(recursive: true);
+  }
+}
 
 Future<void> restoreBackup(BuildContext context, Farm farm) async {
   Directory? dir;

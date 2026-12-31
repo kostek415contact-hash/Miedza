@@ -362,7 +362,36 @@ class _WorkFormState extends State<WorkForm> {
   @override
   void initState() {
     super.initState();
-    if (w == null) _fillFromLast();
+    if (w == null) {
+      _fillFromLast();
+      _fillSowing();
+    }
+  }
+
+  /// Sowing of a plant done before: the same density and seed, unless typed.
+  void _fillSowing() {
+    if (w != null || _kind != WorkKind.sowing) return;
+    final names = {for (final c in _crops) c.name};
+    final ids = {
+      for (final c in widget.farm.crops)
+        if (names.contains(c.name)) c.id,
+    };
+    final last = _earlier
+        .where((x) => x.kind == WorkKind.sowing && ids.contains(x.cropId))
+        .firstOrNull;
+    if (last == null) return;
+    for (final (field, value) in [
+      (_plants, last.plants),
+      (_tgw, last.tgw),
+      (_germination, last.germination),
+      (_rate, last.rate),
+      (_depth, last.depth),
+    ]) {
+      if (field.text.trim().isEmpty && value.isNotEmpty) {
+        field.text = value;
+        _filled = true;
+      }
+    }
   }
 
   /// What the last work of this kind was done with.
@@ -561,7 +590,10 @@ class _WorkFormState extends State<WorkForm> {
                   label: Text(_cropLabel(c)),
                   selected: _picked.contains(c.id),
                   onSelected: (on) => setState(
-                    () => on ? _picked.add(c.id) : _picked.remove(c.id),
+                    () {
+                      on ? _picked.add(c.id) : _picked.remove(c.id);
+                      _fillSowing();
+                    },
                   ),
                 ),
             ],
@@ -580,6 +612,7 @@ class _WorkFormState extends State<WorkForm> {
           onChanged: (v) => setState(() {
             _kind = v!;
             if (w == null) _fillFromLast();
+            _fillSowing();
           }),
         ),
         gap,

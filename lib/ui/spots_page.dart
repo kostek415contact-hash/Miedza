@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/autofill.dart';
 import '../data/duties.dart';
 import '../data/farm.dart';
 import '../data/photo_source.dart';
@@ -289,10 +290,13 @@ class _SpotState extends State<SpotForm> {
               inputFormatters: decimalInput,
               decoration: InputDecoration(labelText: t('spot.area')),
             ),
-          TextField(
+          SuggestField(
             controller: _note,
-            maxLines: null,
-            decoration: InputDecoration(labelText: t('duty.folder.note')),
+            label: t('duty.folder.note'),
+            options: suggestions([
+              for (final s in farm.spots)
+                if (s.kind == _kind) s.note,
+            ]),
           ),
           gap,
           OutlinedButton.icon(

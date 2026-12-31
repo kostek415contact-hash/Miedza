@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.70.0
+
+- Mleko i przyrosty: udój i ważenia, najsłabsze sztuki na górze, zarobek po paszy przy podanej cenie mleka.
+- Karencja przed sprzedażą i ubojem: ostrzeżenie, które trzeba potwierdzić. Także przy wpisie mleka.
+- Kody QR przy stanowiskach: wydruk PDF i skan otwierający kartę zwierzęcia (telefon).
+- „Jak ostatnio” w „+”: ostatni oprysk lub nawóz jednym dotknięciem.
+- Widżet z terminami na ekranie telefonu (Android).
+- Próbne odtworzenie kopii z potwierdzeniem, przypomnienie co kwartał.
+- Dane przykładowe dla nowych użytkowników, usuwane jednym przyciskiem.
+- Więcej samouzupełniania: leczenie, siew, resztki po zbiorze, polisy, godzina „Teraz”, ostatnia cena zakupu, podpowiedzi grup pasz i notatek o miejscach.
+
 ## 0.69.0
 
 - Więcej → Pogoda do oprysku: godziny zielone, żółte i czerwone (wiatr, deszcz,

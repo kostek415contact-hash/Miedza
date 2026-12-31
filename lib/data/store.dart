@@ -297,6 +297,17 @@ class Store {
     }
   }
 
+  /// Tries the backup at [from] on an empty database kept in memory, and
+  /// returns how many records came back. Nothing of this device is touched.
+  static int tryBackup(String from) {
+    final trial = Store.memory();
+    trial.restore(from);
+    return trial._db
+            .select('SELECT COUNT(*) AS n FROM records WHERE deleted = 0')
+            .single['n']
+        as int;
+  }
+
   /// Removes every record and picture of this device, keeping its settings.
   /// The database and the pictures from before stay next to it.
   void wipe() {

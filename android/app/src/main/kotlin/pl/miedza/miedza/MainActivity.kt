@@ -20,6 +20,15 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "miedza/widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    MiedzaWidget.store(this, call.arguments as String)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "miedza/secure")
             .setMethodCallHandler { call, result ->
                 try {

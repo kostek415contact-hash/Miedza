@@ -404,7 +404,17 @@ class _TreatmentFormState extends State<TreatmentForm> {
       inputFormatters: formatters,
       autocorrect: false,
       textInputAction: TextInputAction.next,
-      decoration: InputDecoration(labelText: t(label), errorMaxLines: 2),
+      decoration: InputDecoration(
+        labelText: t(label),
+        errorMaxLines: 2,
+        // one tap for the hour of now; never filled in by itself
+        suffixIcon: label == 'treatment.time'
+            ? TextButton(
+                onPressed: () => controller.text = timeNow(),
+                child: Text(t('time.now')),
+              )
+            : null,
+      ),
       validator: check,
     ),
   );

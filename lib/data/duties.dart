@@ -111,6 +111,15 @@ extension Duties on Farm {
         .fold(0, (sum, c) => sum + c.area),
   );
 
+  /// Three months after the last trial of a backup; before the first one the
+  /// start of the next quarter.
+  DateTime get backupCheckDue {
+    final last = DateTime.tryParse(store.local('backup_checked'));
+    return last != null
+        ? DateTime(last.year, last.month + 3, last.day)
+        : DateTime(today.year, (today.month - 1) ~/ 3 * 3 + 4);
+  }
+
   /// Payments not ticked off, applications for the refund and ends of
   /// policies; money is shown only to those who see it.
   List<Deadline> get dutyDates {
@@ -140,6 +149,8 @@ extension Duties on Farm {
           if (p.sale && p.payBy != null && !done.contains('paid-${p.id}'))
             Deadline(p.payBy!, 'due.buyer', {'name': p.party}),
       ],
+      // a backup which was never tried may not work
+      Deadline(backupCheckDue, 'due.backup', const {}),
       // game damage is best reported within three days of seeing it
       for (final s in spots)
         if (s.kind == 'game' && !done.contains('damage-${s.id}'))

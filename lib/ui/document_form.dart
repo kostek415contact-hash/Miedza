@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/husbandry.dart';
 import '../data/farm.dart';
 import '../data/ocr.dart';
 import '../data/open_file.dart';
@@ -687,6 +688,20 @@ class _LineDialogState extends State<_LineDialog> {
         if (!widget.count || c.stocked) c,
     ];
     if (!categories.contains(_category)) _category = categories.first;
+    // shown, not typed in: prices change from one delivery to the next
+    String? lastPriceText() {
+      final paid = widget.sale || !widget.farm.seesMoney
+          ? null
+          : widget.farm.lastPrice(_name, _unit);
+      return paid == null
+          ? null
+          : t('price.last', {
+              'price': paid.price.toStringAsFixed(2).replaceAll('.', ','),
+              'unit': t('unit.$_unit'),
+              'date': formatDate(paid.date),
+            });
+    }
+
     return AlertDialog(
       scrollable: true,
       title: Text(t('paper.line')),
@@ -788,6 +803,7 @@ class _LineDialogState extends State<_LineDialog> {
               decoration: InputDecoration(
                 labelText: t('paper.value'),
                 errorText: _valueError,
+                helperText: lastPriceText(),
               ),
             ),
             if (widget.sale || !_category.usedByRecords) ...[

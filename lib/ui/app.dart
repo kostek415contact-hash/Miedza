@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
 import '../data/notifier.dart';
+import '../data/phone_widget.dart';
 import '../data/sync.dart';
 import '../data/sync_status.dart';
 import '../l10n/strings.dart';
@@ -94,6 +95,7 @@ class _ShellState extends State<_Shell> {
     // off in tests, like the update check
     if (widget.checkUpdates && PhoneNotifications.supported) {
       _notifier = Notifier(widget.farm, PhoneNotifications())..start();
+      feedPhoneWidget(widget.farm);
     }
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sync.start());

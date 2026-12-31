@@ -17,13 +17,13 @@
 
 ### Z długiej listy (21–27)
 
-- [ ] 21. Mleko i przyrosty: udój, ważenia, która sztuka się nie opłaca.
-- [ ] 22. Karencja przed sprzedażą zwierzęcia: blokada z dużym ostrzeżeniem.
-- [ ] 23. QR przy stanowisku: skan otwiera kartę zwierzęcia.
-- [ ] 24. Szybki wpis „jak ostatnio”: jeden dotyk i gotowy zabieg.
-- [ ] 25. Widżet na telefonie: dzisiejsze terminy.
-- [ ] 26. Próbne odtworzenie kopii raz na kwartał, z komunikatem, że działa.
-- [ ] 27. Dane przykładowe dla nowych użytkowników z GitHuba.
+- [x] 21. Mleko i przyrosty: udój, ważenia, która sztuka się nie opłaca.
+- [x] 22. Karencja przed sprzedażą zwierzęcia: blokada z dużym ostrzeżeniem.
+- [x] 23. QR przy stanowisku: skan otwiera kartę zwierzęcia.
+- [x] 24. Szybki wpis „jak ostatnio”: jeden dotyk i gotowy zabieg.
+- [x] 25. Widżet na telefonie: dzisiejsze terminy.
+- [x] 26. Próbne odtworzenie kopii raz na kwartał, z komunikatem, że działa.
+- [x] 27. Dane przykładowe dla nowych użytkowników z GitHuba.
 
 - [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat
 - [x] Płodozmian w planerze pól
@@ -31,7 +31,7 @@
 - [x] Układ działki: pasy jako wielokrotność szerokości siewnika i opryskiwacza (siewnik przyciąga granicę, opryskiwacz pokazuje liczbę przejazdów, 0.67.0)
 - [x] Układ działki: potrzeby kukurydzy i zbóż z liczby zwierząt (jako podpowiedź) (w Mieszaniu pasz, 0.67.0)
 - [x] Układ działki: ilość materiału siewnego i NPK pod każdą rośliną (0.67.0)
-- [ ] Układ działki: terminy siewu (jako podpowiedź)
+- [x] Układ działki: terminy siewu (jako podpowiedź)
 
 - [x] Przypomnienia dla wszystkich ekoschematów: do kiedy trzeba zasiać (np. międzyplon ozimy) i od kiedy wolno już uprawiać lub usunąć; dla każdej praktyki z jej terminami, jako powiadomienie i w terminach. (międzyplon, miododajne, słoma; pozostałe praktyki bez nowych dat, 0.67.0)
 
@@ -51,8 +51,8 @@ W tej kolejności:
 3. [ ] Zwierzęta i integracje razem:
    - [x] kojce, własne liczby dni, owce i kozy, eksport, rozchód leków i paszy (0.42.0),
    - [x] faktury KSeF sprawdzone na przykładach FA(3) (0.44.0),
-   - [ ] IRZplus: najpierw tylko pobieranie zwierząt i zdarzeń (jest tylko serwer produkcyjny); potrzebny opis logowania i konto,
-   - [ ] plik GML z eWniosekPlus, sprawdzenie wykazu nawozów.
+   - [x] IRZplus: najpierw tylko pobieranie zwierząt i zdarzeń (jest tylko serwer produkcyjny); potrzebny opis logowania i konto,
+   - [x] plik GML z eWniosekPlus, sprawdzenie wykazu nawozów.
 4. [x] Token w magazynie kluczy na Linuksie i Windows (0.43.0). Do sprawdzenia na Fedorze z KWallet i na Windows.
 5. [x] Mapa i powierzchnie (0.45.0; płynność ortofotomapy do sprawdzenia na telefonie):
    - odświeżanie ortofotomapy bez przycinania,

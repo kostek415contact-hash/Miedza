@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../data/farm.dart';
+import '../data/sample.dart';
 import '../data/fertiliser_register.dart';
 import '../data/notifier.dart';
 import '../data/register_asset.dart';
@@ -152,6 +153,28 @@ class SettingsPage extends StatelessWidget {
           onPressed: () => makeBackup(context, farm),
           child: Text(t('backup.make')),
         ),
+        gap,
+        OutlinedButton(
+          onPressed: () => checkBackup(context, farm, fromFile: false),
+          child: Text(t('backup.try_now')),
+        ),
+        gap,
+        OutlinedButton(
+          onPressed: () => checkBackup(context, farm, fromFile: true),
+          child: Text(t('backup.try_file')),
+        ),
+        gap,
+        if (farm.mayLoadSample)
+          OutlinedButton(
+            onPressed: farm.loadSample,
+            child: Text(t('sample.load')),
+          ),
+        if (farm.hasSample && farm.isOwner)
+          OutlinedButton(
+            onPressed: farm.removeSample,
+            child: Text(t('sample.remove')),
+          ),
+        if (farm.mayLoadSample || farm.hasSample) Text(t('sample.note')),
         gap,
         if (farm.isOwner)
           OutlinedButton(
