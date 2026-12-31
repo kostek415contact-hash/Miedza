@@ -2627,6 +2627,7 @@ const polish = <String, String>{
   'owner.field': 'Właściciel',
   'owner.column': 'Właściciel',
   'moves.title': 'Lista przenosin',
+  'moves.to': 'Do: {place}',
   'moves.on_plan': 'Planowane przenosiny ({count})',
   'moves.on_plan_add': 'Zaplanuj na planie',
   'moves.pick': 'Dotknij zwierzęcia, które ma iść gdzie indziej.',

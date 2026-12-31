@@ -1,4 +1,17 @@
-# Model danych (wersja robocza 0.1)
+# 🗂️ Model danych
+
+[← Miedza](../README.md)
+
+> Szkic projektowy z początku prac. Aktualne pola są w kodzie, w `lib/domain`.
+
+```mermaid
+flowchart LR
+  P["parcel"] --- C["crop"]
+  C --> Z["treatment · fertilisation · work"]
+  B["building"] --- A["animal"]
+  A --> L["animal_event · vet_treatment"]
+  F["document"] --> M["magazyn i koszty"]
+```
 
 Nazwy tabel i pól po angielsku (publiczne repozytorium), interfejs po polsku z katalogu tłumaczeń.
 

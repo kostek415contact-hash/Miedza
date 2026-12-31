@@ -1,5 +1,10 @@
 # Zmiany
 
+## 0.77.1
+
+- Nowa ikona aplikacji: kłos.
+- Odświeżona dokumentacja ze zrzutami ekranów na zmyślonych danych.
+
 ## 0.77.0
 
 - Obora: planowane przenosiny widać na planie (numery i strzałki); „Zaplanuj na planie” — zwierzę, potem stanowisko.

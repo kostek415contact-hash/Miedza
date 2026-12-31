@@ -1,4 +1,6 @@
-# Miedza: wymagania, normy i integracje
+# 📋 Wymagania, normy i integracje
+
+[← Miedza](../README.md)
 
 Stan na 29.12.2026. [U] = strona urzędowa, [P] = portal lub prasa (potwierdzić przed kodowaniem), [?] = nie sprawdzone.
 "Normy" oznaczają tu akty prawne, nie normy PN. To nie jest porada prawna.

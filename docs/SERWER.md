@@ -1,4 +1,13 @@
-# Serwer synchronizacji
+# 🔁 Serwer synchronizacji
+
+[← Miedza](../README.md) · [Instalacja](#1-wejdź-do-kontenera) · [Logowanie](#3-zaloguj-się-w-aplikacji) · [Kopie](#kopie-zapasowe) · [Zabezpieczenia](#zabezpieczenia)
+
+```mermaid
+flowchart LR
+  T["📱 Telefon"] <-->|"dom lub VPN"| S[("Kontener miedza<br>port 8095")]
+  K["💻 Komputer"] <--> S
+  S --> B["Kopie codzienne"] --> D["Druga kopia"]
+```
 
 Od 0.41.0 panel serwera jest w aplikacji. Na serwerze zainstalowanym wcześniej
 uruchom raz jeszcze polecenie z punktu 2 i przy pytaniu o e-mail naciśnij Enter.
@@ -72,14 +81,14 @@ Po przywróceniu tej kopii pobiorą je z powrotem.
 Aplikacja używa go, gdy nie widzi serwera pod adresem domowym.
 
 ## Zabezpieczenia
-- **Więcej → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
+- **Więcej → Więcej narzędzi → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
   minucie w tle. PIN nie szyfruje bazy. Zapomniany PIN usuwa hasło do serwera.
 - Nowe hasło ma co najmniej 15 znaków. Zmiana hasła wylogowuje pozostałe
   urządzenia, więc zrób ją po zgubieniu telefonu.
 - Na Androidzie sesja jest zaszyfrowana kluczem systemu; na komputerze leży w bazie.
 
 ## Konta i role
-Właściciel dodaje konta w **Więcej → Zabezpieczenia → Konta** i ustawia role w
+Właściciel dodaje konta w **Zabezpieczenia → Konta** i ustawia role w
 **Role**. Dla każdego działu rola ma: Brak, Podgląd, Edycja albo Edycja
 i usuwanie. Faktury, magazyn i koszty są domyślnie ukryte (Brak). Serwer nie
 wysyła kontu tego, czego nie może ono widzieć, i cofa niedozwolone zmiany.
@@ -98,7 +107,8 @@ Uwaga: kto przejmie Twoje konto GitHub, może w ten sposób uruchomić swój kod
 serwerze. Włącz logowanie dwuskładnikowe.
 
 ## Co się synchronizuje
-- Działki, uprawy i zabiegi. Ustawienia (motyw, sezon, opryskiwacz) zostają na urządzeniu.
+- Wpisy gospodarstwa: pola, prace, zwierzęta, magazyn, faktury i pozostałe (w granicach roli).
+  Ustawienia urządzenia (np. motyw) zostają na urządzeniu.
 - Po zmianie, od razu po zmianie na drugim urządzeniu (stałe połączenie), przy
   starcie, po powrocie do aplikacji i co minutę. Gdy masz otwarty
   formularz, synchronizacja czeka.
@@ -131,8 +141,7 @@ journalctl -u miedza-backup -n 20
   i klucz bez hasła dla roota (`ssh-keygen`, `ssh-copy-id`). Zaloguj się raz
   ręcznie, żeby zapisać komputer jako znany.
 
-Na urządzeniu:
-Aplikacja raz dziennie przed przyjęciem zmian zapisuje `sync-DATA.db` obok bazy
+Na urządzeniu aplikacja raz dziennie przed przyjęciem zmian zapisuje `sync-DATA.db` obok bazy
 i trzyma 7 ostatnich.
 Kopiuj katalog `/opt/miedza/pb_data` (albo cały kontener w Proxmoxie).
 Synchronizacja nie zastępuje kopii.

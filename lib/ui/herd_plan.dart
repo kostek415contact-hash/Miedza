@@ -840,7 +840,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           InfoCard(
             leading: _Number(i + 1),
             title: '${animalLabel(a)} · ${shortTag(a.tag)}',
-            sub: '→ ${whereIs(farm, a.toBuilding, a.toPlace)}',
+            sub: t('moves.to', {'place': whereIs(farm, a.toBuilding, a.toPlace)}),
             onTap: () => setState(() {
               _query.clear();
               _shown = a.id;
