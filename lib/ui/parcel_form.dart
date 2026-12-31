@@ -294,7 +294,7 @@ class _ParcelFormState extends State<ParcelForm> {
                 },
         ),
         appBar: AppBar(
-          actions: const [TourButton('parcel')],
+          actions: [TourButton('parcel', farm: widget.farm)],
           automaticallyImplyLeading: false,
           title: Text(t(p == null ? 'parcel.add' : 'parcel.edit')),
         ),

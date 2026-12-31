@@ -124,6 +124,31 @@ class OwnersPage extends StatelessWidget {
   );
 }
 
+/// The building and the place in words.
+String whereIs(Farm farm, String building, String place) => [
+  farm.buildings.where((b) => b.id == building).firstOrNull?.name,
+  if (place.isNotEmpty) placeLabel(place),
+].nonNulls.join(', ');
+
+/// The planned move has happened; says why not when the place cannot take it.
+void finishMove(BuildContext context, Farm farm, Animal a) {
+  final b = farm.buildings.where((x) => x.id == a.toBuilding).firstOrNull;
+  final problem = b == null ? 'moves.gone' : farm.moveProblem(a, b, a.toPlace);
+  if (problem != null) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(t(problem))));
+    return;
+  }
+  farm.saveAnimal(
+    a.change({
+      'building': a.toBuilding,
+      'place': a.toPlace,
+      'to_building': '',
+      'to_place': '',
+    }),
+  );
+}
+
 /// Which animal is to go to which place.
 class MovesPage extends StatefulWidget {
   const MovesPage({super.key, required this.farm, this.animal});
@@ -143,11 +168,6 @@ class _MovesState extends State<MovesPage> {
 
   Farm get farm => widget.farm;
 
-  String _where(String building, String place) => [
-    farm.buildings.where((b) => b.id == building).firstOrNull?.name,
-    if (place.isNotEmpty) placeLabel(place),
-  ].nonNulls.join(', ');
-
   void _plan(Animal a) {
     farm.saveAnimal(a.change({'to_building': _building, 'to_place': _place}));
     setState(() {
@@ -155,26 +175,6 @@ class _MovesState extends State<MovesPage> {
       _building = null;
       _place = null;
     });
-  }
-
-  void _done(Animal a) {
-    final b = farm.buildings.where((x) => x.id == a.toBuilding).firstOrNull;
-    final problem = b == null
-        ? 'moves.gone'
-        : farm.moveProblem(a, b, a.toPlace);
-    if (problem != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t(problem))));
-      return;
-    }
-    farm.saveAnimal(
-      a.change({
-        'building': a.toBuilding,
-        'place': a.toPlace,
-        'to_building': '',
-        'to_place': '',
-      }),
-    );
   }
 
   @override
@@ -210,8 +210,8 @@ class _MovesState extends State<MovesPage> {
                   leading: FarmIcon(kindIcon(a.kind)),
                   title: Text('${animalLabel(a)} · ${a.tag}'),
                   subtitle: Text(
-                    '${a.building.isEmpty ? t('herd.place.none') : _where(a.building, a.place)}'
-                    ' → ${_where(a.toBuilding, a.toPlace)}',
+                    '${a.building.isEmpty ? t('herd.place.none') : whereIs(farm, a.building, a.place)}'
+                    ' → ${whereIs(farm, a.toBuilding, a.toPlace)}',
                   ),
                   trailing: !farm.can('animal')
                       ? null
@@ -221,7 +221,7 @@ class _MovesState extends State<MovesPage> {
                             IconButton(
                               tooltip: t('moves.done'),
                               icon: const Icon(Icons.check),
-                              onPressed: () => _done(a),
+                              onPressed: () => finishMove(context, farm, a),
                             ),
                             IconButton(
                               tooltip: t('action.delete'),

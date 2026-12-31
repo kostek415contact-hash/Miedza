@@ -68,7 +68,7 @@ class StartPage extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const TourButton('start'),
+                              TourButton('start', farm: farm),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -164,7 +164,7 @@ class StartPage extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(child: Text(t('start.title'), style: title)),
-                    const TourButton('start'),
+                    TourButton('start', farm: farm),
                   ],
                 ),
                 const SizedBox(height: 8),

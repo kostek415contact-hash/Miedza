@@ -112,7 +112,7 @@ class WarehousePage extends StatelessWidget {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('stock.title')),
-          actions: const [TourButton('stock')],
+          actions: [TourButton('stock', farm: farm)],
         ),
         bottomNavigationBar: Navigator.canPop(context)
             ? const FormFooter()

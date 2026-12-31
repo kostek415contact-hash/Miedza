@@ -102,6 +102,17 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
   _Filter _filter = _Filter.all;
   String? _moving, _shown;
 
+  /// The place chosen next is only written down for later.
+  var _planning = false;
+
+  /// The places of the drawing, for the arrows of the planned moves.
+  final _spots = <String, GlobalKey>{};
+
+  final _drawing = GlobalKey();
+
+  GlobalKey _spot(String building, String place) =>
+      _spots['$building/$place'] ??= GlobalKey();
+
   /// Animals in a withdrawal period, found once for every build.
   Set<String> _sickNow = const {};
 
@@ -196,7 +207,13 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
 
   /// Moves [a] after it is confirmed; a single place that is taken swaps.
   Future<void> _move(Animal a, Building b, String place) async {
-    if (!farm.can('animal')) return setState(() => _moving = null);
+    if (!farm.can('animal')) {
+      return setState(() {
+        _moving = null;
+        _planning = false;
+      });
+    }
+    if (_planning) return _plan(a, b, place);
     if (a.building == b.id && a.place == place) {
       setState(() => _moving = null);
       return;
@@ -233,9 +250,30 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     if (!mounted) return;
     if (yes && farm.can('animal')) {
       if (other != null) farm.saveAnimal(other.at(a.building, a.place));
-      farm.saveAnimal(a.at(b.id, place));
+      final arrived = a.toBuilding == b.id && a.toPlace == place;
+      farm.saveAnimal(
+        a.change({
+          'building': b.id,
+          'place': place,
+          if (arrived) ...{'to_building': '', 'to_place': ''},
+        }),
+      );
     }
     setState(() => _moving = null);
+  }
+
+  /// Writes the move down; the animal stays where it is until it is done.
+  /// The place may still be taken, as others can leave it before.
+  void _plan(Animal a, Building b, String place) {
+    if (a.kind.species != b.species) return _say('herd.move.species');
+    if (a.kind.group && !place.startsWith('p')) return _say('herd.move.group');
+    if (a.building != b.id || a.place != place) {
+      farm.saveAnimal(a.change({'to_building': b.id, 'to_place': place}));
+    }
+    setState(() {
+      _moving = null;
+      _planning = false;
+    });
   }
 
   /// A free place was chosen first: asks who goes there.
@@ -306,7 +344,10 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                   ?.name ??
               t('nav.barn'),
         ),
-        actions: [const TourButton('barn'), _menu(context)],
+        actions: [
+          TourButton('barn', farm: farm),
+          TourMark('barn.menu', child: _menu(context)),
+        ],
       ),
       // a button below only while someone is being looked for
       bottomNavigationBar:
@@ -517,6 +558,11 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             !buildings.any((x) => standsIn(a, x)))
           a,
     ];
+    // the planned moves, numbered the same on the drawing and in the list
+    final planned = [
+      for (final a in living)
+        if (a.toBuilding.isNotEmpty) a,
+    ];
     final hits = living.where(_matches).toList();
     final urgent = _urgent();
     final pressing = {
@@ -524,7 +570,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         if (u.$4 && u.$1 != null) u.$1!.id,
     };
 
-    Widget token(Animal a) => _Token(
+    Widget plainToken(Animal a) => _Token(
       animal: a,
       sick: _sick(a),
       pressing: pressing.contains(a.id),
@@ -534,15 +580,34 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           : _filter != _Filter.all && !_passes(a),
       onTap: () {
         final moving = living.where((x) => x.id == _moving).firstOrNull;
-        if (moving == null) {
+        if (moving == null && _planning) {
+          setState(() => _moving = a.id);
+        } else if (moving == null) {
           _open(a);
         } else if (moving.id == a.id) {
-          setState(() => _moving = null);
+          setState(() {
+            _moving = null;
+            _planning = false;
+          });
         } else {
           _move(moving, b, a.place);
         }
       },
     );
+
+    Widget token(Animal a) {
+      final n = planned.indexWhere((x) => x.id == a.id) + 1;
+      final drawn = plainToken(a);
+      return n == 0
+          ? drawn
+          : Stack(
+              clipBehavior: Clip.none,
+              children: [
+                drawn,
+                Positioned(top: -4, left: -4, child: _Number(n)),
+              ],
+            );
+    }
 
     Widget place(String id, String label) {
       final inside = [
@@ -555,6 +620,10 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           (_moving != null || _filter == _Filter.free);
       final colors = Theme.of(context).colorScheme;
       final open = inside.fold(0, (n, a) => n + a.count) < b.capacity(id);
+      final coming = [
+        for (final (i, a) in planned.indexed)
+          if (a.toBuilding == b.id && a.toPlace == id) (i + 1, a),
+      ];
       return DragTarget<String>(
         key: ValueKey('place $id'),
         onAcceptWithDetails: (d) {
@@ -568,21 +637,26 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
             final a = living.where((x) => x.id == _moving).firstOrNull;
             if (a != null) {
               _move(a, b, id);
-            } else if (open) {
+            } else if (open && !_planning) {
               _fill(b, id);
             }
           },
           child: Container(
+            key: _spot(b.id, id),
             width: pen ? 172 : 82,
             constraints: const BoxConstraints(minHeight: 92),
             // a taken stall is only the animal itself
             padding: EdgeInsets.all(pen || inside.isEmpty ? 3 : 0),
             decoration: BoxDecoration(
               color: over.isNotEmpty ? colors.secondaryContainer : null,
-              border: room || pen || inside.isEmpty
+              border: room || pen || inside.isEmpty || coming.isNotEmpty
                   ? Border.all(
-                      color: room ? colors.tertiary : colors.outlineVariant,
-                      width: room ? 3 : 1.5,
+                      color: room
+                          ? colors.tertiary
+                          : coming.isNotEmpty
+                          ? colors.primary
+                          : colors.outlineVariant,
+                      width: room || coming.isNotEmpty ? 3 : 1.5,
                     )
                   : null,
               borderRadius: BorderRadius.circular(12),
@@ -606,6 +680,22 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                   runSpacing: 4,
                   children: [for (final a in inside) token(a)],
                 ),
+                for (final (n, a) in coming)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 3,
+                    children: [
+                      _Number(n),
+                      Flexible(
+                        child: Text(
+                          a.name.isEmpty ? shortTag(a.tag) : a.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: colors.primary),
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -658,23 +748,26 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       ),
     );
     return [
-      Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          for (final x in buildings)
-            ChoiceChip(
-              label: Text(x.name),
-              showCheckmark: false,
-              selected: x.id == b.id,
-              onSelected: (_) => setState(() => _current = x.id),
-            ),
-          if (farm.can('building'))
-            ActionChip(
-              label: Text(t('barn.building_add')),
-              onPressed: () => _newBuilding(context),
-            ),
-        ],
+      TourMark(
+        'barn.buildings',
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final x in buildings)
+              ChoiceChip(
+                label: Text(x.name),
+                showCheckmark: false,
+                selected: x.id == b.id,
+                onSelected: (_) => setState(() => _current = x.id),
+              ),
+            if (farm.can('building'))
+              ActionChip(
+                label: Text(t('barn.building_add')),
+                onPressed: () => _newBuilding(context),
+              ),
+          ],
+        ),
       ),
       gap,
       if (_filter != _Filter.all) ...[
@@ -687,48 +780,108 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         ),
         gap,
       ],
-      if (_moving != null) ...[Text(t('herd.tip.moving')), gap],
+      if (_planning && _moving == null) ...[Text(t('moves.pick')), gap],
+      if (_moving != null) ...[
+        Text(t(_planning ? 'moves.tip' : 'herd.tip.moving')),
+        gap,
+      ],
       TourMark(
         'barn.plan',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var r = 0; r < b.rows; r++) ...[
-              if (r > 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    t('herd.aisle'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: colors.onSurfaceVariant),
+        child: CustomPaint(
+          key: _drawing,
+          foregroundPainter: _Arrows(_drawing, colors.primary, [
+            for (final a in planned)
+              if (a.building == b.id && a.toBuilding == b.id)
+                (_spot(b.id, a.place), _spot(b.id, a.toPlace)),
+          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var r = 0; r < b.rows; r++) ...[
+                if (r > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      t('herd.aisle'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
                   ),
+                section(
+                  '${t('barn.row', {'row': String.fromCharCode(65 + r)})} · '
+                  '${t('herd.keeping.s')}',
+                  [
+                    for (var i = 0; i < b.perRow; i++)
+                      place('s$r-$i', '${i + 1}'),
+                  ],
                 ),
-              section(
-                '${t('barn.row', {'row': String.fromCharCode(65 + r)})} · '
-                '${t('herd.keeping.s')}',
-                [
-                  for (var i = 0; i < b.perRow; i++)
-                    place('s$r-$i', '${i + 1}'),
-                ],
-              ),
+              ],
+              if (b.crates > 0)
+                section(t('herd.crates'), [
+                  for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
+                ]),
+              if (b.pens > 0)
+                section(t('herd.pens'), [
+                  for (var i = 0; i < b.pens; i++)
+                    place(
+                      'p$i',
+                      '${placeLabel('p$i')} · '
+                          '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
+                          '/${b.capacity('p$i')}',
+                    ),
+                ]),
             ],
-            if (b.crates > 0)
-              section(t('herd.crates'), [
-                for (var i = 0; i < b.crates; i++) place('f$i', '${i + 1}'),
-              ]),
-            if (b.pens > 0)
-              section(t('herd.pens'), [
-                for (var i = 0; i < b.pens; i++)
-                  place(
-                    'p$i',
-                    '${placeLabel('p$i')} · '
-                        '${here.where((a) => a.place == 'p$i').fold(0, (n, a) => n + a.count)}'
-                        '/${b.capacity('p$i')}',
-                  ),
-              ]),
-          ],
+          ),
         ),
       ),
+      if (farm.can('animal') || planned.isNotEmpty) ...[
+        Head(t('moves.on_plan', {'count': planned.length})),
+        for (final (i, a) in planned.indexed)
+          InfoCard(
+            leading: _Number(i + 1),
+            title: '${animalLabel(a)} · ${shortTag(a.tag)}',
+            sub: '→ ${whereIs(farm, a.toBuilding, a.toPlace)}',
+            onTap: () => setState(() {
+              _query.clear();
+              _shown = a.id;
+              if (a.building.isNotEmpty) _current = a.building;
+            }),
+          ),
+        for (final a in planned.where((a) => a.id == _shown))
+          if (farm.can('animal'))
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => finishMove(context, farm, a),
+                    child: Text(t('moves.done')),
+                  ),
+                ),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => farm.saveAnimal(
+                      a.change({'to_building': '', 'to_place': ''}),
+                    ),
+                    child: Text(t('action.delete')),
+                  ),
+                ),
+              ],
+            ),
+        if (farm.can('animal'))
+          TourMark(
+            'barn.moves',
+            child: OutlinedButton.icon(
+              icon: Icon(_planning ? Icons.close : Icons.route_outlined),
+              label: Text(t(_planning ? 'action.cancel' : 'moves.on_plan_add')),
+              onPressed: () => setState(() {
+                _planning = !_planning;
+                _moving = null;
+              }),
+            ),
+          ),
+        gap,
+      ],
       if (unplaced.isNotEmpty)
         section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
       if (_sickNow.isNotEmpty)
@@ -754,31 +907,34 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       if (_query.text.trim().isNotEmpty && hits.isEmpty)
         Text(t('herd.search.none')),
       gap,
-      Pairs(
-        children: [
-          RowButton(
-            icon: const FarmIcon('cow', size: 24),
-            label: t('barn.register'),
-            onTap: () => _push<void>(context, AnimalsPage(farm: farm)),
-          ),
-          RowButton(
-            icon: const Icon(Icons.local_drink_outlined),
-            label: t('barn.milk'),
-            onTap: () => _push<void>(context, MilkPage(farm: farm)),
-          ),
-          if (farm.sees('feeding'))
+      TourMark(
+        'barn.tools',
+        child: Pairs(
+          children: [
             RowButton(
-              icon: const FarmIcon('harvest', size: 24),
-              label: t('barn.feed'),
-              onTap: () => _push<void>(context, FeedingPage(farm: farm)),
+              icon: const FarmIcon('cow', size: 24),
+              label: t('barn.register'),
+              onTap: () => _push<void>(context, AnimalsPage(farm: farm)),
             ),
-          if (hasCamera)
             RowButton(
-              icon: const Icon(Icons.qr_code_scanner),
-              label: t('barn.scan'),
-              onTap: () => scanAnimal(context, farm),
+              icon: const Icon(Icons.local_drink_outlined),
+              label: t('barn.milk'),
+              onTap: () => _push<void>(context, MilkPage(farm: farm)),
             ),
-        ],
+            if (farm.sees('feeding'))
+              RowButton(
+                icon: const FarmIcon('harvest', size: 24),
+                label: t('barn.feed'),
+                onTap: () => _push<void>(context, FeedingPage(farm: farm)),
+              ),
+            if (hasCamera)
+              RowButton(
+                icon: const Icon(Icons.qr_code_scanner),
+                label: t('barn.scan'),
+                onTap: () => scanAnimal(context, farm),
+              ),
+          ],
+        ),
       ),
       gap,
       if (urgent.isNotEmpty) ...[
@@ -842,4 +998,91 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       ],
     ];
   }
+}
+
+/// The number of a planned move.
+class _Number extends StatelessWidget {
+  const _Number(this.n);
+
+  final int n;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      radius: 10,
+      backgroundColor: colors.primary,
+      child: Text(
+        '$n',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: colors.onPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+/// An arrow from the place of an animal to the one it is to go to. The places
+/// are already laid out when this is painted.
+class _Arrows extends CustomPainter {
+  _Arrows(this.drawing, this.color, this.moves);
+
+  /// The paint this painter belongs to; the places are inside it.
+  final GlobalKey drawing;
+
+  final Color color;
+  final List<(GlobalKey, GlobalKey)> moves;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (moves.isEmpty) return;
+    final root = drawing.currentContext?.findRenderObject();
+    Offset? centre(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || root == null || !box.attached) return null;
+      return box.localToGlobal(box.size.center(Offset.zero), ancestor: root);
+    }
+
+    final line = Paint()
+      ..color = color.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3;
+    for (final (from, to) in moves) {
+      final a = centre(from), b = centre(to);
+      if (a == null || b == null || (b - a).distance < 30) continue;
+      // bent a little, so two opposite moves do not lie on one another
+      final along = (b - a) / (b - a).distance;
+      final side = Offset(-along.dy, along.dx);
+      final mid = (a + b) / 2 + side * 26;
+      final end = b - along * 18;
+      canvas.drawPath(
+        Path()
+          ..moveTo(a.dx + along.dx * 18, a.dy + along.dy * 18)
+          ..quadraticBezierTo(mid.dx, mid.dy, end.dx, end.dy),
+        line,
+      );
+      final back = (mid - end) / (mid - end).distance;
+      final wing = Offset(-back.dy, back.dx) * 6;
+      canvas.drawPath(
+        Path()
+          ..moveTo(end.dx, end.dy)
+          ..lineTo(
+            end.dx + back.dx * 11 + wing.dx,
+            end.dy + back.dy * 11 + wing.dy,
+          )
+          ..lineTo(
+            end.dx + back.dx * 11 - wing.dx,
+            end.dy + back.dy * 11 - wing.dy,
+          )
+          ..close(),
+        Paint()..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Arrows old) => true;
 }

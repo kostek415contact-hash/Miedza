@@ -69,7 +69,7 @@ class AnimalCardPage extends StatelessWidget {
           automaticallyImplyLeading: false,
           title: Text(animalLabel(a)),
           actions: [
-            const TourButton('animal'),
+            TourButton('animal', farm: farm),
             IconButton(
               tooltip: t('herd.animal.edit'),
               icon: const Icon(Icons.edit),

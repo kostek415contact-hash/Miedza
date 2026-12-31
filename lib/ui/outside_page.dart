@@ -11,6 +11,7 @@ import '../domain/models.dart';
 import '../domain/outside.dart';
 import '../l10n/strings.dart';
 import 'links.dart';
+import 'copernicus_setup.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 import 'stage.dart';
@@ -257,40 +258,13 @@ class _Satellite extends StatefulWidget {
 }
 
 class _SatelliteState extends State<_Satellite> {
-  final _id = TextEditingController(), _secret = TextEditingController();
   static const _security = DeviceSecurity();
   Parcel? _shown;
   Uint8List? _picture;
 
   Farm get farm => widget.farm;
 
-  Map<String, Object?> get _account {
-    final saved = farm.store.local('copernicus');
-    return saved.isEmpty
-        ? const {}
-        : (jsonDecode(saved) as Map).cast<String, Object?>();
-  }
-
-  @override
-  void dispose() {
-    _id.dispose();
-    _secret.dispose();
-    super.dispose();
-  }
-
-  Future<void> _keep() async {
-    if (_id.text.trim().isEmpty || _secret.text.trim().isEmpty) return;
-    final sealed = await _security.seal(
-      _secret.text.trim(),
-      slot: 'copernicus-${farm.store.device}',
-    );
-    farm.store.setLocal(
-      'copernicus',
-      jsonEncode({'id': _id.text.trim(), 'secret': sealed}),
-    );
-    _secret.clear();
-    if (mounted) setState(() {});
-  }
+  Map<String, Object?> get _account => copernicusAccount(farm);
 
   Future<void> _show(Parcel p) => widget.run(() async {
     setState(() {
@@ -320,23 +294,7 @@ class _SatelliteState extends State<_Satellite> {
               url: copernicusBrowser(ring),
             ),
         if (account.isEmpty) ...[
-          Text(t('outside.copernicus_help')),
-          LinkButton(
-            label: t('outside.ndvi_account'),
-            url: 'https://dataspace.copernicus.eu',
-          ),
-          TextField(
-            controller: _id,
-            decoration: const InputDecoration(labelText: 'Client ID'),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _secret,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Client secret'),
-          ),
-          gap,
-          OutlinedButton(onPressed: _keep, child: Text(t('action.save'))),
+          CopernicusSetup(farm: farm, onSaved: () => setState(() {})),
         ] else ...[
           Wrap(
             spacing: 6,

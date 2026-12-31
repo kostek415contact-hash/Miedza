@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'kit.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/farm.dart';
@@ -92,14 +94,18 @@ class FieldsPage extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(t('fields.title')),
+        actions: [TourButton('fields', farm: farm)],
       ),
       body: LayoutBuilder(
         builder: (context, box) {
           final map = FieldMap.possible(farm)
-              ? FieldMap(
-                  farm: farm,
-                  height: box.maxWidth >= 900 ? 420 : 200,
-                  onTap: () => _open(context, MapPage(farm: farm)),
+              ? TourMark(
+                  'fields.map',
+                  child: FieldMap(
+                    farm: farm,
+                    height: box.maxWidth >= 900 ? 420 : 200,
+                    onTap: () => _open(context, MapPage(farm: farm)),
+                  ),
                 )
               : null;
           // the map beside the list where both fit
@@ -117,44 +123,50 @@ class FieldsPage extends StatelessWidget {
               ),
             for (final crop in active) _CropCard(farm: farm, crop: crop),
             Head(t('fields.see')),
-            Pairs(
-              children: [
-                for (final (icon, label, page) in <(Object, String, Widget)>[
-                  ('map', t('map.title'), MapPage(farm: farm)),
-                  ('seed', t('rotation.title'), RotationPage(farm: farm)),
-                  ('receipt', t('nav.journal'), JournalPage(farm: farm)),
-                  ('field', t('soil.title'), SoilPage(farm: farm)),
-                ])
-                  MenuTile(
-                    icon: icon,
-                    label: label,
-                    onTap: () => _open(
-                      context,
-                      ListenableBuilder(
-                        listenable: farm,
-                        builder: (_, _) => page,
+            TourMark(
+              'fields.see',
+              child: Pairs(
+                children: [
+                  for (final (icon, label, page) in <(Object, String, Widget)>[
+                    ('map', t('map.title'), MapPage(farm: farm)),
+                    ('seed', t('rotation.title'), RotationPage(farm: farm)),
+                    ('receipt', t('nav.journal'), JournalPage(farm: farm)),
+                    ('field', t('soil.title'), SoilPage(farm: farm)),
+                  ])
+                    MenuTile(
+                      icon: icon,
+                      label: label,
+                      onTap: () => _open(
+                        context,
+                        ListenableBuilder(
+                          listenable: farm,
+                          builder: (_, _) => page,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             if (farm.can('parcel') || farm.can('crop')) ...[
               Head(t('fields.add')),
-              Pairs(
-                children: [
-                  if (farm.can('parcel'))
-                    MenuTile(
-                      icon: 'field',
-                      label: t('fields.add_parcel'),
-                      onTap: () => _open(context, ParcelForm(farm: farm)),
-                    ),
-                  if (farm.can('crop') && parcels.isNotEmpty)
-                    MenuTile(
-                      icon: 'seed',
-                      label: t('fields.add_crop'),
-                      onTap: () => _open(context, CropForm(farm: farm)),
-                    ),
-                ],
+              TourMark(
+                'fields.add',
+                child: Pairs(
+                  children: [
+                    if (farm.can('parcel'))
+                      MenuTile(
+                        icon: 'field',
+                        label: t('fields.add_parcel'),
+                        onTap: () => _open(context, ParcelForm(farm: farm)),
+                      ),
+                    if (farm.can('crop') && parcels.isNotEmpty)
+                      MenuTile(
+                        icon: 'seed',
+                        label: t('fields.add_crop'),
+                        onTap: () => _open(context, CropForm(farm: farm)),
+                      ),
+                  ],
+                ),
               ),
             ],
             if (imports.isNotEmpty)

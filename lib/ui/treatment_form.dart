@@ -525,7 +525,7 @@ class _TreatmentFormState extends State<TreatmentForm> {
       },
       child: Scaffold(
         appBar: AppBar(
-          actions: const [TourButton('spray')],
+          actions: [TourButton('spray', farm: widget.farm)],
           automaticallyImplyLeading: false,
           title: Text(t(old == null ? 'treatment.page' : 'treatment.edit')),
         ),

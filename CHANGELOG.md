@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.77.0
+
+- Obora: planowane przenosiny widać na planie (numery i strzałki); „Zaplanuj na planie” — zwierzę, potem stanowisko.
+- NDVI: instrukcja w 5 krokach, skąd wziąć „Client ID” i „Client secret”, z przyciskiem „Zapisz i sprawdź”.
+- Integracje: co aplikacja pobiera sama, strony urzędów i własne linki.
+- „Gdzie co jest”: 20 tematów z wyszukiwarką; „Pokaż na przykładzie” otwiera prawdziwy ekran na zmyślonych danych.
+- Przycisk „?”: więcej wskazówek, „Na przykładzie” (ekran ze zmyślonymi danymi) i „Inne ekrany”; także w Moich polach i przy mleku.
+- Mleko i ważenie: imię i ikona przy każdym polu, na komputerze wyniki obok.
+
 ## 0.76.0
 
 - „Dane z internetu” jako karty.

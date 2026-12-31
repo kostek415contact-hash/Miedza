@@ -2,17 +2,51 @@ import 'dart:math' show pi, sin;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/farm.dart';
 import '../l10n/strings.dart';
+import 'demo_shell.dart';
+import 'guide_page.dart';
+import 'tour_screens.dart';
 
 /// Steps of the guide of each screen: the marked part and its two texts.
 const tours = <String, List<String>>{
   'start': ['start.today', 'start.wheel', 'nav'],
+  'fields': ['fields.map', 'fields.see', 'fields.add', 'nav'],
   'parcel': ['parcel.number', 'parcel.fetch', 'form.next'],
   'spray': ['spray.crop', 'spray.product', 'spray.date', 'form.next'],
-  'barn': ['barn.search', 'barn.plan', 'nav'],
+  'barn': [
+    'barn.buildings',
+    'barn.plan',
+    'barn.moves',
+    'barn.search',
+    'barn.tools',
+    'barn.menu',
+    'nav',
+  ],
   'animal': ['animal.head', 'animal.place'],
+  'milk': ['milk.kind', 'milk.date', 'milk.value', 'form.next'],
   'stock': ['stock.add', 'stock.list', 'nav'],
 };
+
+/// Which screen's guide is to start by itself on the made-up farm.
+class TourAuto extends InheritedWidget {
+  const TourAuto({super.key, required this.next, required super.child});
+
+  final TourRequest next;
+
+  @override
+  bool updateShouldNotify(TourAuto old) => false;
+}
+
+class TourRequest {
+  TourRequest(this.farm, this.tour);
+
+  /// The made-up farm of the example.
+  final Farm farm;
+
+  /// Empty once the guide has started.
+  String tour;
+}
 
 /// Marks a part of a screen the guide can point at.
 class TourMark extends StatelessWidget {
@@ -38,38 +72,123 @@ Map<String, Element> _marks(BuildContext context) {
   return found;
 }
 
+/// What the card of the guide can lead to.
+enum _Then { demo, screens, topics }
+
 /// The button that starts the guide of one screen.
-class TourButton extends StatelessWidget {
-  const TourButton(this.tour, {super.key});
+class TourButton extends StatefulWidget {
+  const TourButton(this.tour, {super.key, required this.farm});
 
   final String tour;
+  final Farm farm;
+
+  @override
+  State<TourButton> createState() => _TourButtonState();
+}
+
+class _TourButtonState extends State<TourButton> {
+  TourRequest? _demo;
+
+  @override
+  void initState() {
+    super.initState();
+    _demo = context.getInheritedWidgetOfExactType<TourAuto>()?.next;
+    final demo = _demo;
+    if (demo == null || demo.tour != widget.tour) return;
+    demo.tour = '';
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // after the screen has slid in
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (mounted) await _start();
+    });
+  }
+
+  Future<void> _start() async {
+    final marks = _marks(context);
+    final steps = [
+      for (final id in tours[widget.tour]!)
+        if (marks[id] case final element?) (id, element),
+    ];
+    if (steps.isEmpty) return;
+    final then = await Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<_Then>(
+        opaque: false,
+        pageBuilder: (_, _, _) => _Tour(steps, example: _demo != null),
+      ),
+    );
+    if (!mounted) return;
+    switch (then) {
+      case null:
+        return;
+      case _Then.demo:
+        _example(widget.tour);
+      case _Then.screens:
+        await _screens();
+      case _Then.topics:
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => GuidePage(farm: widget.farm)),
+        );
+    }
+  }
+
+  /// Opens a screen over the made-up farm and shows its guide there.
+  void _example(String tour) {
+    final demo = _demo;
+    final page = tourScreens[tour]!;
+    demo?.tour = tour;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => demo == null
+            ? DemoShell(page: page, tour: tour)
+            : ListenableBuilder(
+                listenable: demo.farm,
+                builder: (_, _) => page(demo.farm),
+              ),
+      ),
+    );
+  }
+
+  Future<void> _screens() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(t('tour.screens_about'))),
+            for (final id in tourScreens.keys)
+              ListTile(
+                title: Text(t('tour.screen.$id')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(context, id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != null && mounted) _example(chosen);
+  }
 
   @override
   Widget build(BuildContext context) => IconButton(
     tooltip: t('tour.open'),
     icon: const Icon(Icons.help_outline, size: 30),
-    onPressed: () {
-      final marks = _marks(context);
-      final steps = [
-        for (final id in tours[tour]!)
-          if (marks[id] case final element?) (id, element),
-      ];
-      if (steps.isEmpty) return;
-      Navigator.of(context, rootNavigator: true).push(
-        PageRouteBuilder<void>(
-          opaque: false,
-          pageBuilder: (_, _, _) => _Tour(steps),
-        ),
-      );
-    },
+    onPressed: _start,
   );
 }
 
 /// Darkens the screen but the part talked about.
 class _Tour extends StatefulWidget {
-  const _Tour(this.steps);
+  const _Tour(this.steps, {required this.example});
 
   final List<(String, Element)> steps;
+
+  /// Shown over the made-up farm already.
+  final bool example;
 
   @override
   State<_Tour> createState() => _TourState();
@@ -151,6 +270,25 @@ class _TourState extends State<_Tour> {
                 ),
               ],
             ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                if (!widget.example)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, _Then.demo),
+                    child: Text(t('tour.example')),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, _Then.screens),
+                  child: Text(t('tour.screens')),
+                ),
+                if (!widget.example)
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, _Then.topics),
+                    child: Text(t('tour.topics')),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -178,12 +316,12 @@ class _TourState extends State<_Tour> {
             top: below
                 ? ((rect?.bottom ?? size.height / 3) + 12).clamp(
                     12,
-                    size.height - 280,
+                    size.height - 360,
                   )
                 : null,
             bottom: below
                 ? null
-                : (size.height - rect.top + 12).clamp(12, size.height - 280),
+                : (size.height - rect.top + 12).clamp(12, size.height - 360),
             child: SafeArea(
               child: Center(
                 child: ConstrainedBox(

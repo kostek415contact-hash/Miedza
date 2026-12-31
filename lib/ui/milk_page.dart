@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'kit.dart';
 import '../data/duties.dart';
 import '../data/farm.dart';
 import '../data/husbandry.dart';
@@ -10,6 +11,7 @@ import 'herd_plan.dart';
 import 'widgets.dart';
 import 'stage.dart';
 import 'mock.dart';
+import 'farm_icons.dart';
 
 String _one(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
 double? _parse(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
@@ -53,6 +55,10 @@ class _MilkState extends State<MilkPage> {
 
   TextEditingController _of(Animal a) =>
       _values[a.id] ??= TextEditingController();
+
+  /// The guide points at the first animal only.
+  Widget _marked(int i, Widget card) =>
+      i == 0 ? TourMark('milk.value', child: card) : card;
 
   /// Every filled field is one reading.
   void _save() {
@@ -116,49 +122,100 @@ class _MilkState extends State<MilkPage> {
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('milk.title')),
+          actions: [TourButton('milk', farm: farm)],
         ),
         body: PageBody(
           maxWidth: 1100,
           children: split(
             context,
             [
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final milk in [true, false])
-                    ChoiceChip(
-                      label: Text(t(milk ? 'milk.milk' : 'milk.weight')),
-                      selected: _milk == milk,
-                      onSelected: (_) => setState(() {
-                        _milk = milk;
-                        _error = null;
-                        for (final c in _values.values) {
-                          c.clear();
-                        }
-                      }),
-                    ),
-                ],
+              TourMark(
+                'milk.kind',
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final milk in [true, false])
+                      ChoiceChip(
+                        label: Text(t(milk ? 'milk.milk' : 'milk.weight')),
+                        selected: _milk == milk,
+                        onSelected: (_) => setState(() {
+                          _milk = milk;
+                          _error = null;
+                          for (final c in _values.values) {
+                            c.clear();
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              gap,
+              TourMark(
+                'milk.date',
+                child: DateField(
+                  label: t('animal.date'),
+                  value: _date,
+                  clearable: false,
+                  onChanged: (d) => setState(() => _date = d!),
+                ),
               ),
               gap,
               if (here.isEmpty) Text(t('milk.nobody')),
-              for (final a in here) ...[
-                TextField(
-                  key: ValueKey('${_milk}_${a.id}'),
-                  controller: _of(a),
-                  keyboardType: decimalKeyboard,
-                  inputFormatters: decimalInput,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: '${_label(a)} (${_milk ? 'l' : 'kg'})',
-                    helperText: switch (all
-                        .where((r) => r.animal == a.id)
-                        .lastOrNull) {
-                      final r? => t('milk.last', {
-                        'value': _one(r.value),
-                        'date': formatDate(r.date),
-                      }),
-                      null => null,
-                    },
+              for (final (i, a) in here.indexed) ...[
+                _marked(
+                  i,
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          FarmIcon(kindIcon(a.kind), size: 30),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  animalLabel(a),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    if (a.tag.isNotEmpty) a.tag,
+                                    if (all
+                                            .where((r) => r.animal == a.id)
+                                            .lastOrNull
+                                        case final r?)
+                                      t('milk.last', {
+                                        'value': _one(r.value),
+                                        'date': formatDate(r.date),
+                                      }),
+                                  ].join(' · '),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            width: 110,
+                            child: TextField(
+                              key: ValueKey('${_milk}_${a.id}'),
+                              controller: _of(a),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 20),
+                              keyboardType: decimalKeyboard,
+                              inputFormatters: decimalInput,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                suffixText: _milk ? 'l' : 'kg',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 if (_milk)
@@ -176,15 +233,14 @@ class _MilkState extends State<MilkPage> {
                   t(e),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-              DateField(
-                label: t('animal.date'),
-                value: _date,
-                clearable: false,
-                onChanged: (d) => setState(() => _date = d!),
-              ),
-              gap,
             ],
             [
+              if (rows.isEmpty)
+                InfoCard(
+                  leading: const Icon(Icons.bar_chart, size: 30),
+                  title: t('milk.none_yet'),
+                  sub: t(_milk ? 'milk.none_milk' : 'milk.none_weight'),
+                ),
               if (rows.isNotEmpty)
                 InfoCard(
                   title: t(_milk ? 'milk.mean' : 'milk.mean_weight', {

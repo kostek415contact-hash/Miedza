@@ -172,7 +172,7 @@ class MorePage extends StatelessWidget {
                     '',
                     Icons.help_outline,
                     'more.help',
-                    () => const GuidePage(),
+                    () => GuidePage(farm: farm),
                   ),
                 ],
               ),
