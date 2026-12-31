@@ -75,6 +75,10 @@ class _MixCardState extends State<MixCard> {
             ),
             gap,
             Text(_amounts(1)),
+            Text(
+              t('mix.check_label'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             gap,
             Row(
               children: [

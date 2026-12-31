@@ -59,6 +59,16 @@ RegExp enginePattern(String os, {required bool graphics}) {
   return null;
 }
 
+/// The first file called [name] in the folders of [path].
+Future<String?> findOnPath(String path, String name) async {
+  for (final dir in path.split(Platform.isWindows ? ';' : ':')) {
+    if (dir.isEmpty) continue;
+    final file = File(p.join(dir, name));
+    if (await file.exists()) return file.path;
+  }
+  return null;
+}
+
 typedef Received = void Function(int bytes, int? total);
 
 /// Saves [url] into [to], going on from what an earlier try left behind.
@@ -128,21 +138,23 @@ class AiEngine {
   Future<File> modelFile(AiModel model) async =>
       File(p.join((await folder).path, model.file));
 
-  Future<bool> hasModel(AiModel model) async =>
-      (await modelFile(model)).exists();
+  Future<bool> hasModel(AiModel model, {String file = ''}) async =>
+      (file.isEmpty ? await modelFile(model) : File(file)).exists();
 
   String get _binaryName =>
       Platform.isWindows ? 'llama-server.exe' : 'llama-server';
 
-  /// The server to start: the one the user pointed to, else the fetched one.
+  /// The server to start: the one the user pointed to, else the fetched one,
+  /// else one installed in the system.
   Future<String?> serverPath(String own) async {
     if (own.isNotEmpty) return await File(own).exists() ? own : null;
     final dir = Directory(p.join((await folder).path, 'engine'));
-    if (!await dir.exists()) return null;
-    await for (final f in dir.list(recursive: true, followLinks: false)) {
-      if (f is File && p.basename(f.path) == _binaryName) return f.path;
+    if (await dir.exists()) {
+      await for (final f in dir.list(recursive: true, followLinks: false)) {
+        if (f is File && p.basename(f.path) == _binaryName) return f.path;
+      }
     }
-    return null;
+    return findOnPath(Platform.environment['PATH'] ?? '', _binaryName);
   }
 
   Future<void> downloadModel(AiModel model, [Received? onBytes]) async {
@@ -219,6 +231,7 @@ class AiEngine {
   Future<void> start(
     AiModel model, {
     String own = '',
+    String file = '',
     bool graphics = false,
   }) async {
     if (_server != null && _running == model) return;
@@ -234,7 +247,7 @@ class AiEngine {
       binary,
       [
         '-m',
-        (await modelFile(model)).path,
+        file.isEmpty ? (await modelFile(model)).path : file,
         '--host',
         '127.0.0.1',
         '--port',
@@ -246,7 +259,11 @@ class AiEngine {
       // the key is not put where other programs could read it from the list
       environment: {
         'LLAMA_API_KEY': _key,
-        if (Platform.isLinux) 'LD_LIBRARY_PATH': p.dirname(binary),
+        if (Platform.isLinux)
+          'LD_LIBRARY_PATH': [
+            p.dirname(binary),
+            ?Platform.environment['LD_LIBRARY_PATH'],
+          ].join(':'),
       },
     );
     _server = server;

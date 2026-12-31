@@ -19,6 +19,7 @@ import 'package:miedza/ui/fertilisation_list.dart';
 import 'package:miedza/ui/info_pages.dart';
 import 'package:miedza/ui/law_page.dart';
 import 'package:miedza/ui/about_page.dart';
+import 'package:miedza/ui/terms_page.dart';
 import 'package:miedza/ui/assistant_page.dart';
 import 'package:miedza/ui/notes_page.dart';
 import 'package:miedza/ui/photo_pages.dart';
@@ -82,6 +83,8 @@ void main() {
     for (final page in [
       const NormsPage(),
       const AboutPage(),
+      const TermsPage(),
+      const TermsPage(privacy: true),
       AssistantPage(farm: farm),
       SettingsPage(
         farm: farm,

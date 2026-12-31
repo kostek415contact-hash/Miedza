@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../version.dart';
 import 'links.dart';
 import 'stage.dart';
+import 'terms_page.dart';
 import 'widgets.dart';
 
 var _added = false;
@@ -57,6 +58,17 @@ class AboutPage extends StatelessWidget {
           label: 'github.com/kostek415contact-hash/Miedza',
           url: 'https://github.com/kostek415contact-hash/Miedza',
         ),
+        for (final privacy in [false, true])
+          OutlinedButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => TermsPage(privacy: privacy),
+              ),
+            ),
+            child: Text(t(privacy ? 'privacy.title' : 'terms.title')),
+          ),
+        gap,
         FilledButton.icon(
           icon: const Icon(Icons.article_outlined),
           label: Text(t('about.licenses')),

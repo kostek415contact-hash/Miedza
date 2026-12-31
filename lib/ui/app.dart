@@ -16,6 +16,7 @@ import 'map_page.dart';
 import 'more_page.dart';
 import 'start_page.dart';
 import 'sync_bar.dart';
+import 'terms_page.dart';
 import 'theme.dart';
 import 'update_dialog.dart';
 import 'warehouse_page.dart';
@@ -104,10 +105,14 @@ class _ShellState extends State<_Shell> {
     if (widget.checkUpdates) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sync.start());
     }
-    if (widget.checkUpdates && widget.farm.autoUpdate) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => checkForUpdate(context, widget.farm),
-      );
+    if (widget.checkUpdates) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // the terms come first, then news of a newer version
+        await askForTerms(context, widget.farm);
+        if (mounted && widget.farm.autoUpdate) {
+          await checkForUpdate(context, widget.farm);
+        }
+      });
     }
   }
 

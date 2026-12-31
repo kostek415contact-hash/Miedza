@@ -92,6 +92,15 @@ void main() {
     );
   });
 
+  test('finds a server installed in the system', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/llama-server').writeAsStringSync('');
+    final path = Platform.isWindows ? 'x;${dir.path}' : '/none:${dir.path}';
+    expect(await findOnPath(path, 'llama-server'), endsWith('llama-server'));
+    expect(await findOnPath(path, 'other'), isNull);
+  });
+
   test('a broken download goes on where it stopped', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     String? range;

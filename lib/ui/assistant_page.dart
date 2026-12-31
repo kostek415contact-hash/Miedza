@@ -30,6 +30,9 @@ class _AssistantState extends State<AssistantPage> {
   final _engine = AiEngine.instance;
   final _field = TextEditingController();
   final _talk = <(bool, String)>[];
+
+  /// The places in the talk holding words of the model.
+  final _generated = <int>{};
   StreamSubscription<String>? _answer;
   var _has = <AiModel>{};
   var _engineThere = false;
@@ -42,6 +45,9 @@ class _AssistantState extends State<AssistantPage> {
       AiModel.values.asNameMap()[farm.store.local('ai_model')] ?? AiModel.small;
   bool get _graphics => farm.store.local('ai_gpu') == 'on';
   String get _own => farm.store.local('ai_server');
+
+  /// A model file the user already has, in place of a fetched one.
+  String get _file => farm.store.local('ai_file');
 
   @override
   void initState() {
@@ -62,7 +68,7 @@ class _AssistantState extends State<AssistantPage> {
     try {
       final has = {
         for (final m in AiModel.values)
-          if (await _engine.hasModel(m)) m,
+          if (await _engine.hasModel(m, file: _file)) m,
       };
       final there = await _engine.serverPath(_own) != null;
       if (mounted) {
@@ -109,10 +115,11 @@ class _AssistantState extends State<AssistantPage> {
     }
     setState(() => _busy = t('assistant.starting'));
     try {
-      await _engine.start(_model, own: _own, graphics: _graphics);
+      await _engine.start(_model, own: _own, file: _file, graphics: _graphics);
       if (!mounted) return;
       setState(() => _busy = t('assistant.thinking'));
       _say(false, '');
+      _generated.add(_talk.length - 1);
       final done = Completer<void>();
       _answer = _engine
           .ask(farmFacts(farm), text)
@@ -162,6 +169,12 @@ class _AssistantState extends State<AssistantPage> {
     final picked = await FilePicker.pickFile();
     final path = picked?.path;
     if (path != null && mounted) _set('ai_server', path);
+  }
+
+  Future<void> _pickModel() async {
+    final picked = await FilePicker.pickFile();
+    final path = picked?.path;
+    if (path != null && mounted) _set('ai_file', path);
   }
 
   List<Widget> _setup() {
@@ -218,7 +231,22 @@ class _AssistantState extends State<AssistantPage> {
               : t('assistant.engine.forget', {'path': _own}),
         ),
       ),
-      if (_has.contains(_model))
+      TextButton(
+        onPressed: _busy != null
+            ? null
+            : _file.isEmpty
+            ? _pickModel
+            : () => _set('ai_file', ''),
+        child: Text(
+          _file.isEmpty
+              ? t('assistant.model.own')
+              : t('assistant.model.forget', {'path': _file}),
+        ),
+      ),
+      // the user's own file is never deleted by the app
+      if (_file.isNotEmpty)
+        const SizedBox.shrink()
+      else if (_has.contains(_model))
         OutlinedButton.icon(
           icon: const Icon(Icons.delete_outline),
           label: Text(t('assistant.model.delete', {'size': gb})),
@@ -269,14 +297,26 @@ class _AssistantState extends State<AssistantPage> {
               ),
             ],
           ),
-          for (final (mine, text) in _talk)
+          for (final (i, (mine, text)) in _talk.indexed)
             Align(
               alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
               child: Card(
                 color: mine ? theme.colorScheme.secondaryContainer : null,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: SelectableText(text),
+                  child: mine || text.isEmpty
+                      ? SelectableText(text)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SelectableText(text),
+                            if (_generated.contains(i))
+                              Text(
+                                t('assistant.generated'),
+                                style: theme.textTheme.bodySmall,
+                              ),
+                          ],
+                        ),
                 ),
               ),
             ),

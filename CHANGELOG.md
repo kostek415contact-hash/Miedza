@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.80.0
+
+- Warunki korzystania przy pierwszym uruchomieniu i informacja o prywatności („O programie”).
+- Zastrzeżenia na wydrukach PDF, przy wyliczeniu cieczy i przy odpowiedziach AI.
+- Asystent: można wskazać własny plik modelu (.gguf); llama-server zainstalowany w systemie jest znajdowany sam.
+
 ## 0.79.0
 
 - Asystent: „Co się zbliża?”, „Czego brakuje?” i wpisy ze zdania (do zatwierdzenia); na komputerze także pytania do modelu Bielik działającego na tym komputerze. Można go wyłączyć.
