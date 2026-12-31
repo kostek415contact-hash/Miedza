@@ -1,5 +1,21 @@
 # Zmiany
 
+## 0.68.0
+
+- Płodozmian: uprawę na działce zaznaczasz tak samo jak w „Zaznacz uprawę”
+  (rysowanie, cała działka, prostokąt) albo zostawiasz w pasie.
+- Ostrzeżenia i podpowiedzi przy zaznaczaniu: czego nie siać, słaba gleba,
+  herbicyd z zeszłego roku, spadek, woda, za wąsko dla maszyny, ekoschematy.
+- Dane z internetu: link do podglądu działki w przeglądarce Copernicus (NDVI).
+- Więcej → Akcyza, opłaty, polisy: zwrot akcyzy z faktur, KRUS i podatek rolny
+  z odhaczaniem, ubezpieczenia i ile upraw jest ubezpieczonych.
+- Więcej → Przed kontrolą: braki w ewidencji oprysków, obowiązki azotowe,
+  teczka PDF i lista zdjęć do ekoschematów.
+- Ewidencja oprysków: ostrzeżenia także o fazie BBCH i godzinie, w eksporcie
+  identyfikator działki.
+- Ostrzeżenie o terminie azotu zależy od nawozu i od tego, czy to użytek
+  zielony.
+
 ## 0.67.0
 
 - Terminy ekoschematów: kiedy można siać międzyplon ozimy, do kiedy, od kiedy

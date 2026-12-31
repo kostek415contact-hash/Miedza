@@ -143,10 +143,20 @@ double naturalNitrogenPerHa(Iterable<Fertilisation> all, int year, Ares land) {
 
 /// Where [date] falls in relation to the periods of the nitrates programme,
 /// which depend on the district, the soil and the weather.
-String? nitrogenPeriodWarning(DateTime date) {
+String? nitrogenPeriodWarning(
+  DateTime date, {
+  bool solid = false,
+  bool grass = false,
+}) {
   if (date.month == 12 || date.month == 1) return 'winter';
   if (date.month == 2) return 'february';
-  if (date.month == 11 || (date.month == 10 && date.day > 15)) return 'autumn';
+  // the last day: of manure and of grassland later than of the rest
+  final last = solid
+      ? DateTime(date.year, grass ? 11 : 10, grass ? 30 : 31)
+      : DateTime(date.year, 10, grass ? 31 : 25);
+  if (date.isAfter(last)) return 'late';
+  // some communes have to stop on 15 October
+  if (!solid && !grass && date.month == 10 && date.day > 15) return 'autumn';
   return null;
 }
 

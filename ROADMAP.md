@@ -8,6 +8,9 @@
 - [x] Rejestr środków ochrony roślin z odświeżaniem i etykietami (0.3).
 - [x] Kalkulator cieczy i karencja z etykiety (0.4), pogoda z IMGW (0.5).
 
+- [x] Płodozmian: zaznaczanie jak w „Zaznacz uprawę” z podpowiedziami (0.68.0)
+- [x] Kontrola ewidencji 2027, zwrot akcyzy, kalendarz opłat, ubezpieczenia, teczka na kontrolę, terminy i obowiązki azotowe, lista zdjęć do ekoschematów (0.68.0)
+
 ## Do zrobienia
 
 - [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat

@@ -234,7 +234,17 @@ class _FertilisationFormState extends State<FertilisationForm> {
     final entry = records.first;
     // the periods concern nitrogen
     final period = entry.nitrogenPerHa > 0
-        ? nitrogenPeriodWarning(_date)
+        ? nitrogenPeriodWarning(
+            _date,
+            solid: entry.type == FertiliserType.naturalSolid,
+            grass: const [
+              'crops.grass',
+              'crops.meadow',
+              'crops.pasture',
+              'crops.alfalfa',
+              'crops.clover',
+            ].any((k) => t(k) == entry.cropName),
+          )
         : null;
     final warnings = [
       if (_date.isAfter(widget.farm.today)) t('fert.check.future'),

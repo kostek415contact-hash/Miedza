@@ -7,6 +7,7 @@ import '../data/parcel_split.dart';
 import '../data/register_asset.dart';
 import '../data/store.dart';
 import '../domain/crop_catalog.dart';
+import '../domain/field_work.dart' show formatAmount;
 import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/rotation.dart';
@@ -20,6 +21,7 @@ import '../domain/class_map.dart';
 import '../domain/field_plan.dart';
 import '../domain/shapes.dart';
 import 'zoom_map.dart';
+import 'shape_page.dart';
 
 part 'parcel_plan_page.dart';
 part 'rotation_facts.dart';

@@ -10,6 +10,7 @@ import 'add_sheet.dart';
 import 'barcode_page.dart';
 import 'deadline_pages.dart';
 import 'documents_page.dart';
+import 'duties_page.dart';
 import 'farm_icons.dart';
 import 'feed_page.dart';
 import 'history_page.dart';
@@ -84,6 +85,12 @@ class MorePage extends StatelessWidget {
               icon: 'receipt',
               open: true,
               tiles: [
+                tile(
+                  '',
+                  Icons.payments_outlined,
+                  'duty.money',
+                  () => MoneyDutiesPage(farm: farm),
+                ),
                 tile(
                   '',
                   Icons.savings_outlined,
@@ -186,6 +193,12 @@ class MorePage extends StatelessWidget {
                 Icons.cloud_outlined,
                 'outside.title',
                 () => OutsidePage(farm: farm),
+              ),
+              tile(
+                '',
+                Icons.verified_outlined,
+                'duty.inspection',
+                () => InspectionPage(farm: farm),
               ),
               tile(
                 '',

@@ -10,6 +10,7 @@ import '../domain/geo.dart';
 import '../domain/models.dart';
 import '../domain/outside.dart';
 import '../l10n/strings.dart';
+import 'links.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
@@ -310,8 +311,18 @@ class _SatelliteState extends State<_Satellite> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final p in widget.parcels)
+          if (parseOutline(p.outline).firstOrNull case final ring?)
+            LinkButton(
+              label: t('outside.ndvi_browser', {'number': p.number}),
+              url: copernicusBrowser(ring),
+            ),
         if (account.isEmpty) ...[
           Text(t('outside.copernicus_help')),
+          LinkButton(
+            label: t('outside.ndvi_account'),
+            url: 'https://dataspace.copernicus.eu',
+          ),
           TextField(
             controller: _id,
             decoration: const InputDecoration(labelText: 'Client ID'),
@@ -389,4 +400,13 @@ class _SatelliteState extends State<_Satellite> {
       ],
     );
   }
+}
+
+/// Copernicus Browser at the middle of a parcel; the layer is chosen there.
+String copernicusBrowser(List<GeoPoint> ring) {
+  final lat = ring.fold(0.0, (a, p) => a + p.lat) / ring.length;
+  final lon = ring.fold(0.0, (a, p) => a + p.lon) / ring.length;
+  return 'https://browser.dataspace.copernicus.eu/?zoom=16'
+      '&lat=${lat.toStringAsFixed(5)}&lng=${lon.toStringAsFixed(5)}'
+      '&datasetId=S2_L2A_CDAS';
 }

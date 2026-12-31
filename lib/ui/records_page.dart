@@ -110,7 +110,7 @@ class _TreatmentCard extends StatelessWidget {
             for (final p in x.products) '${p.name} · ${p.dose} ${p.unit}',
             if (from != null && from.isAfter(farm.today))
               t('treatment.harvest_from', {'date': formatDate(from)}),
-            if (x.incomplete) t('treatment.incomplete'),
+            if (x.incomplete) missingText(x),
           ].join('\n'),
         ),
         trailing: x.incomplete ? const Icon(Icons.warning_amber) : null,
@@ -209,7 +209,7 @@ class _ExportPageState extends State<ExportPage> {
       'sprays' =>
         chosen.isEmpty && others.isEmpty
             ? const <PdfSection>[]
-            : pdfSections(chosen, others),
+            : pdfSections(chosen, others, (x) => parcelIds(farm, x)),
       'fert' => fertiliserSections(farm, _from, _to),
       'animals' => animalSections(farm),
       _ => workSections(farm, _from, _to),
@@ -283,9 +283,11 @@ class _ExportPageState extends State<ExportPage> {
                   ? null
                   : () => _saveCsv(
                       'miedza-opryski',
-                      treatmentsCsv(chosen, [
-                        for (var i = 1; i <= 16; i++) t('export.column$i'),
-                      ]),
+                      treatmentsCsv(
+                        chosen,
+                        [for (var i = 1; i <= 17; i++) t('export.column$i')],
+                        (x) => parcelIds(farm, x),
+                      ),
                     ),
               child: Text(t('export.save')),
             ),
@@ -390,7 +392,11 @@ List<PdfSection> workSections(Farm farm, DateTime from, DateTime to) {
 }
 
 /// The three tables of the annex to regulation 2023/564.
-List<PdfSection> pdfSections(List<Treatment> fields, List<OtherUse> others) {
+List<PdfSection> pdfSections(
+  List<Treatment> fields,
+  List<OtherUse> others, [
+  String Function(Treatment)? location,
+]) {
   String date(DateTime d, String time) =>
       [formatDate(d), if (time.isNotEmpty) time].join(' ');
   String lines(Iterable<String> parts) =>
@@ -422,7 +428,7 @@ List<PdfSection> pdfSections(List<Treatment> fields, List<OtherUse> others) {
               date(x.date, x.time),
               lines([p.name, p.permitNo]),
               '${p.dose} ${p.unit}',
-              lines([x.parcels, x.plotLabel]),
+              lines([x.parcels, x.plotLabel, location?.call(x) ?? '']),
               formatHectares(x.area),
               lines([x.cropName, x.eppo]),
               x.bbch,
@@ -516,4 +522,19 @@ Future<void> restoreBackup(BuildContext context, Farm farm) async {
   } finally {
     dir?.deleteSync(recursive: true);
   }
+}
+
+/// "Missing: EPPO code, growth stage" for a spray.
+String missingText(Treatment x) => t('duty.missing', {
+  'list': x.missing.map((m) => t('duty.field.$m')).join(', '),
+});
+
+/// The identifiers of the parcels a spray was done on: where it was.
+String parcelIds(Farm farm, Treatment x) {
+  final crop = farm.crops.where((c) => c.id == x.cropId).firstOrNull;
+  return [
+    for (final p in farm.allParcels)
+      if (p.cadastralId.isNotEmpty && (crop?.areaOn(p.id) ?? 0) > 0)
+        p.cadastralId,
+  ].join(', ');
 }

@@ -22,6 +22,7 @@ import '../domain/soil.dart';
 import '../domain/treatment.dart';
 import 'schedule.dart';
 import 'store.dart';
+import 'duties.dart';
 
 /// Application state: parcels, crops and settings, backed by [Store].
 class Farm extends ChangeNotifier {
@@ -691,9 +692,20 @@ class Farm extends ChangeNotifier {
     ];
   }
 
-  List<Deadline> get dueDates =>
-      [..._recordDates, ...herdDates, ..._machineDates, ..._paymentDates]
-        ..sort((a, b) => a.date.compareTo(b.date));
+  /// A photo for a scheme ticked as sent is no longer asked for.
+  bool _photoDone(Deadline d) =>
+      d.key == 'due.manure_photo' &&
+      doneDuties.contains(
+        'photo-${d.date.toIso8601String().substring(0, 10)}-${d.args['parcels']}',
+      );
+
+  List<Deadline> get dueDates => [
+    ..._recordDates.where((d) => !_photoDone(d)),
+    ...herdDates,
+    ..._machineDates,
+    ..._paymentDates,
+    ...dutyDates,
+  ]..sort((a, b) => a.date.compareTo(b.date));
 
   /// Unpaid purchases, for those who see the money.
   List<Deadline> get _paymentDates => [

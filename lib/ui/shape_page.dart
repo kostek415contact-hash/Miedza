@@ -14,6 +14,7 @@ import '../domain/shapes.dart';
 import '../l10n/strings.dart';
 import 'cut_page.dart';
 import 'make_room.dart';
+import 'rotation_page.dart' show CropHints, cropKey;
 import 'stage.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
@@ -28,6 +29,7 @@ class CropShapePage extends StatefulWidget {
     required this.farm,
     required this.cropId,
     this.draft,
+    this.around,
   });
 
   final Farm farm;
@@ -36,6 +38,9 @@ class CropShapePage extends StatefulWidget {
   /// A crop still in the form: it is only drawn, and the page returns its
   /// parts and outline instead of saving them.
   final Crop? draft;
+
+  /// The other crops of the season as planned, in place of the saved ones.
+  final List<Crop>? around;
 
   @override
   State<CropShapePage> createState() => _ShapeState();
@@ -53,6 +58,8 @@ class _ShapeState extends State<CropShapePage> {
   var _rectangle = false;
 
   Farm get farm => widget.farm;
+
+  List<Crop> get _others => widget.around ?? farm.crops;
 
   Crop? get _crop =>
       widget.draft ??
@@ -72,7 +79,7 @@ class _ShapeState extends State<CropShapePage> {
   List<Rings> _borders(Crop crop) => [
     for (final p in farm.parcels)
       if (p.outline.isNotEmpty) parseOutline(p.outline),
-    for (final c in farm.crops)
+    for (final c in _others)
       if (c.season == crop.season && !c.ended && c.id != crop.id)
         ?farm.geometryOf(c),
   ];
@@ -242,7 +249,7 @@ class _ShapeState extends State<CropShapePage> {
     if (_mode == _Mode.draw) {
       final (fit, round) = _points.length < 3
           ? (const <List<GeoPoint>>[], const <(Crop, double)>[])
-          : farm.fitted(crop, [_points]);
+          : farm.fitted(crop, [_points], widget.around);
       final parts = fit.isEmpty ? const <CropPart>[] : _partsOf(fit);
       final drawn = fit.isEmpty ? 0.0 : areaOf(fit);
       final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
@@ -309,6 +316,22 @@ class _ShapeState extends State<CropShapePage> {
             onChanged: (v) => setState(() => _snap = v),
           ),
         ),
+        // what the rotation and the ground say, while it is being marked
+        if (crop.name.isNotEmpty)
+          for (final p
+              in parts.isNotEmpty
+                  ? parts
+                  : crop.parts.where((_) => widget.draft != null))
+            if (farm.allParcels.where((x) => x.id == p.parcelId).firstOrNull
+                case final parcel?)
+              CropHints(
+                farm: farm,
+                parcel: parcel,
+                crop: cropKey(crop.name),
+                season: crop.season,
+                shape: parts.length == 1 ? fit : null,
+                named: parts.length > 1,
+              ),
         for (final (other, m) in round)
           Text(
             t('overlap.round', {'name': other.name, 'area': formatArea(m)}),
@@ -533,7 +556,7 @@ class _ShapeState extends State<CropShapePage> {
           view,
           grounds,
           [
-            for (final c in farm.crops)
+            for (final c in _others)
               if (c.season == crop.season && !c.ended && c.id != crop.id)
                 if (farm.geometryOf(c) case final rings?)
                   (

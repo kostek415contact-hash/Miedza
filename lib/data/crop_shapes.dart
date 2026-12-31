@@ -24,8 +24,13 @@ extension CropShapes on Farm {
 
   /// The crops growing at the same time on ground which [shape] of [crop]
   /// covers: each with what it covers in square metres.
-  List<(Crop, double)> covered(Crop crop, Rings shape) => [
-    for (final c in crops)
+  /// [among] replaces the saved crops, for a plan which is not saved yet.
+  List<(Crop, double)> covered(
+    Crop crop,
+    Rings shape, [
+    Iterable<Crop>? among,
+  ]) => [
+    for (final c in among ?? crops)
       if (c.id != crop.id &&
           c.season == crop.season &&
           c.kind == crop.kind &&
@@ -37,13 +42,17 @@ extension CropShapes on Farm {
   /// A drawing of [crop] as it is to be kept: cut to the borders of the
   /// parcels, and around the smaller crops it takes in. The smaller of two
   /// crops keeps its ground, so a field drawn around a strip goes round it.
-  (Rings, List<(Crop, double)>) fitted(Crop crop, Rings drawn) {
+  (Rings, List<(Crop, double)>) fitted(
+    Crop crop,
+    Rings drawn, [
+    Iterable<Crop>? among,
+  ]) {
     var shape = onGround(drawn, [
       for (final p in parcels)
         if (p.outline.isNotEmpty) parseOutline(p.outline),
     ]);
     final round = <(Crop, double)>[];
-    for (final (other, m) in covered(crop, shape)) {
+    for (final (other, m) in covered(crop, shape, among)) {
       final ground = geometryOf(other)!;
       if (areaOf(ground) < areaOf(shape)) {
         shape = without(shape, ground);

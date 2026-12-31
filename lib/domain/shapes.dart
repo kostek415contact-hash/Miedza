@@ -376,3 +376,19 @@ double _along(_P p, _P a, _P b) {
       ? 0.0
       : (((p.$1 - a.$1) * dx + (p.$2 - a.$2) * dy) / len).clamp(0.0, 1.0);
 }
+
+/// How wide a shape is in metres when it is a long one, like most fields:
+/// twice its area over the length of its border. Null for an empty shape.
+double? typicalWidth(Rings shape) {
+  if (shape.isEmpty || shape.first.isEmpty) return null;
+  final flat = Flat(shape.first.first);
+  var around = 0.0;
+  for (final ring in shape) {
+    for (var i = 0; i < ring.length; i++) {
+      final (ax, ay) = flat.toMetres(ring[i]);
+      final (bx, by) = flat.toMetres(ring[(i + 1) % ring.length]);
+      around += sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
+    }
+  }
+  return around == 0 ? null : 2 * areaOf(shape) / around;
+}

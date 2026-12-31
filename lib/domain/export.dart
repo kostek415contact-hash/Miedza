@@ -18,7 +18,11 @@ String csvCell(String value) {
 
 /// A line for every product of every treatment, separated by semicolons, with a
 /// byte order mark so that spreadsheets read Polish letters.
-String treatmentsCsv(List<Treatment> treatments, List<String> header) {
+String treatmentsCsv(
+  List<Treatment> treatments,
+  List<String> header, [
+  String Function(Treatment)? location,
+]) {
   final lines = [
     header,
     for (final t in treatments)
@@ -40,6 +44,7 @@ String treatmentsCsv(List<Treatment> treatments, List<String> header) {
           t.temperature,
           t.wind,
           t.weatherSource,
+          if (location != null) location(t),
         ],
   ];
   return '\uFEFF${lines.map((l) => '${l.map(csvCell).join(';')}\r\n').join()}';

@@ -29,6 +29,99 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
   var _changed = false;
   Divide? _held;
 
+  /// The crops marked on the map by hand, by the field of their row. The
+  /// others lie in belts on the ground left over.
+  final _drawn = <TextEditingController, Rings>{};
+
+  Rings get _ground => parseOutline(
+    parcel.eligible.isEmpty ? parcel.outline : parcel.eligible,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (parcel.outline.isEmpty) return;
+    final border = parseOutline(parcel.outline);
+    for (final r in _rows) {
+      // an outline drawn before is kept as it is
+      final shapes = [
+        for (final c in farm.crops)
+          if (c.season == widget.season &&
+              c.kind == CropKind.main &&
+              c.areaOn(widget.parcel) > 0 &&
+              c.shape.isNotEmpty &&
+              cropKey(c.name) == r.key)
+            ...parseOutline(c.shape),
+      ];
+      if (shapes.isEmpty) continue;
+      final here = without(shapes, without(shapes, border));
+      if (here.isNotEmpty) _drawn[r.area] = here;
+    }
+  }
+
+  /// The rows laid in belts: their places among all rows.
+  List<int> get _belts => [
+    for (var i = 0; i < _rows.length; i++)
+      if (!_drawn.containsKey(_rows[i].area)) i,
+  ];
+
+  /// A crop of the plan as the marking screen takes it.
+  Crop _draft(String key, Ares area, Rings? shape) => Crop(
+    id: 'plan-$key',
+    name: _nameOf(key),
+    season: widget.season,
+    shape: shape == null ? '' : outlineText(shape),
+    parts: [CropPart(widget.parcel, area)],
+  );
+
+  /// Marks the crop of the row [i] on the same screen as a single crop.
+  Future<void> _mark(int i) async {
+    final row = _rows[i];
+    final draft = _draft(row.key, parcel.usable, null);
+    final picked = await Navigator.push<(List<CropPart>, String)>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CropShapePage(
+          farm: farm,
+          cropId: draft.id,
+          draft: draft,
+          around: [
+            for (final (j, other) in _rows.indexed)
+              if (j != i)
+                if (_drawn[other.area] case final rings?)
+                  _draft(other.key, _areas[j], rings),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final border = parseOutline(parcel.outline);
+    final marked = parseOutline(picked.$2);
+    final here = without(marked, without(marked, border));
+    final area = picked.$1
+        .where((p) => p.parcelId == widget.parcel)
+        .fold<Ares>(0, (sum, p) => sum + p.area);
+    if (here.isEmpty || area <= 0) return;
+    _change(() {
+      // the newest marking wins: the others give up what it covers
+      for (final (j, other) in _rows.indexed) {
+        final rings = _drawn[other.area];
+        if (j == i || rings == null) continue;
+        if (areaOf(rings, here) < 100) continue;
+        final rest = without(rings, here);
+        if (rest.isEmpty) {
+          _drawn.remove(other.area);
+          other.area.text = '';
+        } else {
+          _drawn[other.area] = rest;
+          other.area.text = formatHectares((areaOf(rest) / 100).round());
+        }
+      }
+      _drawn[row.area] = here;
+      row.area.text = formatHectares(area);
+    });
+  }
+
   Farm get farm => widget.farm;
   Parcel get parcel => farm.parcels.firstWhere((p) => p.id == widget.parcel);
 
@@ -44,19 +137,50 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     for (final r in _rows) parseHectares(r.area.text) ?? 0,
   ];
 
-  PlanField get _field => PlanField(
-    id: parcel.id,
-    area: parcel.usable,
-    ground: parseOutline(
-      parcel.eligible.isEmpty ? parcel.outline : parcel.eligible,
-    ),
-    classes: [for (final s in readClassMap(parcel.classMap)) (s.name, s.rings)],
-  );
+  PlanField get _field {
+    var ground = _ground;
+    var area = parcel.usable;
+    final areas = _areas;
+    for (final (i, r) in _rows.indexed) {
+      if (_drawn[r.area] case final rings?) {
+        ground = without(ground, rings);
+        area -= areas[i];
+      }
+    }
+    return PlanField(
+      id: parcel.id,
+      area: area < 0 ? 0 : area,
+      ground: ground,
+      classes: [
+        for (final s in readClassMap(parcel.classMap)) (s.name, s.rings),
+      ],
+    );
+  }
 
   LaidParcel? get _laid {
     if (parcel.outline.isEmpty) return null;
+    final areas = _areas;
     return ParcelLayout(_field)
-        .lay([for (final (i, a) in _areas.indexed) (_rows[i].key, a)]);
+        .lay([for (final i in _belts) (_rows[i].key, areas[i])]);
+  }
+
+  /// Every crop on the map: the marked ones and the belts.
+  List<PlanPiece> _pieces(LaidParcel? laid) => [
+    for (final (i, r) in _rows.indexed)
+      if (_drawn[r.area] case final rings?)
+        PlanPiece(widget.parcel, r.key, _areas[i], rings, _soilUnder(rings)),
+    ...?laid?.pieces,
+  ];
+
+  /// The mean value of the classes under a shape, the middle one without them.
+  double _soilUnder(Rings shape) {
+    var sum = 0.0, weight = 0.0;
+    for (final (name, rings) in _field.classes) {
+      final m = areaOf(shape, rings);
+      sum += m * soilValue(name);
+      weight += m;
+    }
+    return weight > 0 ? sum / weight : 3;
   }
 
   void _change(VoidCallback change) => setState(() {
@@ -95,17 +219,13 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
       step: farm.seederWidth,
     );
     if (sizes.isEmpty) return;
+    // the borders count the belts only
+    final belts = _belts;
     _change(() {
       for (final e in sizes.entries) {
-        _rows[e.key].area.text = formatHectares(e.value);
+        _rows[belts[e.key]].area.text = formatHectares(e.value);
       }
     });
-  }
-
-  /// The steepest slope measured on this parcel, in percent.
-  num? get _steepest {
-    final saved = farm.store.local('slope_${parcel.id}');
-    return saved.isEmpty ? null : (jsonDecode(saved) as Map)['max'] as num?;
   }
 
   /// Width, passes, seed and nutrients of the crop in the row [i].
@@ -118,7 +238,8 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     final need = y == null
         ? null
         : needs(key, area, y.toDouble(), _soilOf(farm, parcel.id));
-    final metres = laid?.beltWidth(i);
+    final belt = _belts.indexOf(i);
+    final metres = belt < 0 ? null : laid?.beltWidth(belt);
     String passes(double wide) =>
         (metres! / wide).toStringAsFixed(1).replaceAll('.', ',');
     return [
@@ -139,48 +260,6 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     ].join(' · ');
   }
 
-  /// What the rotation and the ground say about a crop here; nothing is
-  /// changed by it.
-  List<String> _hints(String key, PlanPiece? piece) {
-    final season = widget.season;
-    final advice =
-        proposals(
-          season: season,
-          history: _historyOf(farm, parcel.id),
-          wanted: [key],
-          soil: _soilOf(farm, parcel.id),
-          breaks: breaksFor(_breaksOn(farm), _diseasesOn(farm, parcel.id)),
-          acid: _acid(farm, parcel.id),
-        ).firstOrNull?.advice ??
-        const [];
-    final herbicides = {
-      for (final x in farm.treatments)
-        if (x.date.year == season - 1 &&
-            farm.crops.any((c) => c.id == x.cropId && c.areaOn(parcel.id) > 0))
-          for (final product in x.products)
-            if (register
-                    .byName(product.name)
-                    ?.type
-                    .toLowerCase()
-                    .contains('herbicyd') ??
-                false)
-              product.name,
-    };
-    return [
-      if (farm.bannedOn(parcel.id).contains(key)) t('rotation.hint.banned'),
-      for (final a in advice) t('rotation.advice.${a.name}'),
-      // only where the classes of the ground are known
-      if (piece != null &&
-          parcel.classMap.isNotEmpty &&
-          soilNeed(key) - piece.soil >= 1.5)
-        t('rotation.hint.ground'),
-      if (herbicides.isNotEmpty)
-        t('rotation.hint.herbicide', {'list': herbicides.join(', ')}),
-      if (_steepest case final max? when max >= 10)
-        t('outside.slope_hint', {'max': max.round()}),
-    ];
-  }
-
   /// Puts the rows into the crops of the season. A crop with works, sprays or
   /// fertiliser on it is never removed.
   void _save() {
@@ -189,9 +268,7 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     for (final (i, a) in _areas.indexed) {
       wanted[_rows[i].key] = a;
     }
-    final shapes = {
-      for (final p in _laid?.pieces ?? const <PlanPiece>[]) p.crop: p.shape,
-    };
+    final shapes = {for (final p in _pieces(_laid)) p.crop: p.shape};
     final mine = [
       for (final c in farm.crops)
         if (c.season == season && c.kind == CropKind.main && c.areaOn(id) > 0)
@@ -264,6 +341,7 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final laid = _laid;
+    final pieces = _pieces(laid);
     final areas = _areas;
     final left = parcel.usable - areas.fold<Ares>(0, (a, b) => a + b);
     final used = {for (final r in _rows) r.key};
@@ -304,7 +382,7 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                   painter: _PlannerPainter(
                     view,
                     [(parcel.number, parseOutline(parcel.outline))],
-                    laid.pieces,
+                    pieces,
                     [for (final b in laid.borders) b.at],
                   ),
                 ),
@@ -346,33 +424,52 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                                   decoration: const InputDecoration(
                                     suffixText: 'ha',
                                   ),
-                                  onChanged: (_) => _change(() {}),
+                                  // a typed number lays the crop in a belt
+                                  onChanged: (_) => _change(
+                                    () => _drawn.remove(row.area),
+                                  ),
                                 ),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.close),
                                 tooltip: t('planner.remove'),
-                                onPressed: () =>
-                                    _change(() => _rows.removeAt(i)),
+                                onPressed: () => _change(() {
+                                  _drawn.remove(row.area);
+                                  _rows.removeAt(i);
+                                }),
                               ),
                             ],
                           ),
+                          if (parcel.outline.isNotEmpty)
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                TextButton.icon(
+                                  icon: const Icon(Icons.draw_outlined),
+                                  label: Text(t('planner.mark')),
+                                  onPressed: () => _mark(i),
+                                ),
+                                if (_drawn.containsKey(row.area))
+                                  TextButton(
+                                    onPressed: () => _change(
+                                      () => _drawn.remove(row.area),
+                                    ),
+                                    child: Text(t('planner.belt')),
+                                  ),
+                              ],
+                            ),
                           if (_numbers(i, row.key, laid) case final line
                               when line.isNotEmpty)
                             Text(line, style: theme.textTheme.bodySmall),
-                          if (_hints(
-                                row.key,
-                                laid?.pieces
-                                    .where((p) => p.crop == row.key)
-                                    .firstOrNull,
-                              )
-                              case final hints)
-                            Text(
-                              hints.isEmpty
-                                  ? t('rotation.hint.good')
-                                  : hints.join(' · '),
-                              style: theme.textTheme.bodySmall,
-                            ),
+                          CropHints(
+                            farm: farm,
+                            parcel: parcel,
+                            crop: row.key,
+                            season: widget.season,
+                            piece: pieces
+                                .where((p) => p.crop == row.key)
+                                .firstOrNull,
+                          ),
                         ],
                       ),
                     ),

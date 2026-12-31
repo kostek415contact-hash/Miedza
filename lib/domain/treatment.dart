@@ -128,9 +128,17 @@ class Treatment {
         : DateTime(date.year, date.month, date.day + days);
   }
 
-  /// Data an inspection would expect that is still empty.
-  bool get incomplete =>
-      eppo.isEmpty || reason.isEmpty || products.any((p) => p.permitNo.isEmpty);
+  /// Data an inspection would expect that is still empty, as the ends of
+  /// text keys.
+  List<String> get missing => [
+    if (products.any((p) => p.permitNo.isEmpty)) 'permit',
+    if (eppo.isEmpty) 'eppo',
+    if (bbch.isEmpty) 'bbch',
+    if (time.isEmpty) 'time',
+    if (reason.isEmpty) 'reason',
+  ];
+
+  bool get incomplete => missing.isNotEmpty;
 
   Map<String, Object?> toJson() => {
     'crop_id': cropId,

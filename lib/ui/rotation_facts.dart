@@ -104,3 +104,133 @@ bool _acid(Farm farm, String id) {
     LimeNeed.needed,
   }.contains(limeNeed(ph, test.category));
 }
+
+/// What the rotation and the ground say about a crop on a parcel; nothing is
+/// changed by it. [soil] is the value of the ground under it, when known.
+List<String> cropHints(
+  Farm farm,
+  Parcel parcel,
+  String key,
+  int season, {
+  double? soil,
+  Rings? shape,
+}) {
+  final advice =
+      proposals(
+        season: season,
+        history: _historyOf(farm, parcel.id),
+        wanted: [key],
+        soil: _soilOf(farm, parcel.id),
+        breaks: breaksFor(_breaksOn(farm), _diseasesOn(farm, parcel.id)),
+        acid: _acid(farm, parcel.id),
+      ).firstOrNull?.advice ??
+      const [];
+  final herbicides = {
+    for (final x in farm.treatments)
+      if (x.date.year == season - 1 &&
+          farm.crops.any((c) => c.id == x.cropId && c.areaOn(parcel.id) > 0))
+        for (final product in x.products)
+          if (register
+                  .byName(product.name)
+                  ?.type
+                  .toLowerCase()
+                  .contains('herbicyd') ??
+              false)
+            product.name,
+  };
+  final saved = farm.store.local('slope_${parcel.id}');
+  final steepest = saved.isEmpty
+      ? null
+      : (jsonDecode(saved) as Map)['max'] as num?;
+  final wide = shape == null ? null : typicalWidth(shape);
+  final machine = [
+    farm.seederWidth ?? 0,
+    farm.sprayerWidth ?? 0,
+  ].reduce((a, b) => a > b ? a : b);
+  final declared = {
+    for (final d in farm.declarations)
+      if (d.season == season && d.parcelId == parcel.id) ...d.schemes,
+  };
+  return [
+    if (farm.bannedOn(parcel.id).contains(key)) t('rotation.hint.banned'),
+    for (final a in advice) t('rotation.advice.${a.name}'),
+    // only where the classes of the ground are known
+    if (soil != null &&
+        parcel.classMap.isNotEmpty &&
+        soilNeed(key) - soil >= 1.5)
+      t('rotation.hint.ground'),
+    if (herbicides.isNotEmpty)
+      t('rotation.hint.herbicide', {'list': herbicides.join(', ')}),
+    if (steepest != null && steepest >= 10)
+      t('outside.slope_hint', {'max': steepest.round()}),
+    if (parcel.water != NearWater.none) t('draw.hint.water'),
+    if (wide != null && machine > 0 && wide < machine)
+      t('draw.hint.narrow', {
+        'width': wide.round(),
+        'machine': formatAmount(machine),
+      }),
+    if (declared.isNotEmpty)
+      t('draw.hint.schemes', {
+        'list': declared.map((s) => t('scheme.${s.name}')).join(', '),
+      }),
+  ];
+}
+
+/// The hints for one crop, warnings marked with a sign.
+class CropHints extends StatelessWidget {
+  const CropHints({
+    super.key,
+    required this.farm,
+    required this.parcel,
+    required this.crop,
+    required this.season,
+    this.piece,
+    this.shape,
+    this.named = false,
+  });
+
+  final Farm farm;
+  final Parcel parcel;
+  final String crop;
+  final int season;
+  final PlanPiece? piece;
+  final Rings? shape;
+
+  /// Whether the number of the parcel is said first.
+  final bool named;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hints = cropHints(
+      farm,
+      parcel,
+      crop,
+      season,
+      soil: piece?.soil,
+      shape: piece?.shape ?? shape,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (named) Text(t('parcel.title', {'number': parcel.number})),
+        if (hints.isEmpty)
+          Text(t('rotation.hint.good'), style: theme.textTheme.bodySmall)
+        else
+          for (final hint in hints)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: theme.colorScheme.tertiary,
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: Text(hint, style: theme.textTheme.bodySmall)),
+              ],
+            ),
+      ],
+    );
+  }
+}
