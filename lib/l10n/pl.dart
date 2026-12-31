@@ -70,6 +70,8 @@ const polish = <String, String>{
   'parcel.duplicate': 'Działka o tym numerze i obrębie już jest',
   'parcel.in_use': 'Ta działka ma uprawy, więc zostaje w ewidencji',
   'parcel.over': 'Uprawy zajmują jednocześnie {used} ha, działka ma {area} ha',
+  'parcel.over_usable':
+      'Uprawy zajmują jednocześnie {used} ha, a uprawnych jest {area} ha',
   'crop.add': 'Dodaj uprawę',
   'crop.edit': 'Edytuj uprawę',
   'crop.name': 'Uprawa (np. pszenica ozima)',
@@ -1860,6 +1862,10 @@ const polish = <String, String>{
   'guide.6.where': 'Więcej › Terminy, Więcej › Pomoc',
   'stock.scan': 'Skanuj kod',
   'stock.sales': 'Sprzedaż',
+  'shape.barren':
+      'Szare to grunt nieuprawiany wg agencji. Nie liczy się do uprawy.',
+  'shape.barren.only': 'Zaznaczone leży na gruncie nieuprawianym.',
+  'shape.barren.unknown': 'Brak danych agencji o nieuprawianych. Pobierz je: Pola → Wczytaj z wniosku lub pliku → uprawy z ARiMR.',
   'shape.pick': 'Zaznacz uprawę',
   'link.copied': 'Nie udało się otworzyć. Adres skopiowany.',
   'outside.ndvi_browser': 'Zobacz działkę {number} w Copernicus Browser',

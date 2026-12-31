@@ -5,6 +5,21 @@ import '../domain/shapes.dart';
 import 'farm.dart';
 import 'store.dart';
 
+/// The ground of [p] the agency counts as arable; all of it while unknown.
+Rings farmable(Parcel p) =>
+    parseOutline(p.eligible.isEmpty ? p.outline : p.eligible);
+
+/// The ground of [p] which the agency does not count as arable.
+/// Worked out once for every pair of outlines: maps ask on every frame.
+Rings barrenOf(Parcel p) => p.eligible.isEmpty || p.outline.isEmpty
+    ? const []
+    : _barren[(p.outline, p.eligible)] ??= without(
+        parseOutline(p.outline),
+        parseOutline(p.eligible),
+      );
+
+final _barren = <(String, String), Rings>{};
+
 /// Splitting and merging drawn crops, as on the map of eWniosekPlus.
 extension CropShapes on Farm {
   /// The drawn outline of a crop. A crop filling its parcels whole has their
@@ -14,10 +29,12 @@ extension CropShapes on Farm {
     final out = <List<GeoPoint>>[];
     for (final part in crop.parts) {
       final parcel = allParcels.where((p) => p.id == part.parcelId).firstOrNull;
-      if (parcel == null || parcel.outline.isEmpty || part.area < parcel.area) {
+      if (parcel == null ||
+          parcel.outline.isEmpty ||
+          part.area < parcel.usable) {
         return null;
       }
-      out.addAll(parseOutline(parcel.outline));
+      out.addAll(farmable(parcel));
     }
     return out.isEmpty ? null : out;
   }
@@ -51,6 +68,10 @@ extension CropShapes on Farm {
       for (final p in parcels)
         if (p.outline.isNotEmpty) parseOutline(p.outline),
     ]);
+    // what the agency does not count as arable is never sown
+    for (final p in parcels) {
+      shape = without(shape, barrenOf(p));
+    }
     final round = <(Crop, double)>[];
     for (final (other, m) in covered(crop, shape, among)) {
       final ground = geometryOf(other)!;
@@ -60,6 +81,24 @@ extension CropShapes on Farm {
       }
     }
     return (shape, round);
+  }
+
+  /// The area of every parcel which a fitted [shape] takes. All the arable
+  /// ground of a parcel gives exactly its figure.
+  List<CropPart> partsOf(Rings shape) {
+    final out = <CropPart>[];
+    for (final p in parcels) {
+      if (p.outline.isEmpty || shape.isEmpty) continue;
+      final here = areaOf(shape, parseOutline(p.outline));
+      var ares = (here / 100).round();
+      if (p.eligible.isEmpty) {
+        if (ares > p.area) ares = p.area;
+      } else if (areaOf(farmable(p)) - here < 100 || ares > p.usable) {
+        ares = p.usable;
+      }
+      if (ares >= minPiece) out.add(CropPart(p.id, ares));
+    }
+    return out;
   }
 
   /// What [old] looks like after giving up [shape]; null when nothing of it

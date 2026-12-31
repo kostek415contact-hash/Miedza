@@ -19,6 +19,8 @@ import 'stage.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 
+part 'shape_painter.dart';
+
 enum _Mode { view, split, merge, draw }
 
 /// A crop on the map: splitting it with a line, merging it with a touching
@@ -78,7 +80,10 @@ class _ShapeState extends State<CropShapePage> {
   /// The borders a drawing is pulled to: of the parcels and the other crops.
   List<Rings> _borders(Crop crop) => [
     for (final p in farm.parcels)
-      if (p.outline.isNotEmpty) parseOutline(p.outline),
+      if (p.outline.isNotEmpty) ...[
+        parseOutline(p.outline),
+        if (p.eligible.isNotEmpty) parseOutline(p.eligible),
+      ],
     for (final c in _others)
       if (c.season == crop.season && !c.ended && c.id != crop.id)
         ?farm.geometryOf(c),
@@ -173,6 +178,11 @@ class _ShapeState extends State<CropShapePage> {
         for (final p in farm.parcels)
           if (p.outline.isNotEmpty) (p.number, parseOutline(p.outline)),
       ];
+      // worked out once, for the map and for the figures beside it
+      final (Rings, List<(Crop, double)>) fitted =
+          _mode == _Mode.draw && _points.length >= 3
+          ? farm.fitted(crop, [_points], widget.around)
+          : (const [], const []);
       var around = [
         ...?shape?.expand((r) => r),
         for (final part in crop.parts)
@@ -198,7 +208,7 @@ class _ShapeState extends State<CropShapePage> {
             ? PageBody(children: [Text(t('cut.no_outline'))])
             : _layout(
                 context,
-                _map(crop, shape, grounds, around),
+                _map(crop, shape, grounds, around, fitted.$1),
                 PageBody(
                   children: [
                     // a crop still in the form has no area yet
@@ -207,7 +217,7 @@ class _ShapeState extends State<CropShapePage> {
                         formatArea(crop.area * 100),
                         style: theme.textTheme.titleMedium,
                       ),
-                    ..._controls(context, crop, shape),
+                    ..._controls(context, crop, shape, fitted),
                   ],
                 ),
               ),
@@ -235,7 +245,12 @@ class _ShapeState extends State<CropShapePage> {
           ],
         );
 
-  List<Widget> _controls(BuildContext context, Crop crop, Rings? shape) {
+  List<Widget> _controls(
+    BuildContext context,
+    Crop crop,
+    Rings? shape,
+    (Rings, List<(Crop, double)>) fitted,
+  ) {
     Widget button(String key, VoidCallback? onPressed, [bool main = false]) =>
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -249,10 +264,8 @@ class _ShapeState extends State<CropShapePage> {
     );
     final cancel = button('shape.cancel', () => _switch(_Mode.view));
     if (_mode == _Mode.draw) {
-      final (fit, round) = _points.length < 3
-          ? (const <List<GeoPoint>>[], const <(Crop, double)>[])
-          : farm.fitted(crop, [_points], widget.around);
-      final parts = fit.isEmpty ? const <CropPart>[] : _partsOf(fit);
+      final (fit, round) = fitted;
+      final parts = fit.isEmpty ? const <CropPart>[] : farm.partsOf(fit);
       final drawn = fit.isEmpty ? 0.0 : areaOf(fit);
       final outside = drawn - parts.fold(0, (sum, p) => sum + p.area) * 100.0;
       return [
@@ -318,6 +331,12 @@ class _ShapeState extends State<CropShapePage> {
             onChanged: (v) => setState(() => _snap = v),
           ),
         ),
+        _arableNote(context, crop),
+        if (_points.length >= 3 && fit.isEmpty)
+          Text(
+            t('shape.barren.only'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         // what the rotation and the ground say, while it is being marked
         if (crop.name.isNotEmpty)
           for (final p
@@ -456,11 +475,33 @@ class _ShapeState extends State<CropShapePage> {
     ];
   }
 
+  /// Whether the ground which cannot be sown is known and left out.
+  Widget _arableNote(BuildContext context, Crop crop) {
+    final mine = [
+      for (final p in farm.parcels)
+        if (crop.areaOn(p.id) > 0 && p.outline.isNotEmpty) p,
+    ];
+    final known = mine.any((p) => p.eligible.isNotEmpty);
+    final unknown = mine.any((p) => p.eligible.isEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (known) Text(t('shape.barren')),
+        if (unknown)
+          Text(
+            t('shape.barren.unknown'),
+            style: TextStyle(color: Theme.of(context).colorScheme.tertiary),
+          ),
+      ],
+    );
+  }
+
   /// Said when the drawing and the other crops need more than the parcel has.
   Widget? _tooMuch(BuildContext context, Crop crop, CropPart part, Rings fit) {
     final parcel = farm.allParcels.firstWhere((x) => x.id == part.parcelId);
+    // in a plan the other crops are those of the plan, not the saved ones
     final used = peakUsage(parcel.id, [
-      for (final c in farm.crops)
+      for (final c in _others)
         if (c.id != crop.id && c.season == crop.season && !c.ended)
           c.kind == crop.kind &&
                   farm.geometryOf(c) != null &&
@@ -476,11 +517,14 @@ class _ShapeState extends State<CropShapePage> {
         parts: [part],
       ),
     ]);
-    if (used <= parcel.area) return null;
+    final over = parcel.overKey(used);
+    if (over == null) return null;
     return Text(
-      t('parcel.over', {
+      t(over, {
         'used': formatHectares(used),
-        'area': formatHectares(parcel.area),
+        'area': formatHectares(
+          over == 'parcel.over' ? parcel.area : parcel.usable,
+        ),
       }),
       style: TextStyle(color: Theme.of(context).colorScheme.error),
     );
@@ -491,18 +535,12 @@ class _ShapeState extends State<CropShapePage> {
     'area': formatArea(p.area * 100),
   });
 
-  List<CropPart> _partsOf(Rings shape) => [
-    for (final p in farm.parcels)
-      if ((areaOf(shape, parseOutline(p.outline)) / 100).round() case final ares
-          when ares >= minPiece)
-        CropPart(p.id, ares > p.area ? p.area : ares),
-  ];
-
   Widget _map(
     Crop crop,
     Rings? shape,
     List<(String, Rings)> grounds,
     List<GeoPoint> around,
+    Rings counted,
   ) {
     final lats = around.map((p) => p.lat), lons = around.map((p) => p.lon);
     final lat = (lats.reduce(min) + lats.reduce(max)) / 2;
@@ -572,6 +610,8 @@ class _ShapeState extends State<CropShapePage> {
           ],
           [..._points],
           _mode == _Mode.draw,
+          barren: [for (final p in farm.parcels) barrenOf(p)],
+          counted: counted,
         ),
       ),
     );
@@ -671,84 +711,4 @@ class _ShapeState extends State<CropShapePage> {
     );
     _switch(_Mode.view);
   }
-}
-
-class _ShapePainter extends CustomPainter {
-  const _ShapePainter(
-    this.view,
-    this.parcels,
-    this.crops,
-    this.points,
-    this.closed,
-  );
-
-  final MapView view;
-  final List<(String, Rings)> parcels;
-  final List<(Rings, Color, String)> crops;
-  final List<GeoPoint> points;
-  final bool closed;
-
-  Offset _at(GeoPoint p) {
-    final (x, y) = view.toCanvas(p);
-    return Offset(x, y);
-  }
-
-  Path _path(Rings rings) {
-    final path = Path()..fillType = PathFillType.evenOdd;
-    for (final ring in rings) {
-      path.addPolygon([for (final p in ring) _at(p)], true);
-    }
-    return path;
-  }
-
-  void _label(Canvas canvas, String text, Offset middle) {
-    final label = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: const TextStyle(
-          color: Colors.black,
-          backgroundColor: Color(0xB3FFFFFF),
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    label.paint(canvas, middle - Offset(label.width / 2, label.height / 2));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = Colors.white;
-    for (final (number, rings) in parcels) {
-      final path = _path(rings);
-      canvas.drawPath(path, line);
-      _label(canvas, number, path.getBounds().topCenter + const Offset(0, 12));
-    }
-    for (final (rings, colour, name) in crops) {
-      final path = _path(rings);
-      canvas.drawPath(path, Paint()..color = colour);
-      canvas.drawPath(path, line);
-      _label(canvas, name, path.getBounds().center);
-    }
-    if (points.isEmpty) return;
-    final drawn = Path()..addPolygon([for (final p in points) _at(p)], closed);
-    canvas.drawPath(
-      drawn,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFFFF2D2D),
-    );
-    for (final p in points) {
-      canvas.drawCircle(_at(p), 8, Paint()..color = Colors.white);
-      canvas.drawCircle(_at(p), 5, Paint()..color = const Color(0xFFFF2D2D));
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ShapePainter old) => true;
 }

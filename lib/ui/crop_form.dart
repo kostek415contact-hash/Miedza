@@ -132,7 +132,7 @@ class _CropFormState extends State<CropForm> {
     _drawn = null;
     _setParts([
       for (final p in _parts)
-        _Part(p.parcelId, formatHectares(_parcel(p.parcelId).area)),
+        _Part(p.parcelId, formatHectares(_parcel(p.parcelId).usable)),
     ]);
   }
 
@@ -233,10 +233,11 @@ class _CropFormState extends State<CropForm> {
     for (final part in crop.parts) {
       final parcel = _parcel(part.parcelId);
       final used = peakUsage(parcel.id, [...others, crop]);
-      if (used > parcel.area) {
+      if (parcel.overKey(used) case final over?) {
+        final limit = over == 'parcel.over' ? parcel.area : parcel.usable;
         warnings.add(
           '${t('parcel.title', {'number': parcel.number})}: '
-          '${t('parcel.over', {'used': formatHectares(used), 'area': formatHectares(parcel.area)})}',
+          '${t(over, {'used': formatHectares(used), 'area': formatHectares(limit)})}',
         );
       }
     }

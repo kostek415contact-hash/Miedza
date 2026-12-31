@@ -70,7 +70,7 @@ Poza tą kolejnością: asystent AI.
 - [x] Synchronizacja telefon–komputer przez własny serwer (PocketBase), do sprawdzenia na prawdziwych urządzeniach.
 - [x] Synchronizacja po polach (CRDT), historia zmian i przywracanie, limit prób logowania (0.36.0). Do sprawdzenia na prawdziwych urządzeniach.
 - [x] Bezpieczeństwo: blokada PIN-em i odciskiem, token w magazynie kluczy (Android), hasła 15 znaków, lista urządzeń, Tailscale (0.38.0). Do sprawdzenia na telefonie.
-- [ ] Token w magazynie kluczy także na Linuksie i Windows.
+- [x] Token w magazynie kluczy także na Linuksie i Windows. (0.43.0)
 - [x] Konta pracowników i własne role (0.39.0). Do sprawdzenia na prawdziwych urządzeniach.
 - [x] Role: poziomy dostępu na dział i ukryte przyciski (0.40.0).
 - [x] Codzienna kopia na serwerze i druga w innym miejscu, przywracanie, bez kopii systemowej Androida (0.37.0). Do sprawdzenia na serwerze.
@@ -82,9 +82,9 @@ Poza tą kolejnością: asystent AI.
 - [x] Ekoschematy i terminy, badanie opryskiwacza, ważność szkoleń (0.15, zasady z 2026). Do zrobienia: powiadomienia w telefonie, aktualizacja zasad na 2027.
 - [x] Zwierzęta: rejestr bydła i świń, terminy zgłoszeń IRZplus (bez wysyłania).
 - [x] Zwierzęta: plan budynków, karta sztuki, leczenie z karencją z rejestru leków, sprzedaż i padnięcie.
-- [x] Płodozmian: historia działek, propozycje następnej uprawy i sprawdzenie GAEC 7 (0.23.0), plan automatyczny z ustawieniami (0.24.0), dobór z danych gospodarstwa i terminy siewu (0.25.0). Do zrobienia: terminy poplonów i wyłączenia dla gospodarstw z przewagą traw.
-- [ ] Zwierzęta: własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie), stanowisko i kojec o różnej wielkości.
-- [ ] Eksport księgi zwierząt, owce i kozy.
+- [x] Płodozmian: historia działek, propozycje następnej uprawy i sprawdzenie GAEC 7 (0.23.0), dobór z danych gospodarstwa i terminy siewu (0.25.0). Do zrobienia: terminy poplonów i wyłączenia dla gospodarstw z przewagą traw.
+- [x] Zwierzęta: własne liczby dni (ruja, ciąża, zasuszenie, odsadzenie), stanowisko i kojec o różnej wielkości. (0.42.0)
+- [x] Eksport księgi zwierząt, owce i kozy. (0.42.0)
 - [x] Płodozmian: pH z badań gleby: omijanie wrażliwych roślin, przypomnienie o wapnowaniu (0.27.0).
 - [x] Płodozmian: grupowanie sąsiednich działek (0.27.0).
 - [x] Płodozmian: poplony po wczesnych zbiorach (GAEC 7, ekoschematy) (0.27.0).
@@ -161,7 +161,7 @@ Automatyczne rozkładanie usunięte w 0.66.0: układ jest ręczny, aplikacja tyl
 | Rejestr środków (MRiRW) | środki, dawki, etykiety | działa |
 | ULDK (GUGiK) | dane i granice działek | pobieranie danych działa, granice na mapie działają (0.15) |
 | IMGW | pogoda przy oprysku | działa |
-| eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | do zrobienia, potrzebny przykładowy plik |
+| eWniosekPlus (ARiMR) | działki i uprawy z pliku GML, później eksport GML | import napisany, do sprawdzenia na prawdziwym pliku GML; eksport do zrobienia |
 | eDWIN | dane ze stacji pogodowych | do zrobienia |
 | EPPO | kody upraw | do zrobienia, najpierw licencja |
 | Wykaz nawozów (MRiRW) | nazwy nawozów | zrobione (0.34.0), do sprawdzenia na prawdziwym pliku |
@@ -199,15 +199,24 @@ Zasady:
 ## Zgodność z makietami (przegląd 0.29.0)
 
 - [x] Płodozmian: tabela, warianty, wybór roślin.
-- [ ] Normy: karty prostym językiem i wyjaśnienie normy (treść do sprawdzenia w ARiMR).
+- [x] Normy: karty prostym językiem i wyjaśnienie normy (treść do sprawdzenia w ARiMR). (0.41.0, treść nadal do potwierdzenia w przepisach)
 - [x] Podział i scalanie upraw linią na mapie jak w eWniosekPlus (0.31.0). Do zrobienia: podgląd linii przy geodezyjnym podziale działki.
-- [ ] Zwierzęta: duże kafle z liczbą sztuk.
-- [ ] Terminy: filtry Dopłaty, Zwierzęta, Sprzęt.
-- [ ] Ekoschematy: zestawienie według praktyk z tym, co trzeba zrobić.
-- [ ] Dziennik: „Plan na dziś”.
+- [x] Zwierzęta: duże kafle z liczbą sztuk. (0.41.0)
+- [x] Terminy: filtry Dopłaty, Zwierzęta, Sprzęt. (0.41.0)
+- [x] Ekoschematy: zestawienie według praktyk z tym, co trzeba zrobić. (0.41.0)
+- [x] Dziennik: „Plan na dziś”. (0.41.0)
 
 ## Pomysły
 
 - [x] Skaner kodów kreskowych i etykiet: skan opakowania środka, nawozu lub nasion rozpoznaje produkt, dodaje go do magazynu i podpowiada w opryskach i nawożeniu. (0.67.0, do sprawdzenia aparatem)
 - [x] Kilka stad w jednym budynku, różni właściciele: każde zwierzę należy do stada, plan budynku pokazuje, czyje jest, a rejestry i zgłoszenia są osobne dla każdego właściciela. (właściciel na karcie i w zdarzeniach, szukanie po właścicielu, eksport, 0.67.0)
 - [x] Lista przenosin: plan, które zwierzę ma trafić na które stanowisko; po przeprowadzeniu odhacza się i plan budynku sam się zmienia. (0.67.0)
+
+## Ekrany w starym układzie (przegląd 0.74.0)
+
+- [ ] Mapa, płodozmian, dziennik.
+- [ ] Faktury, nowy dokument, koszty, sprzedaż, skaner.
+- [ ] Pogoda, zdjęcia, maszyny, dokumenty na kontrolę.
+- [ ] Ustawienia, synchronizacja, aktualizacje.
+- [ ] Mleko, pasze, prace polowe, szczegóły formularzy oprysku i nawożenia.
+- [ ] Z makiet: pulsujące stanowisko z karencją, animowane ikony, osobne układy na komputer dla paneli.

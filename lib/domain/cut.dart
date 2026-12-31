@@ -125,7 +125,7 @@ List<Crop> makeRoom(Crop cut, List<Parcel> parcels, List<Crop> crops) {
     var over =
         mine.fold(0, (sum, c) => sum + c.areaOn(parcel.id)) +
         piece.area -
-        parcel.area;
+        parcel.usable;
     for (final old in mine) {
       if (over <= 0) break;
       final c = changed[old.id] ?? old;

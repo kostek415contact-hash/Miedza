@@ -159,7 +159,10 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
   LaidParcel? get _laid {
     if (parcel.outline.isEmpty) return null;
     final areas = _areas;
-    return ParcelLayout(_field)
+    final field = _field;
+    // marked whole: no ground is left for belts
+    if (field.ground.every((r) => r.isEmpty)) return null;
+    return ParcelLayout(field)
         .lay([for (final i in _belts) (_rows[i].key, areas[i])]);
   }
 
@@ -371,7 +374,7 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
       ),
       body: Column(
         children: [
-          if (laid != null)
+          if (parcel.outline.isNotEmpty)
             SizedBox(
               height: 340,
               child: ZoomMap(
@@ -384,7 +387,7 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                     view,
                     [(parcel.number, parseOutline(parcel.outline))],
                     pieces,
-                    [for (final b in laid.borders) b.at],
+                    [for (final b in laid?.borders ?? const <Divide>[]) b.at],
                   ),
                 ),
               ),

@@ -14,6 +14,7 @@ import '../l10n/strings.dart';
 import 'widgets.dart';
 import 'zoom_map.dart';
 import 'stage.dart';
+import '../domain/shapes.dart';
 
 /// Draws a rectangle over the parcels and makes a crop of what it covers.
 class CutPage extends StatefulWidget {
@@ -109,7 +110,15 @@ class _CutState extends State<CutPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rect = _rect;
-    final parts = cutParts(rect, _parcels);
+    // ground which is not arable stays out of the rectangle
+    var ground = rect.isEmpty ? const <List<GeoPoint>>[] : [rect];
+    for (final p in _parcels) {
+      ground = without(ground, barrenOf(p));
+    }
+    final clipped = rect.isNotEmpty && areaOf([rect]) - areaOf(ground) >= 100;
+    final parts = clipped
+        ? widget.farm.partsOf(ground)
+        : cutParts(rect, _parcels);
     final total = parts.fold(0, (sum, p) => sum + p.area);
     final numbers = {for (final p in _parcels) p.id: p.number};
     return Scaffold(
@@ -147,6 +156,7 @@ class _CutState extends State<CutPage> {
                         value: _angle,
                         onChanged: (v) => setState(() => _angle = v),
                       ),
+                      if (clipped) Text(t('shape.barren')),
                       if (parts.isEmpty)
                         Text(t('cut.none'))
                       else ...[
@@ -178,7 +188,10 @@ class _CutState extends State<CutPage> {
                       FilledButton(
                         onPressed: parts.isEmpty || _name.text.trim().isEmpty
                             ? null
-                            : () => _add(parts, rect),
+                            : () => _add(
+                                parts,
+                                clipped ? wktOf(ground) : shapeOf(rect),
+                              ),
                         child: Text(t('cut.add')),
                       ),
                     ],
@@ -242,7 +255,7 @@ class _CutState extends State<CutPage> {
     );
   }
 
-  Future<void> _add(List<CropPart> parts, List<GeoPoint> rect) async {
+  Future<void> _add(List<CropPart> parts, String outline) async {
     final farm = widget.farm;
     final name = _name.text.trim();
     final cut = Crop(
@@ -256,7 +269,7 @@ class _CutState extends State<CutPage> {
               .map((e) => e.value)
               .firstOrNull ??
           '',
-      shape: shapeOf(rect),
+      shape: outline,
     );
     final changed = {
       for (final c in makeRoom(cut, farm.parcels, farm.crops)) c.id: c,

@@ -1,5 +1,12 @@
 # Zmiany
 
+## 0.74.0
+
+- Naprawiony szary ekran po „Użyj zaznaczenia”, gdy zaznaczenie zajmowało całą działkę (układ działki w płodozmianie).
+- Grunt nieuprawiany wg agencji nie liczy się do uprawy: jest szary na mapie, zaznaczenie go omija, to co się liczy jest zielone. Dotyczy też wycinania prostokąta i przycisku „Cała działka”.
+- Ostrzeżenie, gdy uprawy przekraczają powierzchnię uprawną.
+- Płynniejsze zaznaczanie; kolejne duże ekrany podzielone na mniejsze pliki.
+
 ## 0.73.0
 
 Ekrany według makiet:

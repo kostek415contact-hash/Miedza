@@ -16,12 +16,14 @@ class ParcelBalance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final used = peakUsage(parcel.id, crops);
-    final over = used > parcel.area;
+    final over = parcel.overKey(used);
     return Text(
-      over
-          ? t('parcel.over', {
+      over != null
+          ? t(over, {
               'used': formatHectares(used),
-              'area': formatHectares(parcel.area),
+              'area': formatHectares(
+                over == 'parcel.over' ? parcel.area : parcel.usable,
+              ),
             })
           : t(
               parcel.usable < parcel.area
@@ -37,7 +39,7 @@ class ParcelBalance extends StatelessWidget {
                 ),
               },
             ),
-      style: over
+      style: over != null
           ? TextStyle(color: Theme.of(context).colorScheme.error)
           : null,
     );

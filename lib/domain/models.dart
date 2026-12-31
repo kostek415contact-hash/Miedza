@@ -120,6 +120,13 @@ class Parcel {
   /// What the crops have to share.
   Ares get usable => arable > 0 && arable < area ? arable : area;
 
+  /// What to say when the crops take [used]; null while they fit.
+  String? overKey(Ares used) => used <= usable
+      ? null
+      : used > area
+      ? 'parcel.over'
+      : 'parcel.over_usable';
+
   /// Parcels this one was split from or merged out of.
   final List<String> origin;
 
