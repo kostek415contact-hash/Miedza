@@ -10,6 +10,12 @@ import 'farm_icons.dart';
 import 'widgets.dart';
 import 'kit.dart';
 import 'stage.dart';
+import 'mock.dart';
+import 'barcode_page.dart';
+import 'profit_page.dart';
+import 'market_page.dart';
+import 'duties_page.dart';
+import 'feed_page.dart';
 
 class WarehousePage extends StatelessWidget {
   const WarehousePage({super.key, required this.farm});
@@ -92,106 +98,128 @@ class WarehousePage extends StatelessWidget {
         Category.fuel => Icon(Icons.local_gas_station, color: color),
         _ => FarmIcon('store', color: color),
       };
-      Widget tile(Stock s, double width) {
-        final color = s.quantity < 0 ? colors.error : colors.onSurface;
-        return SizedBox(
-          width: width,
-          child: Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _count(context, s),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 10,
-                ),
-                child: Column(
-                  children: [
-                    icon(s.key.category, color),
-                    Text(
-                      '${formatQuantity(s.quantity)} '
-                      '${t('unit.${s.key.unit}')}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: color,
-                      ),
-                    ),
-                    Text(
-                      s.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                    if (s.quantity < 0)
-                      Text(
-                        t('stock.short'),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: colors.error, fontSize: 12),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-
       final worth = items.fold(0.0, (sum, s) => sum + s.value);
+      final kinds = {for (final s in items) s.key.category}.toList();
+      var chosen = -1;
+      void go(Widget page) => Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ListenableBuilder(listenable: farm, builder: (_, _) => page),
+        ),
+      );
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: Text(t('stock.title')),
           actions: const [TourButton('stock')],
         ),
-        bottomNavigationBar: TourMark(
-          'stock.add',
-          child: FormFooter(
-            label: farm.can('document') ? t('stock.bought') : null,
-            icon: Icons.add_a_photo_outlined,
-            onPressed: () => openPaper(context, farm),
-          ),
-        ),
+        bottomNavigationBar: Navigator.canPop(context)
+            ? const FormFooter()
+            : null,
         body: PageBody(
           children: [
-            TourMark('stock.list', child: Text(t('stock.help'))),
-            gap,
-            if (items.isEmpty)
-              Text(t('stock.empty'), textAlign: TextAlign.center)
-            else
-              Text(
-                t('stock.worth', {'value': formatMoney(worth)}),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            for (final category in {for (final s in items) s.key.category}) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 6),
-                child: Text(
-                  t('paper.category.${category.name}'),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+            if (farm.can('document'))
+              TourMark(
+                'stock.add',
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
                   ),
+                  onPressed: () => openPaper(context, farm),
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(t('stock.bought')),
                 ),
               ),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final columns = (box.maxWidth / 130).floor().clamp(2, 5);
-                  final width =
-                      (box.maxWidth - 8 * (columns - 1)) / columns - 0.1;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in items)
-                        if (s.key.category == category) tile(s, width),
+            gap,
+            Pairs(
+              children: [
+                RowButton(
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: t('stock.scan'),
+                  onTap: () => go(BarcodePage(farm: farm)),
+                ),
+                RowButton(
+                  icon: const Icon(Icons.receipt_long),
+                  label: t('paper.title'),
+                  onTap: () => go(DocumentsPage(farm: farm)),
+                ),
+                RowButton(
+                  icon: const Icon(Icons.savings_outlined),
+                  label: t('profit.title'),
+                  onTap: () => go(ProfitPage(farm: farm)),
+                ),
+                RowButton(
+                  icon: const Icon(Icons.sell_outlined),
+                  label: t('stock.sales'),
+                  onTap: () => go(SalesPage(farm: farm)),
+                ),
+              ],
+            ),
+            gap,
+            StatefulBuilder(
+              builder: (context, set) => TourMark(
+                'stock.list',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (kinds.length > 1) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          for (var i = -1; i < kinds.length; i++)
+                            ChoiceChip(
+                              label: Text(
+                                i < 0
+                                    ? t('stock.all')
+                                    : t('paper.category.${kinds[i].name}'),
+                              ),
+                              showCheckmark: false,
+                              selected: chosen == i,
+                              onSelected: (_) => set(() => chosen = i),
+                            ),
+                        ],
+                      ),
+                      gap,
                     ],
-                  );
-                },
+                    if (items.isEmpty)
+                      Text(t('stock.empty'), textAlign: TextAlign.center),
+                    for (final s in items)
+                      if (chosen < 0 || s.key.category == kinds[chosen])
+                        InfoCard(
+                          leading: icon(
+                            s.key.category,
+                            s.quantity < 0 ? colors.error : colors.onSurface,
+                          ),
+                          title: s.name,
+                          sub: [
+                            t('paper.category.${s.key.category.name}'),
+                            if (s.quantity < 0) t('stock.short'),
+                          ].join(' · '),
+                          trailing:
+                              '${formatQuantity(s.quantity)} '
+                              '${t('unit.${s.key.unit}')}',
+                          onTap: () => _count(context, s),
+                        ),
+                  ],
+                ),
               ),
-            ],
+            ),
+            if (items.isNotEmpty)
+              Text(t('stock.worth', {'value': formatMoney(worth)})),
+            Explain(children: [Text(t('stock.help'))]),
+            Fold(
+              title: t('more.tools'),
+              children: [
+                for (final (label, page) in <(String, Widget)>[
+                  ('shop.title', ShoppingPage(farm: farm)),
+                  ('duty.money', MoneyDutiesPage(farm: farm)),
+                  ('feedmix.title', FeedMixPage(farm: farm)),
+                ])
+                  InfoCard(title: t(label), onTap: () => go(page)),
+              ],
+            ),
           ],
         ),
       );

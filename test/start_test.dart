@@ -43,7 +43,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap('Powiedz');
+    await tap('Powiedz, co zrobiłeś');
     await tester.enterText(find.byType(TextField), 'opryskałem pszenicę');
     await tester.pumpAndSettle();
     await tap('Otwórz: oprysk');
@@ -55,11 +55,11 @@ void main() {
     await tap('Magazyn');
     await tap('Więcej');
     await tap('Pola');
-    expect(find.text('Dodaj działkę'), findsOneWidget);
+    expect(find.text('Działkę'), findsOneWidget);
     // the system button goes the same way as ours
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Pola i płodozmian'), findsOneWidget);
+    expect(find.text('Więcej narzędzi'), findsOneWidget);
     await tap('Start');
     expect(find.text('Co dziś robisz?'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -75,7 +75,7 @@ void main() {
     await tester.pumpWidget(MiedzaApp(farm: farm));
     await tester.pumpAndSettle();
     expect(find.text('Magazyn'), findsNothing);
-    expect(find.text('Powiedz'), findsNothing);
+    expect(find.text('Powiedz, co zrobiłeś'), findsNothing);
     expect(find.text('Obora'), findsOneWidget);
     farm.store.close();
   });

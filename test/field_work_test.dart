@@ -50,8 +50,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('Więcej'));
-    await tap(find.text('Pola i płodozmian'));
     await tap(find.text('Pola'));
     await tap(find.textContaining('żyto · '));
     await tap(find.text('+ Zapisz pracę'));
@@ -167,8 +165,6 @@ void main() {
     Future<void> type(String label, String value) =>
         tester.enterText(find.widgetWithText(TextFormField, label), value);
 
-    await tap('Więcej');
-    await tap('Pola i płodozmian');
     await tap('Pola');
     await tester.tap(find.textContaining('rzepak · '));
     await tester.pumpAndSettle();

@@ -34,6 +34,9 @@ import 'update_dialog.dart';
 import 'widgets.dart';
 import 'stage.dart';
 import 'kit.dart';
+import 'mock.dart';
+import 'guide_page.dart';
+import 'application_import.dart';
 
 /// Every other part of the app, in four drawers.
 class MorePage extends StatelessWidget {
@@ -96,7 +99,7 @@ class MorePage extends StatelessWidget {
                   tile(
                     '',
                     Icons.cloud_outlined,
-                    'outside.title',
+                    'more.weather',
                     () => OutsidePage(farm: farm),
                   ),
                   if (farm.sees('photo') || farm.sees('note'))
@@ -113,94 +116,8 @@ class MorePage extends StatelessWidget {
                   ),
                 ],
               ),
-              if (farm.seesMoney)
-                group(
-                  title: t('more.money'),
-                  tiles: [
-                    tile(
-                      '',
-                      Icons.sell_outlined,
-                      'sale.title',
-                      () => SalesPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.shopping_basket_outlined,
-                      'shop.title',
-                      () => ShoppingPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.payments_outlined,
-                      'duty.money',
-                      () => MoneyDutiesPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.savings_outlined,
-                      'profit.title',
-                      () => ProfitPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.receipt_long,
-                      'paper.title',
-                      () => DocumentsPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.qr_code_scanner,
-                      'scan.title',
-                      () => BarcodePage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.blender_outlined,
-                      'feedmix.title',
-                      () => FeedMixPage(farm: farm),
-                    ),
-                    tile(
-                      '',
-                      Icons.download,
-                      'export.title',
-                      () => ExportPage(farm: farm),
-                    ),
-                  ],
-                ),
               group(
-                title: t('more.fields'),
-                tiles: [
-                  tile('map', null, 'map.title', () => MapPage(farm: farm)),
-                  tile(
-                    '',
-                    Icons.fact_check_outlined,
-                    'nav.records',
-                    () => RecordsPage(farm: farm),
-                  ),
-                  tile(
-                    'seed',
-                    null,
-                    'rotation.title',
-                    () => RotationPage(farm: farm),
-                  ),
-                  tile(
-                    'spread',
-                    null,
-                    'plan.title',
-                    () => PlanPage(farm: farm),
-                  ),
-                  tile('field', null, 'soil.title', () => SoilPage(farm: farm)),
-
-                  tile(
-                    'harvest',
-                    null,
-                    'history.title',
-                    () => HistoryPage(farm: farm),
-                  ),
-                ],
-              ),
-              group(
-                title: t('more.work'),
+                title: t('more.farm'),
                 tiles: [
                   if (farm.sees('machine'))
                     tile(
@@ -209,83 +126,211 @@ class MorePage extends StatelessWidget {
                       'machine.title',
                       () => MachinesPage(farm: farm),
                     ),
-
-                  tile(
-                    '',
-                    Icons.cloud_outlined,
-                    'spray.title',
-                    () => SprayWindowPage(farm: farm),
-                  ),
-                  tile(
-                    '',
-                    Icons.add_location_alt_outlined,
-                    'spot.title',
-                    () => SpotsPage(farm: farm),
-                  ),
-                  tile(
-                    '',
-                    Icons.report_outlined,
-                    'spot.damage',
-                    () => SpotsPage(farm: farm, damage: true),
-                  ),
-                  tile(
-                    '',
-                    Icons.bar_chart,
-                    'variety.title',
-                    () => VarietiesPage(farm: farm),
-                  ),
                   tile(
                     '',
                     Icons.verified_outlined,
-                    'duty.inspection',
+                    'more.documents',
                     () => InspectionPage(farm: farm),
                   ),
-                  tile(
-                    '',
-                    Icons.menu_book_outlined,
-                    'norms.title',
-                    () => const NormsPage(),
-                  ),
-                  tile(
-                    '',
-                    Icons.notifications_outlined,
-                    'notify.title',
-                    () => NotifyPage(
-                      farm: farm,
-                      sink: PhoneNotifications.supported
-                          ? PhoneNotifications()
-                          : null,
+                  if (farm.seesMoney)
+                    tile(
+                      '',
+                      Icons.download,
+                      'more.export',
+                      () => ExportPage(farm: farm),
                     ),
-                  ),
+                  if (farm.can('parcel') && farm.can('crop'))
+                    MenuTile(
+                      icon: Icons.upload_file_outlined,
+                      label: t('more.import'),
+                      onTap: () => importApplication(context, farm),
+                    ),
                 ],
               ),
               group(
-                title: t('more.settings'),
+                title: t('more.app'),
                 tiles: [
+                  tile(
+                    '',
+                    Icons.settings_outlined,
+                    'nav.settings',
+                    () => SettingsPage(farm: farm, sync: sync),
+                  ),
                   tile(
                     '',
                     Icons.sync,
                     'sync.title',
                     () => SyncPage(status: sync),
                   ),
-                  if (farm.can('crop'))
-                    tile(
-                      '',
-                      Icons.hub_outlined,
-                      'integrations.title',
-                      () => IntegrationsPage(farm: farm),
-                    ),
                   tile(
                     '',
-                    Icons.lock_outline,
-                    'security.title',
-                    () => SecurityPage(sync: sync.sync),
+                    Icons.system_update,
+                    'update.page',
+                    () => UpdatesPage(farm: farm),
                   ),
                   tile(
                     '',
-                    Icons.settings_outlined,
-                    'nav.settings',
-                    () => SettingsPage(farm: farm, sync: sync),
+                    Icons.help_outline,
+                    'more.help',
+                    () => const GuidePage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Fold(
+            title: t('more.tools'),
+            children: [
+              _Columns(
+                groups: [
+                  if (farm.seesMoney)
+                    group(
+                      title: t('more.money'),
+                      tiles: [
+                        tile(
+                          '',
+                          Icons.sell_outlined,
+                          'sale.title',
+                          () => SalesPage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.shopping_basket_outlined,
+                          'shop.title',
+                          () => ShoppingPage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.payments_outlined,
+                          'duty.money',
+                          () => MoneyDutiesPage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.savings_outlined,
+                          'profit.title',
+                          () => ProfitPage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.receipt_long,
+                          'paper.title',
+                          () => DocumentsPage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.qr_code_scanner,
+                          'scan.title',
+                          () => BarcodePage(farm: farm),
+                        ),
+                        tile(
+                          '',
+                          Icons.blender_outlined,
+                          'feedmix.title',
+                          () => FeedMixPage(farm: farm),
+                        ),
+                      ],
+                    ),
+                  group(
+                    title: t('more.fields'),
+                    tiles: [
+                      tile('map', null, 'map.title', () => MapPage(farm: farm)),
+                      tile(
+                        '',
+                        Icons.fact_check_outlined,
+                        'nav.records',
+                        () => RecordsPage(farm: farm),
+                      ),
+                      tile(
+                        'seed',
+                        null,
+                        'rotation.title',
+                        () => RotationPage(farm: farm),
+                      ),
+                      tile(
+                        'spread',
+                        null,
+                        'plan.title',
+                        () => PlanPage(farm: farm),
+                      ),
+                      tile(
+                        'field',
+                        null,
+                        'soil.title',
+                        () => SoilPage(farm: farm),
+                      ),
+
+                      tile(
+                        'harvest',
+                        null,
+                        'history.title',
+                        () => HistoryPage(farm: farm),
+                      ),
+                    ],
+                  ),
+                  group(
+                    title: t('more.work'),
+                    tiles: [
+                      tile(
+                        '',
+                        Icons.cloud_outlined,
+                        'spray.title',
+                        () => SprayWindowPage(farm: farm),
+                      ),
+                      tile(
+                        '',
+                        Icons.add_location_alt_outlined,
+                        'spot.title',
+                        () => SpotsPage(farm: farm),
+                      ),
+                      tile(
+                        '',
+                        Icons.report_outlined,
+                        'spot.damage',
+                        () => SpotsPage(farm: farm, damage: true),
+                      ),
+                      tile(
+                        '',
+                        Icons.bar_chart,
+                        'variety.title',
+                        () => VarietiesPage(farm: farm),
+                      ),
+                      tile(
+                        '',
+                        Icons.menu_book_outlined,
+                        'norms.title',
+                        () => const NormsPage(),
+                      ),
+                      tile(
+                        '',
+                        Icons.notifications_outlined,
+                        'notify.title',
+                        () => NotifyPage(
+                          farm: farm,
+                          sink: PhoneNotifications.supported
+                              ? PhoneNotifications()
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  group(
+                    title: t('more.settings'),
+                    tiles: [
+                      if (farm.can('crop'))
+                        tile(
+                          '',
+                          Icons.hub_outlined,
+                          'integrations.title',
+                          () => IntegrationsPage(farm: farm),
+                        ),
+                      tile(
+                        '',
+                        Icons.lock_outline,
+                        'security.title',
+                        () => SecurityPage(sync: sync.sync),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -309,27 +354,6 @@ class MorePage extends StatelessWidget {
                 ),
               ),
             ),
-          // in sight without opening a drawer
-          Card(
-            child: ListTile(
-              minTileHeight: 68,
-              leading: const Icon(Icons.system_update, size: 30),
-              title: Text(
-                t('update.page'),
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => UpdatesPage(farm: farm),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );

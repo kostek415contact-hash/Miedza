@@ -14,6 +14,14 @@ import 'herd_moves_page.dart';
 import 'stage.dart';
 import 'widgets.dart';
 import 'kit.dart';
+import 'mock.dart';
+import 'animal_qr.dart';
+import 'milk_page.dart';
+import 'herd_extras.dart';
+import '../data/photo_source.dart';
+
+part 'herd_token.dart';
+part 'building_form.dart';
 
 Future<T?> _push<T>(BuildContext context, Widget page) =>
     Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
@@ -292,10 +300,19 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     builder: (context, _) => Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text(t('nav.barn')),
+        title: Text(
+          (farm.buildings.where((x) => x.id == _current).firstOrNull ??
+                      farm.buildings.firstOrNull)
+                  ?.name ??
+              t('nav.barn'),
+        ),
         actions: [const TourButton('barn'), _menu(context)],
       ),
-      bottomNavigationBar: _footer(context),
+      // a button below only while someone is being looked for
+      bottomNavigationBar:
+          _query.text.trim().isEmpty && !Navigator.canPop(context)
+          ? null
+          : _footer(context),
       body: PageBody(children: _content(context)),
     ),
   );
@@ -347,6 +364,26 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           PopupMenuItem(value: run, child: Text(label)),
       ],
     );
+  }
+
+  Future<void> _newBuilding(BuildContext context) async {
+    final species = await showModalBottomSheet<Species>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final s in Species.values)
+              ListTile(
+                title: Text('+ ${t(buildingKind(s))}'),
+                onTap: () => Navigator.pop(context, s),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (species != null && mounted) await _edit(null, species);
   }
 
   Future<void> _choose(BuildContext context) async {
@@ -537,7 +574,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
           },
           child: Container(
             width: pen ? 172 : 82,
-            constraints: const BoxConstraints(minHeight: 110),
+            constraints: const BoxConstraints(minHeight: 92),
             // a taken stall is only the animal itself
             padding: EdgeInsets.all(pen || inside.isEmpty ? 3 : 0),
             decoration: BoxDecoration(
@@ -556,7 +593,7 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                   Text(label, style: Theme.of(context).textTheme.labelSmall),
                 if (inside.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 28),
+                    padding: const EdgeInsets.only(top: 18),
                     child: Column(
                       children: [
                         Icon(Icons.add, color: colors.onSurfaceVariant),
@@ -596,22 +633,50 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
     );
 
     final colors = Theme.of(context).colorScheme;
-    return [
-      if (buildings.length > 1) ...[
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final x in buildings)
-              ChoiceChip(
-                label: Text(x.name),
-                selected: x.id == b.id,
-                onSelected: (_) => setState(() => _current = x.id),
-              ),
-          ],
+    final search = TourMark(
+      'barn.search',
+      child: TextField(
+        controller: _query,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        decoration: InputDecoration(
+          hintText: t(
+            b.species == Species.cattle ? 'barn.number' : 'herd.search',
+          ),
+          prefixIcon: const Icon(Icons.search),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
         ),
-        gap,
-      ],
+        onChanged: (_) => setState(() {
+          _shown = null;
+          _filter = _Filter.all;
+          // go to the building where the first match stands
+          final found = living.where(_matches).toList();
+          if (found.isNotEmpty && !found.any((a) => a.building == b.id)) {
+            final there = found.where((a) => a.building.isNotEmpty).firstOrNull;
+            if (there != null) _current = there.building;
+          }
+        }),
+      ),
+    );
+    return [
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          for (final x in buildings)
+            ChoiceChip(
+              label: Text(x.name),
+              showCheckmark: false,
+              selected: x.id == b.id,
+              onSelected: (_) => setState(() => _current = x.id),
+            ),
+          if (farm.can('building'))
+            ActionChip(
+              label: Text(t('barn.building_add')),
+              onPressed: () => _newBuilding(context),
+            ),
+        ],
+      ),
+      gap,
       if (_filter != _Filter.all) ...[
         Align(
           alignment: Alignment.centerLeft,
@@ -638,9 +703,14 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
-              section(null, [
-                for (var i = 0; i < b.perRow; i++) place('s$r-$i', '${i + 1}'),
-              ]),
+              section(
+                '${t('barn.row', {'row': String.fromCharCode(65 + r)})} · '
+                '${t('herd.keeping.s')}',
+                [
+                  for (var i = 0; i < b.perRow; i++)
+                    place('s$r-$i', '${i + 1}'),
+                ],
+              ),
             ],
             if (b.crates > 0)
               section(t('herd.crates'), [
@@ -661,6 +731,56 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
       ),
       if (unplaced.isNotEmpty)
         section(t('herd.unplaced'), [for (final a in unplaced) token(a)]),
+      if (_sickNow.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            t('barn.legend'),
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+        ),
+      Head(t('barn.find')),
+      search,
+      for (final a in hits.take(4))
+        InfoCard(
+          leading: FarmIcon(kindIcon(a.kind), size: 30),
+          title: '${animalLabel(a)} · ${a.tag}',
+          sub: [
+            buildings.where((x) => x.id == a.building).firstOrNull?.name,
+            placeLabel(a.place),
+          ].nonNulls.join(' · '),
+          onTap: () => _open(a),
+        ),
+      if (_query.text.trim().isNotEmpty && hits.isEmpty)
+        Text(t('herd.search.none')),
+      gap,
+      Pairs(
+        children: [
+          RowButton(
+            icon: const FarmIcon('cow', size: 24),
+            label: t('barn.register'),
+            onTap: () => _push<void>(context, AnimalsPage(farm: farm)),
+          ),
+          RowButton(
+            icon: const Icon(Icons.local_drink_outlined),
+            label: t('barn.milk'),
+            onTap: () => _push<void>(context, MilkPage(farm: farm)),
+          ),
+          if (farm.sees('feeding'))
+            RowButton(
+              icon: const FarmIcon('harvest', size: 24),
+              label: t('barn.feed'),
+              onTap: () => _push<void>(context, FeedingPage(farm: farm)),
+            ),
+          if (hasCamera)
+            RowButton(
+              icon: const Icon(Icons.qr_code_scanner),
+              label: t('barn.scan'),
+              onTap: () => scanAnimal(context, farm),
+            ),
+        ],
+      ),
+      gap,
       if (urgent.isNotEmpty) ...[
         Text(
           t('barn.urgent'),
@@ -720,330 +840,6 @@ class _HerdPlanPageState extends State<HerdPlanPage> {
         ),
         gap,
       ],
-      TourMark(
-        'barn.search',
-        child: TextField(
-          controller: _query,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          decoration: InputDecoration(
-            hintText: t(
-              b.species == Species.cattle ? 'barn.number' : 'herd.search',
-            ),
-            prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
-          ),
-          onChanged: (_) => setState(() {
-            _shown = null;
-            _filter = _Filter.all;
-            // go to the building where the first match stands
-            final found = living.where(_matches).toList();
-            if (found.isNotEmpty && !found.any((a) => a.building == b.id)) {
-              final there = found
-                  .where((a) => a.building.isNotEmpty)
-                  .firstOrNull;
-              if (there != null) _current = there.building;
-            }
-          }),
-        ),
-      ),
-      for (final a in hits.take(4))
-        Card(
-          child: ListTile(
-            leading: FarmIcon(kindIcon(a.kind)),
-            title: Text('${animalLabel(a)} · ${a.tag}'),
-            subtitle: Text(
-              [
-                buildings.where((x) => x.id == a.building).firstOrNull?.name,
-                placeLabel(a.place),
-              ].nonNulls.join(' · '),
-            ),
-            onTap: () => _open(a),
-          ),
-        ),
-      if (_query.text.trim().isNotEmpty && hits.isEmpty)
-        Text(t('herd.search.none')),
     ];
   }
-}
-
-/// One animal on the plan: tap to open, hold to drag.
-class _Token extends StatefulWidget {
-  const _Token({
-    required this.animal,
-    required this.sick,
-    required this.pressing,
-    required this.highlighted,
-    required this.dimmed,
-    required this.onTap,
-  });
-
-  final Animal animal;
-  final bool sick, pressing, highlighted, dimmed;
-  final VoidCallback onTap;
-
-  @override
-  State<_Token> createState() => _TokenState();
-}
-
-class _TokenState extends State<_Token> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final Animal animal = widget.animal;
-    final sick = widget.sick;
-    final highlighted = widget.highlighted;
-    final dimmed = widget.dimmed;
-    final colors = Theme.of(context).colorScheme;
-    final lost =
-        animal.tagState == TagState.lost || animal.tagState == TagState.ordered;
-    final ink = widget.pressing ? colors.onTertiary : colors.onSurface;
-    final box = Container(
-      width: 82,
-      height: 110,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: widget.pressing
-            ? colors.tertiary
-            : sick
-            ? colors.errorContainer
-            : colors.surface,
-        border: Border.all(
-          color: highlighted || lost
-              ? colors.tertiary
-              : _hover
-              ? colors.primary
-              : colors.onSurface,
-          width: highlighted
-              ? 4
-              : _hover || lost
-              ? 3
-              : 2,
-        ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          FarmIcon(kindIcon(animal.kind), size: 36, color: ink),
-          Text(
-            animal.kind.group
-                ? t('herd.heads', {'count': animal.count})
-                : shortTag(animal.tag),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: ink,
-            ),
-          ),
-          Text(
-            animal.name.isNotEmpty
-                ? animal.name
-                : t('herd.kind.${animal.kind.name}'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
-          ),
-          if (sick || lost)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (sick) Icon(Icons.medical_services, size: 14, color: ink),
-                if (lost) Icon(Icons.priority_high, size: 14, color: ink),
-              ],
-            ),
-        ],
-      ),
-    );
-    // a mouse drags at once; a finger has to hold, so that the page scrolls
-    final mouse = switch (defaultTargetPlatform) {
-      TargetPlatform.linux ||
-      TargetPlatform.windows ||
-      TargetPlatform.macOS => true,
-      _ => false,
-    };
-    final child = InkWell(
-      key: ValueKey('animal ${animal.id}'),
-      mouseCursor: mouse ? SystemMouseCursors.grab : null,
-      borderRadius: BorderRadius.circular(10),
-      onTap: widget.onTap,
-      onHover: (v) => setState(() => _hover = v),
-      child: box,
-    );
-    final feedback = Material(color: Colors.transparent, child: box);
-    final left = Opacity(opacity: 0.3, child: box);
-    return Opacity(
-      opacity: dimmed ? 0.3 : 1,
-      child: mouse
-          ? Draggable<String>(
-              data: animal.id,
-              feedback: feedback,
-              childWhenDragging: left,
-              child: child,
-            )
-          : LongPressDraggable<String>(
-              data: animal.id,
-              feedback: feedback,
-              childWhenDragging: left,
-              child: child,
-            ),
-    );
-  }
-}
-
-/// Name and number of places of a building.
-class BuildingForm extends StatefulWidget {
-  const BuildingForm({
-    super.key,
-    required this.farm,
-    required this.species,
-    this.building,
-  });
-
-  final Farm farm;
-  final Species species;
-  final Building? building;
-
-  @override
-  State<BuildingForm> createState() => _BuildingFormState();
-}
-
-class _BuildingFormState extends State<BuildingForm> {
-  Building? get old => widget.building;
-  late final bool _cattle = widget.species == Species.cattle;
-  late final _name = TextEditingController(
-    text: old?.name ?? t(buildingKind(widget.species)),
-  );
-  late int _rows = old?.rows ?? (_cattle ? 1 : 0);
-  late int _perRow = old?.perRow ?? 4;
-  late int _crates = old?.crates ?? 0;
-  late int _pens = old?.pens ?? 2;
-  late int _penSize = old?.penSize ?? (_cattle ? 4 : 10);
-  late final Map<int, int> _penSizes = {...?old?.penSizes};
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Widget _count(
-    String key,
-    int value,
-    int min,
-    int max,
-    ValueChanged<int> set,
-  ) => ListTile(
-    title: Text(t(key)),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton.outlined(
-          tooltip: t('herd.less'),
-          icon: const Icon(Icons.remove),
-          onPressed: value > min ? () => setState(() => set(value - 1)) : null,
-        ),
-        SizedBox(width: 36, child: Text('$value', textAlign: TextAlign.center)),
-        IconButton.outlined(
-          tooltip: t('herd.more'),
-          icon: const Icon(Icons.add),
-          onPressed: value < max ? () => setState(() => set(value + 1)) : null,
-        ),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    bottomNavigationBar: const FormFooter(),
-    appBar: AppBar(
-      automaticallyImplyLeading: false,
-      title: Text(t('herd.building.edit')),
-    ),
-    body: PageBody(
-      children: [
-        TextField(
-          controller: _name,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: t('herd.building.name')),
-        ),
-        gap,
-        if (_cattle) ...[
-          _count('herd.building.rows', _rows, 0, 6, (v) => _rows = v),
-          _count('herd.building.per_row', _perRow, 1, 40, (v) => _perRow = v),
-        ] else if (widget.species == Species.pigs)
-          _count('herd.building.crates', _crates, 0, 40, (v) => _crates = v),
-        _count('herd.building.pens', _pens, 0, 40, (v) => _pens = v),
-        _count('herd.building.pen_size', _penSize, 1, 200, (v) => _penSize = v),
-        if (_pens > 0)
-          ExpansionTile(
-            title: Text(t('herd.building.own_sizes')),
-            children: [
-              for (var i = 0; i < _pens; i++)
-                ListTile(
-                  title: Text(placeLabel('p$i')),
-                  trailing: SizedBox(
-                    width: 90,
-                    child: TextFormField(
-                      key: ValueKey('pen $i'),
-                      initialValue: '${_penSizes[i] ?? ''}',
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      decoration: InputDecoration(hintText: '$_penSize'),
-                      onChanged: (v) {
-                        final n = int.tryParse(v.trim()) ?? 0;
-                        n > 0 ? _penSizes[i] = n : _penSizes.remove(i);
-                      },
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        gap,
-        if (widget.farm.can('building'))
-          FilledButton(
-            onPressed: () {
-              final name = _name.text.trim();
-              final b = Building(
-                id: old?.id ?? Store.newId(),
-                name: name.isEmpty ? t(buildingKind(widget.species)) : name,
-                species: widget.species,
-                rows: _rows,
-                perRow: _perRow,
-                crates: _crates,
-                pens: _pens,
-                penSize: _penSize,
-                penSizes: {
-                  for (final e in _penSizes.entries)
-                    if (e.key < _pens) e.key: e.value,
-                },
-              );
-              widget.farm.saveBuilding(b);
-              Navigator.pop(context, b.id);
-            },
-            child: Text(t('action.save')),
-          ),
-        if (old != null) ...[
-          gap,
-          if (widget.farm.mayRemove('building'))
-            OutlinedButton(
-              onPressed: () async {
-                final yes = await confirm(
-                  context,
-                  t('action.delete'),
-                  t('herd.building.delete'),
-                  t('action.delete'),
-                );
-                if (!yes || !context.mounted) return;
-                widget.farm.deleteBuilding(old!.id);
-                Navigator.pop(context);
-              },
-              child: Text(t('action.delete')),
-            ),
-        ],
-      ],
-    ),
-  );
 }

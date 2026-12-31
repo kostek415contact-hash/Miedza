@@ -21,6 +21,8 @@ import 'records_page.dart';
 import 'reports_page.dart';
 import 'widgets.dart';
 import 'stage.dart';
+import 'animal_card.dart';
+import 'mock.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -41,15 +43,22 @@ class AnimalsPage extends StatelessWidget {
     builder: (context, _) {
       final events = farm.animalEvents;
       final cattle = cattlePresent(events);
+      Species? shown;
       Widget head(String text) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       );
       return Scaffold(
-        bottomNavigationBar: const FormFooter(),
+        bottomNavigationBar: FormFooter(
+          label: farm.can('animal') ? t('herd.animal.add') : null,
+          onPressed: () => _open(
+            context,
+            AnimalDataForm(farm: farm, species: shown ?? Species.cattle),
+          ),
+        ),
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: Text(t('herd.register')),
+          title: Text(t('barn.register')),
           actions: [
             if (hasCamera)
               IconButton(
@@ -66,75 +75,88 @@ class AnimalsPage extends StatelessWidget {
         ),
         body: PageBody(
           children: [
-            Text(
-              [
-                t('animal.summary', {
-                  'cattle': cattle.length,
-                  'pigs': pigsPresent(events),
-                }),
-                for (final s in [Species.sheep, Species.goats])
-                  if (headsPresent(events, s) > 0)
-                    '${t('animal.${s.name}')}: ${headsPresent(events, s)}',
-              ].join(' · '),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            gap,
-            AnimalTiles(farm: farm),
-            gap,
-            OutlinedButton.icon(
-              onPressed: () => _open(context, MilkPage(farm: farm)),
-              icon: const Icon(Icons.water_drop_outlined),
-              label: Text(t('milk.title')),
-            ),
-            gap,
-            OutlinedButton.icon(
-              onPressed: () => _open(context, ReportsPage(farm: farm)),
-              icon: const Icon(Icons.assignment_outlined),
-              label: Text(
-                '${t('report.title')} · '
-                '${t('report.todo', {'count': waitingReports(farm).length})}',
-              ),
-            ),
-            gap,
-            if (farm.can('animal_event'))
-              OutlinedButton(
-                onPressed: () => _open(context, AnimalForm(farm: farm)),
-                child: Text(t('animal.add')),
-              ),
-            gap,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (farm.sees('feeding'))
-                  OutlinedButton(
-                    onPressed: () => _open(context, FeedingPage(farm: farm)),
-                    child: Text(t('feed.title')),
-                  ),
-                OutlinedButton(
-                  onPressed: () => _open(context, OwnersPage(farm: farm)),
-                  child: Text(t('owner.title')),
-                ),
-                OutlinedButton(
-                  onPressed: () => _open(context, MovesPage(farm: farm)),
-                  child: Text(t('moves.title')),
-                ),
-                OutlinedButton(
-                  onPressed: () => _open(context, HerdDaysPage(farm: farm)),
-                  child: Text(t('herd.days.title')),
-                ),
-                OutlinedButton(
-                  onPressed: () => saveToFile(
-                    context,
-                    'zdarzenia-zwierzat.csv',
-                    utf8.encode(
-                      animalEventsCsv(events, t('csv.events').split('|'), t),
+            StatefulBuilder(
+              builder: (context, set) {
+                final present = [
+                  for (final x in farm.animals)
+                    if (x.goneEvent.isEmpty) x,
+                ];
+                final counts = {
+                  for (final s in Species.values)
+                    s: present
+                        .where((x) => x.kind.species == s)
+                        .fold(0, (n, x) => n + x.count),
+                };
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in Species.values)
+                          if (counts[s]! > 0 || s.index < 2)
+                            ChoiceChip(
+                              label: Text(
+                                '${t('animal.${s.name}')} ${counts[s]}',
+                              ),
+                              showCheckmark: false,
+                              selected: shown == s,
+                              onSelected: (_) =>
+                                  set(() => shown = shown == s ? null : s),
+                            ),
+                      ],
                     ),
+                    gap,
+                    if (waitingReports(farm) case final waiting
+                        when waiting.isNotEmpty)
+                      InfoCard(
+                        title: t('register.todo', {'count': waiting.length}),
+                        sub: t('register.todo_note', {
+                          'date': formatDate(waiting.first.reportBy!),
+                        }),
+                        warn: true,
+                        onTap: () => _open(context, ReportsPage(farm: farm)),
+                      ),
+                    for (final x in present)
+                      if (shown == null || x.kind.species == shown)
+                        InfoCard(
+                          leading: FarmIcon(kindIcon(x.kind), size: 32),
+                          title: animalLabel(x),
+                          sub: x.tag,
+                          trailing: '${t('herd.kind.${x.kind.name}')} ›',
+                          onTap: () => _open(
+                            context,
+                            AnimalCardPage(farm: farm, id: x.id),
+                          ),
+                        ),
+                  ],
+                );
+              },
+            ),
+            gap,
+            Pairs(
+              children: [
+                if (farm.can('animal_event'))
+                  RowButton(
+                    icon: const Icon(Icons.event),
+                    label: t('register.event'),
+                    onTap: () => _open(context, AnimalForm(farm: farm)),
                   ),
-                  child: Text(t('herd.export.events')),
+                RowButton(
+                  icon: const Icon(Icons.swap_horiz),
+                  label: t('moves.title'),
+                  onTap: () => _open(context, MovesPage(farm: farm)),
                 ),
-                OutlinedButton(
-                  onPressed: () => saveToFile(
+                RowButton(
+                  icon: const Icon(Icons.home_outlined),
+                  label: t('owner.title'),
+                  onTap: () => _open(context, OwnersPage(farm: farm)),
+                ),
+                RowButton(
+                  icon: const Icon(Icons.download),
+                  label: t('register.csv'),
+                  onTap: () => saveToFile(
                     context,
                     'zwierzeta.csv',
                     utf8.encode(
@@ -150,7 +172,48 @@ class AnimalsPage extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: Text(t('herd.export.animals')),
+                ),
+              ],
+            ),
+            Fold(
+              title: t('register.more'),
+              children: [
+                AnimalTiles(farm: farm),
+                gap,
+                for (final (icon, label, page) in <(IconData, String, Widget)>[
+                  (
+                    Icons.local_drink_outlined,
+                    t('milk.title'),
+                    MilkPage(farm: farm),
+                  ),
+                  (
+                    Icons.assignment_outlined,
+                    '${t('report.title')} · '
+                        '${t('report.todo', {'count': waitingReports(farm).length})}',
+                    ReportsPage(farm: farm),
+                  ),
+                  if (farm.sees('feeding'))
+                    (Icons.grass, t('feed.title'), FeedingPage(farm: farm)),
+                  (
+                    Icons.calendar_month,
+                    t('herd.days.title'),
+                    HerdDaysPage(farm: farm),
+                  ),
+                ])
+                  InfoCard(
+                    leading: Icon(icon),
+                    title: label,
+                    onTap: () => _open(context, page),
+                  ),
+                OutlinedButton(
+                  onPressed: () => saveToFile(
+                    context,
+                    'zdarzenia-zwierzat.csv',
+                    utf8.encode(
+                      animalEventsCsv(events, t('csv.events').split('|'), t),
+                    ),
+                  ),
+                  child: Text(t('herd.export.events')),
                 ),
               ],
             ),

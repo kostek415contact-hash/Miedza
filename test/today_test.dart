@@ -68,9 +68,13 @@ void main() {
     expect(heat.animals.single.id, 'PL1');
 
     await tester.pumpWidget(MaterialApp(home: AnimalsPage(farm: farm)));
+    await tester.tap(find.text('Więcej w rejestrze'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Ruja w 7 dni'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ruja w 7 dni'));
     await tester.pumpAndSettle();
-    expect(find.text('PL1'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'PL1'), findsWidgets);
 
     farm.saveDeclaration(
       Declaration(

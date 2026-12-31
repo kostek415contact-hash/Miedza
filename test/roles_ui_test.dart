@@ -12,12 +12,12 @@ void main() {
     final farm = Farm(Store.memory());
     expect(farm.seesMoney, isTrue);
     await tester.pumpWidget(MaterialApp(home: FieldsPage(farm: farm)));
-    expect(find.text('Dodaj działkę'), findsOneWidget);
+    expect(find.text('Działkę'), findsOneWidget);
 
     farm.store.setLocal('role', 'viewer');
     await tester.pumpWidget(MaterialApp(home: FieldsPage(farm: farm)));
     await tester.pumpAndSettle();
-    expect(find.text('Dodaj działkę'), findsNothing);
+    expect(find.text('Działkę'), findsNothing);
     expect(canAddAnything(farm), isFalse);
     expect(farm.seesMoney, isFalse);
 

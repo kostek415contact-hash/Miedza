@@ -141,7 +141,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('animal PL2')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dodaj leczenie'));
+    await tester.tap(find.text('Leczenie'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextFormField, 'Co dolega'));
     await tester.pumpAndSettle();

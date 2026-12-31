@@ -18,6 +18,11 @@ import 'parcel_form.dart';
 import 'stage.dart';
 import 'widgets.dart';
 import 'work_pages.dart';
+import 'add_sheet.dart';
+import 'journal_page.dart';
+import 'mock.dart';
+import 'rotation_page.dart';
+import 'soil_pages.dart';
 
 void _open(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -28,25 +33,26 @@ class SeasonPicker extends StatelessWidget {
   final Farm farm;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      IconButton(
-        tooltip: t('season.previous'),
-        icon: const Icon(Icons.chevron_left),
-        onPressed: () => farm.setSeason(farm.season - 1),
+  Widget build(BuildContext context) {
+    Widget chip(int year, String label, [String? tip]) => ChoiceChip(
+      label: Text(label),
+      tooltip: tip,
+      showCheckmark: false,
+      selected: year == farm.season,
+      onSelected: (_) => farm.setSeason(year),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          chip(farm.season - 1, '‹ ${farm.season - 1}', t('season.previous')),
+          chip(farm.season, t('season', {'year': farm.season})),
+          chip(farm.season + 1, '${farm.season + 1} ›', t('season.next')),
+        ],
       ),
-      Text(
-        t('season', {'year': farm.season}),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      IconButton(
-        tooltip: t('season.next'),
-        icon: const Icon(Icons.chevron_right),
-        onPressed: () => farm.setSeason(farm.season + 1),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class FieldsPage extends StatelessWidget {
@@ -61,48 +67,31 @@ class FieldsPage extends StatelessWidget {
     final active = crops
         .where((c) => c.season == farm.season && !c.ended)
         .toList();
-    final theme = Theme.of(context);
     final area = formatHectares(parcels.fold(0, (sum, p) => sum + p.area));
+    final imports = <(String, IconData, VoidCallback)>[
+      if (farm.can('parcel') && farm.can('crop')) ...[
+        (
+          'import.title',
+          Icons.upload_file_outlined,
+          () => importApplication(context, farm),
+        ),
+        (
+          'list.title',
+          Icons.table_view_outlined,
+          () => importFieldList(context, farm),
+        ),
+      ],
+      if (farm.can('crop'))
+        (
+          'agency.title',
+          Icons.cloud_download_outlined,
+          () => _open(context, AgencyCropsPage(farm: farm)),
+        ),
+    ];
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(t('fields.title')),
-            Text(
-              '$area ha',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (farm.can('parcel') && farm.can('crop'))
-            IconButton(
-              tooltip: t('import.title'),
-              icon: const Icon(Icons.upload_file_outlined),
-              onPressed: () => importApplication(context, farm),
-            ),
-          if (farm.can('parcel') && farm.can('crop'))
-            IconButton(
-              tooltip: t('list.title'),
-              icon: const Icon(Icons.table_view_outlined),
-              onPressed: () => importFieldList(context, farm),
-            ),
-          if (farm.can('crop'))
-            IconButton(
-              tooltip: t('agency.title'),
-              icon: const Icon(Icons.cloud_download_outlined),
-              onPressed: () => _open(context, AgencyCropsPage(farm: farm)),
-            ),
-          IconButton(
-            tooltip: t('map.title'),
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () => _open(context, MapPage(farm: farm)),
-          ),
-        ],
+        title: Text(t('fields.title')),
       ),
       body: LayoutBuilder(
         builder: (context, box) {
@@ -117,7 +106,7 @@ class FieldsPage extends StatelessWidget {
           final list = <Widget>[
             if (parcels.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(t('fields.empty'), textAlign: TextAlign.center),
               )
             else if (active.isEmpty)
@@ -126,28 +115,86 @@ class FieldsPage extends StatelessWidget {
                 child: Text(t('fields.no_crops'), textAlign: TextAlign.center),
               ),
             for (final crop in active) _CropCard(farm: farm, crop: crop),
-            if (parcels.isNotEmpty) ...[
-              if (farm.can('crop'))
-                OutlinedButton(
-                  onPressed: () => _open(context, CropForm(farm: farm)),
-                  child: Text(t('crop.add')),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
-                child: Text(
-                  t('fields.parcels'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+            Head(t('fields.see')),
+            Pairs(
+              children: [
+                for (final (icon, label, page) in <(Object, String, Widget)>[
+                  ('map', t('map.title'), MapPage(farm: farm)),
+                  ('seed', t('rotation.title'), RotationPage(farm: farm)),
+                  ('receipt', t('nav.journal'), JournalPage(farm: farm)),
+                  ('field', t('soil.title'), SoilPage(farm: farm)),
+                ])
+                  MenuTile(
+                    icon: icon,
+                    label: label,
+                    onTap: () => _open(
+                      context,
+                      ListenableBuilder(
+                        listenable: farm,
+                        builder: (_, _) => page,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            if (farm.can('parcel') || farm.can('crop')) ...[
+              Head(t('fields.add')),
+              Pairs(
+                children: [
+                  if (farm.can('parcel'))
+                    MenuTile(
+                      icon: 'field',
+                      label: t('fields.add_parcel'),
+                      onTap: () => _open(context, ParcelForm(farm: farm)),
+                    ),
+                  if (farm.can('crop') && parcels.isNotEmpty)
+                    MenuTile(
+                      icon: 'seed',
+                      label: t('fields.add_crop'),
+                      onTap: () => _open(context, CropForm(farm: farm)),
+                    ),
+                ],
+              ),
+            ],
+            if (imports.isNotEmpty)
+              LinkRow(
+                label: t('fields.load'),
+                onTap: () => showModalBottomSheet<void>(
+                  context: context,
+                  showDragHandle: true,
+                  builder: (sheet) => SafeArea(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final (key, icon, run) in imports)
+                          ListTile(
+                            leading: Icon(icon),
+                            title: Text(t(key)),
+                            onTap: () {
+                              Navigator.pop(sheet);
+                              run();
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              for (final parcel in parcels)
-                _ParcelRow(farm: farm, parcel: parcel, all: crops),
-            ],
+            if (parcels.isNotEmpty)
+              Fold(
+                title: t('fields.parcels_n', {'count': parcels.length}),
+                // nothing grows yet: the parcels are what there is to see
+                open: active.isEmpty,
+                children: [
+                  for (final parcel in parcels)
+                    _ParcelRow(farm: farm, parcel: parcel, all: crops),
+                ],
+              ),
           ];
           return PageBody(
             maxWidth: beside ? 1200 : 720,
             children: [
+              Text(t('fields.total', {'area': area})),
               SeasonPicker(farm: farm),
               if (beside)
                 Row(
@@ -164,20 +211,14 @@ class FieldsPage extends StatelessWidget {
                     ),
                   ],
                 )
-              else ...[
-                ?map,
+              else
                 ...list,
-              ],
             ],
           );
         },
       ),
-      bottomNavigationBar: farm.can('parcel')
-          ? FormFooter(
-              label: t('parcel.add'),
-              onPressed: () => _open(context, ParcelForm(farm: farm)),
-              back: Navigator.canPop(context),
-            )
+      bottomNavigationBar: Navigator.canPop(context)
+          ? const FormFooter()
           : null,
     );
   }

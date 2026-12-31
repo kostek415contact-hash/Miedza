@@ -37,8 +37,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('Inny wpis'));
+    await tap(find.text('Inne'));
     expect(find.text('Co robiłeś?'), findsOneWidget);
+    await tap(find.text('Inne prace w polu'));
     await tap(find.text('Wałowanie'));
     await tap(find.text('Zapisz'));
     expect(farm.worksOf('c').single.kind, WorkKind.rolling);

@@ -21,10 +21,8 @@ void main() {
     Future<void> type(String label, String value) =>
         tester.enterText(find.widgetWithText(TextFormField, label), value);
 
-    await tap('Więcej');
-    await tap('Pola i płodozmian');
     await tap('Pola');
-    await tap('Dodaj działkę');
+    await tap('Działkę');
     await type('Nr działki ewidencyjnej', '123/4');
     await type('Powierzchnia (ha)', '8');
     await tap('Dalej');
@@ -32,7 +30,7 @@ void main() {
     await tap('Zapisz');
     expect(find.text('Działka 123/4'), findsOneWidget);
 
-    await tap('Dodaj uprawę');
+    await tap('Uprawę');
     await type('Uprawa (np. pszenica ozima)', 'pszenica ozima');
     await type('ha', '9');
     await tap('Zapisz');
@@ -44,6 +42,7 @@ void main() {
     expect(farm.crops.single.plotLabel, 'A');
 
     await tap('Więcej');
+    await tap('Więcej narzędzi');
     await tap('Ewidencja');
     await tap('Dodaj zabieg');
     await tap('Dalej');
@@ -86,6 +85,7 @@ void main() {
     expect(find.text('Brak upraw w tym sezonie'), findsOneWidget);
 
     await tap('Więcej');
+    await tap('Więcej narzędzi');
     await tap('Zakończone uprawy');
     expect(find.textContaining('pszenica ozima · 4,20 ha'), findsOneWidget);
     expect(tester.takeException(), isNull);

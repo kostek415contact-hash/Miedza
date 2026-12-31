@@ -13,6 +13,9 @@ import 'notes_page.dart';
 import 'photo_pages.dart';
 import 'treatment_form.dart';
 import 'work_pages.dart';
+import 'mock.dart';
+import 'stage.dart';
+import 'widgets.dart';
 
 const workIcons = {
   WorkKind.ploughing: 'plow',
@@ -54,11 +57,9 @@ bool canAddAnything(Farm farm) => [
 ].any((v) => _allowed(farm, v));
 
 Future<void> showAddSheet(BuildContext context, Farm farm) async {
-  final choice = await showModalBottomSheet<Object>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (context) => _AddSheet(farm),
+  final choice = await Navigator.push<Object>(
+    context,
+    MaterialPageRoute<Object>(builder: (context) => _AddPage(farm)),
   );
   if (choice == null || !context.mounted) return;
   await openEntry(context, farm, choice);
@@ -154,78 +155,94 @@ Future<Crop?> _pickCrop(BuildContext context, Farm farm) async {
   );
 }
 
-class _AddSheet extends StatelessWidget {
-  const _AddSheet(this.farm);
+class _AddPage extends StatelessWidget {
+  const _AddPage(this.farm);
 
   final Farm farm;
 
   @override
   Widget build(BuildContext context) {
-    final items = <(Object, Object, String)>[
-      ('spray', 'spray', t('work.spray')),
-      ('fertilisation', 'spread', t('work.fertilisation')),
-      for (final k in WorkKind.values)
-        if (k != WorkKind.other) (k, workIcons[k]!, t('work.kind.${k.name}')),
-      (WorkKind.other, 'other', t('add.other_work')),
-      ('animal', 'cow', t('add.animal')),
-      ('photo', 'cam', t('add.photo')),
-      ('paper', Icons.receipt_long, t('add.paper')),
-      ('note', Icons.mic, t('add.note')),
-    ];
+    Widget grid(List<(Object, Object, String)> items) => TileGrid(
+      children: [
+        for (final (value, icon, label) in items)
+          if (_allowed(farm, value))
+            MenuTile(
+              icon: icon,
+              label: label,
+              onTap: () => Navigator.pop(context, value),
+            ),
+      ],
+    );
+    (Object, Object, String) work(WorkKind k) =>
+        (k, workIcons[k]!, t('work.kind.${k.name}'));
+    const main = [WorkKind.sowing, WorkKind.ploughing, WorkKind.harvest];
     final spray = farm.treatments.firstOrNull;
     final fed = farm.fertilisations.firstOrNull;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(t('add.title'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            for (final (value, icon, label) in [
-              if (spray != null)
-                (
-                  'spray_again',
-                  Icons.replay,
-                  t('add.again_spray', {
-                    'what': spray.products.map((p) => p.name).join(', '),
-                  }),
-                ),
-              if (fed != null)
-                (
-                  'fertilisation_again',
-                  Icons.replay,
-                  t('add.again_fert', {'what': '${fed.name} ${fed.dose}'}),
-                ),
-            ])
-              if (_allowed(farm, value))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OutlinedButton.icon(
-                    icon: Icon(icon),
-                    label: Text(label),
-                    onPressed: () => Navigator.pop(context, value),
-                  ),
-                ),
-            TileGrid(
-              children: [
-                for (final (value, icon, label) in items)
-                  if (_allowed(farm, value))
-                    MenuTile(
-                      icon: icon,
-                      label: label,
-                      onTap: () => Navigator.pop(context, value),
-                    ),
-              ],
-            ),
-          ],
+    final again = [
+      if (spray != null)
+        (
+          'spray_again',
+          t('add.again_spray', {
+            'what': spray.products.map((p) => p.name).join(', '),
+          }),
         ),
+      if (fed != null)
+        (
+          'fertilisation_again',
+          t('add.again_fert', {'what': '${fed.name} ${fed.dose}'}),
+        ),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(t('add.title')),
+      ),
+      bottomNavigationBar: const FormFooter(),
+      body: PageBody(
+        children: [
+          for (final (value, label) in again)
+            if (_allowed(farm, value))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.replay),
+                  label: Text(label),
+                  onPressed: () => Navigator.pop(context, value),
+                ),
+              ),
+          Head(t('add.in_field')),
+          grid([
+            work(WorkKind.sowing),
+            ('fertilisation', 'spread', t('work.fertilisation')),
+            ('spray', 'spray', t('work.spray')),
+            work(WorkKind.ploughing),
+            work(WorkKind.harvest),
+            (WorkKind.other, 'other', t('add.other_work')),
+          ]),
+          Head(t('add.in_barn')),
+          grid([('animal', 'cow', t('add.animal'))]),
+          Head(t('add.rest')),
+          grid([
+            ('paper', Icons.receipt_long, t('add.paper')),
+            ('note', Icons.mic_none, t('add.note')),
+            ('photo', 'cam', t('add.photo')),
+          ]),
+          Fold(
+            title: t('add.more_work'),
+            children: [
+              grid([
+                for (final k in WorkKind.values)
+                  if (k != WorkKind.other && !main.contains(k)) work(k),
+              ]),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Three tiles in a row, more on a wide screen.
+/// Two tiles in a row, more on a wide screen.
 class TileGrid extends StatelessWidget {
   const TileGrid({super.key, required this.children});
 
@@ -234,11 +251,11 @@ class TileGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final columns = (box.maxWidth / 150).floor().clamp(3, 6);
-      final width = (box.maxWidth - 8 * (columns - 1)) / columns;
+      final columns = (box.maxWidth / 170).floor().clamp(2, 6);
+      final width = (box.maxWidth - 10 * (columns - 1)) / columns - 0.1;
       return Wrap(
-        spacing: 8,
-        runSpacing: 8,
+        spacing: 10,
+        runSpacing: 10,
         children: [
           for (final child in children) SizedBox(width: width, child: child),
         ],
@@ -262,14 +279,14 @@ class MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
+    final color = Theme.of(context).colorScheme.onSurface;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 84),
+          constraints: const BoxConstraints(minHeight: 80),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
             child: Column(
@@ -288,7 +305,7 @@ class MenuTile extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

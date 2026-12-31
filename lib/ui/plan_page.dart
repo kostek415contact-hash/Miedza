@@ -17,9 +17,8 @@ import 'kit.dart';
   Crop crop,
 ) {
   var mineral = 0.0, natural = 0.0, p = 0.0, k = 0.0;
-  for (final f in farm.fertilisations.where(
-    (f) => farm.idsOf(crop.id).contains(f.cropId),
-  )) {
+  final ids = farm.idsOf(crop.id);
+  for (final f in farm.fertilisations.where((f) => ids.contains(f.cropId))) {
     final share = f.area / crop.area;
     if (f.type.natural) {
       natural += f.nitrogenPerHa * share;

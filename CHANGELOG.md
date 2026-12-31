@@ -1,5 +1,24 @@
 # Zmiany
 
+## 0.73.0
+
+Ekrany według makiet:
+
+- Start: sześć kafli prac i przycisk „Powiedz, co zrobiłeś” zamiast koła.
+- Pola: sezon jako trzy przyciski, „Zobacz” i „Dodaj”, działki zwinięte.
+- Obora: zwierzęta z ikoną i imieniem, żółte = karencja, skróty pod planem.
+- Magazyn: „Kupiłem” na górze, skróty, filtry i lista pozycji.
+- Więcej: trzy grupy, reszta pod „Więcej narzędzi”. Nowa „Pomoc” z przewodnikiem.
+- Dodawanie jako osobny ekran; Terminy, karta zwierzęcia i rejestr w nowym układzie.
+
+## 0.72.0
+
+Porządki w kodzie, bez nowych funkcji.
+
+- Szybsze przypomnienia o terminach i odczyt danych przy większej liczbie wpisów.
+- Duże pliki podzielone na mniejsze (dane: pola, obora, terminy; ekrany: budynki, karta zwierzęcia, Start, oprysk).
+- Usunięte nieużywane napisy.
+
 ## 0.71.0
 
 - Dolny pasek i menu boczne: Start, Pola, Obora, Magazyn, Więcej. Jeden przycisk „Wróć” na dole.
