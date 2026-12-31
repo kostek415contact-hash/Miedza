@@ -247,49 +247,103 @@ function evaluatePixel(s) {
 }
 ''';
 
-/// The request for a picture of a parcel from the Sentinel-2 satellites: the
-/// clearest one of the last [days].
-Map<String, Object?> ndviRequest(
+/// The box around the rings, west, south, east, north.
+List<double> _box(List<List<GeoPoint>> rings) {
+  final all = [for (final r in rings) ...r];
+  return [
+    all.map((p) => p.lon).reduce(min),
+    all.map((p) => p.lat).reduce(min),
+    all.map((p) => p.lon).reduce(max),
+    all.map((p) => p.lat).reduce(max),
+  ];
+}
+
+/// The rings as GeoJSON, so that nothing outside the parcel is painted.
+Map<String, Object?> _geometry(List<List<GeoPoint>> rings) {
+  List<List<double>> closed(List<GeoPoint> r) => [
+    for (final p in [...r, r.first]) [p.lon, p.lat],
+  ];
+  final polygons = <List<List<List<double>>>>[];
+  final outer = <List<GeoPoint>>[];
+  for (final r in rings) {
+    final i = outer.indexWhere((o) => insideOutline(r.first, [o]));
+    if (i < 0) {
+      outer.add(r);
+      polygons.add([closed(r)]);
+    } else {
+      polygons[i].add(closed(r));
+    }
+  }
+  return {'type': 'MultiPolygon', 'coordinates': polygons};
+}
+
+String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+
+Map<String, Object?> _range(DateTime from, DateTime to) => {
+  'from': '${_day(from)}T00:00:00Z',
+  'to': '${_day(to)}T23:59:59Z',
+};
+
+/// The question for the pictures taken of a parcel in the last [days].
+Map<String, Object?> ndviSearch(
   List<List<GeoPoint>> rings,
   DateTime today, {
-  int days = 20,
+  int days = 90,
 }) {
-  String day(DateTime d) => d.toIso8601String().substring(0, 10);
-  final all = [for (final r in rings) ...r];
+  final range = _range(today.subtract(Duration(days: days)), today);
   return {
-    'input': {
-      'bounds': {
-        'bbox': [
-          all.map((p) => p.lon).reduce(min),
-          all.map((p) => p.lat).reduce(min),
-          all.map((p) => p.lon).reduce(max),
-          all.map((p) => p.lat).reduce(max),
-        ],
-        'properties': {'crs': 'http://www.opengis.net/def/crs/EPSG/0/4326'},
-      },
-      'data': [
-        {
-          'type': 'sentinel-2-l2a',
-          'dataFilter': {
-            'timeRange': {
-              'from': '${day(today.subtract(Duration(days: days)))}T00:00:00Z',
-              'to': '${day(today)}T23:59:59Z',
-            },
-            'mosaickingOrder': 'leastCC',
-          },
-        },
-      ],
-    },
-    'output': {
-      'width': 512,
-      'height': 512,
-      'responses': [
-        {
-          'identifier': 'default',
-          'format': {'type': 'image/png'},
-        },
-      ],
-    },
-    'evalscript': ndviScript,
+    'collections': ['sentinel-2-l2a'],
+    'bbox': _box(rings),
+    'datetime': '${range['from']}/${range['to']}',
+    'limit': 100,
   };
 }
+
+/// The day to show from the answer to [ndviSearch]: the newest with little
+/// cloud, else the one with the least. Null when there is no picture at all.
+({DateTime day, int cloud})? bestPicture(String body) {
+  final found = <({DateTime day, int cloud})>[
+    for (final f in (jsonDecode(body) as Map)['features'] as List? ?? const [])
+      if ((f as Map)['properties'] case {'datetime': final String taken})
+        (
+          day: DateTime.parse(taken.substring(0, 10)),
+          cloud: ((f['properties'] as Map)['eo:cloud_cover'] as num? ?? 100)
+              .round(),
+        ),
+  ]..sort((a, b) => b.day.compareTo(a.day));
+  if (found.isEmpty) return null;
+  return found.where((f) => f.cloud <= 20).firstOrNull ??
+      found.reduce((a, b) => b.cloud < a.cloud ? b : a);
+}
+
+/// The request for a picture of a parcel from the Sentinel-2 satellites taken
+/// on [day].
+Map<String, Object?> ndviRequest(List<List<GeoPoint>> rings, DateTime day) => {
+  'input': {
+    'bounds': {
+      'bbox': _box(rings),
+      'geometry': _geometry(rings),
+      'properties': {'crs': 'http://www.opengis.net/def/crs/EPSG/0/4326'},
+    },
+    'data': [
+      {
+        'type': 'sentinel-2-l2a',
+        'dataFilter': {
+          'timeRange': _range(day, day),
+          'mosaickingOrder': 'leastCC',
+        },
+      },
+    ],
+  },
+  'output': {
+    'width': 512,
+    'height': 512,
+    'responses': [
+      {
+        'identifier': 'default',
+        'format': {'type': 'image/png'},
+      },
+    ],
+  },
+  'evalscript': ndviScript,
+};

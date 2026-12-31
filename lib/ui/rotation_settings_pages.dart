@@ -51,6 +51,7 @@ class RotationSettingsPage extends StatelessWidget {
         _width('planner.sprayer', farm.sprayWidth, (v) {
           farm.setWidths(seeder: farm.seeder, sprayWidth: v);
         }),
+        _width('planner.header', farm.header, farm.setHeader),
       ]),
       section('rotation.economy', [
         Text(t('rotation.economy.hint')),

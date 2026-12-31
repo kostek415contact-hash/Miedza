@@ -25,6 +25,7 @@ const tours = <String, List<TourStep>>{
     ('fields.rotation', 'rotation'),
     ('fields.journal', 'journal'),
     ('fields.soil', 'soil'),
+    ('fields.organise', null),
     ('fields.parcel', 'parcel'),
     ('fields.crop', null),
     ('nav', null),

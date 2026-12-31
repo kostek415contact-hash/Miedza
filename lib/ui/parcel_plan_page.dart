@@ -185,6 +185,14 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
     return weight > 0 ? sum / weight : 3;
   }
 
+  /// The pieces of the weakest classes: room for fallow or a flower strip.
+  List<(String, Ares)> get _weakest => [
+    for (final s in readClassMap(parcel.classMap))
+      if (soilValue(s.name) <= 1)
+        if ((areaOf(s.rings) / 100).round() case final ares when ares >= 5)
+          (s.name, ares),
+  ];
+
   void _change(VoidCallback change) => setState(() {
     change();
     _changed = true;
@@ -252,6 +260,9 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
       if (metres != null)
         if (farm.sprayerWidth case final w? when w > 0)
           t('planner.passes.sprayer', {'count': passes(w)}),
+      if (metres != null && _combined(key))
+        if (farm.headerWidth case final w? when w > 0)
+          t('planner.passes.header', {'count': passes(w)}),
       if (rate != null) t('planner.seed', {'kg': (rate * area / 100).round()}),
       if (need != null)
         t('rotation.npk', {
@@ -388,6 +399,14 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                     [(parcel.number, parseOutline(parcel.outline))],
                     pieces,
                     [for (final b in laid?.borders ?? const <Divide>[]) b.at],
+                    [
+                      for (final s in farm.spots)
+                        if (s.parcelId == parcel.id && s.lat != null)
+                          (
+                            (lat: s.lat!, lon: s.lon!),
+                            t('spot.kind.${s.kind}'),
+                          ),
+                    ],
                   ),
                 ),
               ),
@@ -510,6 +529,14 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
                     ],
                   ),
                 ],
+                for (final (name, area) in _weakest)
+                  Text(
+                    t('organise.weak', {
+                      'class': name,
+                      'area': formatHectares(area),
+                    }),
+                    style: theme.textTheme.bodySmall,
+                  ),
                 if (laid != null)
                   Text(t('planner.note'), style: theme.textTheme.bodySmall),
                 gap,
@@ -529,7 +556,16 @@ class _ParcelPlanState extends State<ParcelPlanPage> {
 }
 
 class _PlannerPainter extends CustomPainter {
-  const _PlannerPainter(this.view, this.parcels, this.pieces, this.handles);
+  const _PlannerPainter(
+    this.view,
+    this.parcels,
+    this.pieces,
+    this.handles,
+    this.spots,
+  );
+
+  /// Places noted in the field.
+  final List<(GeoPoint, String)> spots;
 
   final MapView view;
 
@@ -597,6 +633,10 @@ class _PlannerPainter extends CustomPainter {
           on(pointWithin(piece.shape)),
         );
       }
+    }
+    for (final (at, name) in spots) {
+      canvas.drawCircle(on(at), 5, Paint()..color = Colors.amber);
+      label(name, on(at).translate(0, 14));
     }
     for (final at in handles) {
       final middle = on(at);

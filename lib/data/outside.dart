@@ -104,18 +104,31 @@ Future<String> copernicusToken(String id, String secret) async {
   return (jsonDecode(utf8.decode(bytes)) as Map)['access_token'] as String;
 }
 
-/// A picture of the plant index, PNG.
-Future<Uint8List> ndviPicture(
+/// The newest clear picture of a parcel, with the day it was taken and the
+/// share of cloud over that stretch of country. Null when there is none.
+Future<({Uint8List picture, DateTime day, int cloud})?> ndviPicture(
   List<List<GeoPoint>> rings,
   DateTime today,
   String token,
 ) async {
-  final (status, bytes) = await postRequest(
-    Uri.parse('https://sh.dataspace.copernicus.eu/api/v1/process'),
-    'application/json',
-    jsonEncode(ndviRequest(rings, today)),
-    token,
+  Future<Uint8List> ask(String path, Map<String, Object?> body) async {
+    final (status, bytes) = await postRequest(
+      Uri.parse('https://sh.dataspace.copernicus.eu/api/v1/$path'),
+      'application/json',
+      jsonEncode(body),
+      token,
+    );
+    if (status != 200) throw HttpStatusException(status);
+    return bytes;
+  }
+
+  final best = bestPicture(
+    utf8.decode(await ask('catalog/1.0.0/search', ndviSearch(rings, today))),
   );
-  if (status != 200) throw HttpStatusException(status);
-  return bytes;
+  if (best == null) return null;
+  return (
+    picture: await ask('process', ndviRequest(rings, best.day)),
+    day: best.day,
+    cloud: best.cloud,
+  );
 }

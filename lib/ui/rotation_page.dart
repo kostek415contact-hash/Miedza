@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/duties.dart';
 import '../data/farm.dart';
 import '../data/parcel_split.dart';
 import '../data/register_asset.dart';
@@ -9,6 +10,7 @@ import '../data/store.dart';
 import '../domain/crop_catalog.dart';
 import '../domain/field_work.dart' show formatAmount;
 import '../domain/geo.dart';
+import '../domain/organise.dart';
 import '../domain/models.dart';
 import '../domain/rotation.dart';
 import '../domain/rotation_extras.dart';
@@ -105,6 +107,18 @@ Color rotationColor(String key) => switch (key) {
   'crops.potato' => const Color(0xFFC9A87C),
   _ => const Color(0xFFA8CDA0),
 };
+
+/// Crops threshed or cut with a header.
+bool _combined(String key) =>
+    groupOf(key) == CropGroup.cereal ||
+    const {
+      'crops.maize',
+      'crops.winter_rape',
+      'crops.spring_rape',
+      'crops.peas',
+      'crops.lupin',
+      'crops.soybean',
+    }.contains(key);
 
 String _nameOf(String key) => cropCatalog.containsKey(key) ? t(key) : key;
 

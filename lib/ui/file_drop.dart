@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('miedza/drop');
 
-/// Files dragged onto the window; only the Linux runner passes them on.
-bool get canDrop => Platform.isLinux;
+/// Files dragged onto the window; the Linux and Windows runners pass them on.
+bool get canDrop => Platform.isLinux || Platform.isWindows;
 
 /// [take] gets the paths of the dropped files until [stopDrop].
 void listenForDrop(void Function(List<String> paths) take) =>

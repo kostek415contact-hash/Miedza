@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.78.0
+
+- Organizacja prac: kolejka orki, siewu i zbioru, kontrakty i silosy, plan do wniosku (PDF, CSV), plan a wykonanie.
+- Eksport granic i linii A–B do plików KML dla AgOpenWeb albo odbiornika RTK.
+- Podpowiedzi przy uprawach: mokre, kamieniste i zacienione miejsca, pasy przy wodzie, skarpy, słabe kawałki, sąsiednie działki z tą samą rośliną, ciężkie zbiory daleko od gospodarstwa.
+- Szerokość hedera obok siewnika i opryskiwacza.
+- NDVI: ostatnie czyste zdjęcie z 90 dni, z datą, przycięte do działki.
+- Windows: pliki można upuszczać na okno.
+
 ## 0.77.2
 
 - Wskazówki pod „?” zawsze działają na przykładowych danych i po zakończeniu wracają do Twoich.

@@ -54,6 +54,7 @@ class Farm extends ChangeNotifier {
     tank = saved?['tank'] as String? ?? '';
     seeder = saved?['seeder'] as String? ?? '';
     sprayWidth = saved?['sprayWidth'] as String? ?? '';
+    header = saved?['header'] as String? ?? '';
     notify = NotifySettings.fromJson(
       (saved?['notify'] as Map?)?.cast<String, Object?>(),
     );
@@ -118,7 +119,7 @@ class Farm extends ChangeNotifier {
   late String water, tank;
 
   /// Working widths of the drill and the sprayer in metres, as typed.
-  late String seeder, sprayWidth;
+  late String seeder, sprayWidth, header;
 
   /// Where the declared crops are asked for, if not at the usual address;
   /// "{year}" stands for the year.
@@ -375,6 +376,13 @@ class Farm extends ChangeNotifier {
   }
 
   /// Does not notify: it is saved while the user types.
+  void setHeader(String value) {
+    header = value;
+    _saveSettings();
+  }
+
+  double? get headerWidth => double.tryParse(header.replaceAll(',', '.'));
+
   void setWidths({required String seeder, required String sprayWidth}) {
     this.seeder = seeder;
     this.sprayWidth = sprayWidth;
@@ -403,6 +411,7 @@ class Farm extends ChangeNotifier {
     'rotationBreaks': rotationBreaks,
     'tank': tank,
     'seeder': seeder,
+    'header': header,
     'sprayWidth': sprayWidth,
     'notify': notify.toJson(),
   };

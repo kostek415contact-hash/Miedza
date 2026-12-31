@@ -261,6 +261,8 @@ class _SatelliteState extends State<_Satellite> {
   static const _security = DeviceSecurity();
   Parcel? _shown;
   Uint8List? _picture;
+  ({DateTime day, int cloud})? _taken;
+  var _none = false;
 
   Farm get farm => widget.farm;
 
@@ -270,6 +272,7 @@ class _SatelliteState extends State<_Satellite> {
     setState(() {
       _shown = p;
       _picture = null;
+      _none = false;
     });
     final secret = await _security.open('${_account['secret']}');
     final token = await copernicusToken('${_account['id']}', secret);
@@ -278,7 +281,14 @@ class _SatelliteState extends State<_Satellite> {
       farm.today,
       token,
     );
-    if (mounted) setState(() => _picture = picture);
+    if (!mounted) return;
+    setState(() {
+      _picture = picture?.picture;
+      _taken = picture == null
+          ? null
+          : (day: picture.day, cloud: picture.cloud);
+      _none = picture == null;
+    });
   });
 
   @override
@@ -321,7 +331,15 @@ class _SatelliteState extends State<_Satellite> {
             widget.error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+        if (_none) Text(t('outside.ndvi_none')),
         if ((_shown, _picture) case (final p?, final picture?)) ...[
+          if (_taken case (:final day, :final cloud))
+            Text(
+              t('outside.ndvi_taken', {
+                'date': formatDate(day),
+                'cloud': cloud,
+              }),
+            ),
           SizedBox(
             height: 320,
             child: ZoomMap(

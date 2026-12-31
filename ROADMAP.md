@@ -131,20 +131,20 @@ Automatyczne rozkładanie usunięte w 0.66.0: układ jest ręczny, aplikacja tyl
 
 - [x] Płodozmian dobierany do klasy ziemi.
 - [x] Klasy w obrębie działki: powierzchnia każdej klasy i dobór roślin do kawałków (granice klas z mapy rejestru gruntów).
-- [ ] Szerokość maszyn: podpowiedź dla hedera (siewnik i opryskiwacz są od 0.67.0).
+- [x] Szerokość maszyn: podpowiedź dla hedera (siewnik i opryskiwacz są od 0.67.0). (0.78.0)
 - [x] Proste podziały: pasy wzdłuż dłuższego boku z miejscem na uwrocia.
-- [ ] Scalanie: podpowiedź, gdy ta sama roślina może leżeć obok siebie na sąsiednich działkach.
-- [ ] Odległość od gospodarstwa: kiszonka i buraki bliżej, dojazd pod pryzmę i odbiór.
-- [ ] Miejsca w polu: mokre, kamieniste, zacienione, zaznaczane raz.
-- [ ] Skarpy i woda: strefy buforowe i ostrzeżenia przed erozją.
-- [ ] Ugór i pasy kwietne na najsłabszych kawałkach.
+- [x] Scalanie: podpowiedź, gdy ta sama roślina może leżeć obok siebie na sąsiednich działkach. (0.78.0)
+- [x] Odległość od gospodarstwa: kiszonka i buraki bliżej, dojazd pod pryzmę i odbiór. (0.78.0)
+- [x] Miejsca w polu: mokre, kamieniste, zacienione, zaznaczane raz. (0.78.0)
+- [x] Skarpy i woda: strefy buforowe i ostrzeżenia przed erozją. (0.78.0)
+- [x] Ugór i pasy kwietne na najsłabszych kawałkach. (0.78.0)
 - [x] Ręczne przesuwanie granicy na mapie.
-- [ ] Kolejka prac: orka, siew i zbiór z jak najmniejszą liczbą przejazdów.
+- [x] Kolejka prac: orka, siew i zbiór z jak najmniejszą liczbą przejazdów. (0.78.0)
 - [x] Zapotrzebowanie na paszę z liczby zwierząt: ile hektarów kukurydzy, zboża i traw potrzeba. (0.67.0)
-- [ ] Kontraktacje i magazyn: ile trzeba zebrać i czy zmieści się w silosach.
-- [ ] Eksport granic i linii do AgOpenWeb albo odbiornika RTK.
-- [ ] Plan do wniosku: nowe uprawy z powierzchniami i ekoschematami do przepisania do eWniosekPlus.
-- [ ] Plan a wykonanie: co miało być, co zasiano i zebrano.
+- [x] Kontraktacje i magazyn: ile trzeba zebrać i czy zmieści się w silosach. (0.78.0)
+- [x] Eksport granic i linii do AgOpenWeb albo odbiornika RTK. (0.78.0)
+- [x] Plan do wniosku: nowe uprawy z powierzchniami i ekoschematami do przepisania do eWniosekPlus. (0.78.0)
+- [x] Plan a wykonanie: co miało być, co zasiano i zebrano. (0.78.0)
 
 ### Mieszanie pasz
 
@@ -221,4 +221,4 @@ Zasady:
 - [x] Mleko, pasze, prace polowe, nawożenie.
 - [x] Ekran „Dane z internetu”.
 - [x] Z makiet: pulsujące stanowisko z karencją, animowane ikony, mapa obok listy pól, upuszczanie plików (Linux).
-- [ ] Upuszczanie plików na Windows.
+- [x] Upuszczanie plików na Windows. (0.78.0)

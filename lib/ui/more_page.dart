@@ -22,6 +22,7 @@ import 'integrations_page.dart';
 import 'machines_page.dart';
 import 'map_page.dart';
 import 'notify_page.dart';
+import 'organise_page.dart';
 import 'outside_page.dart';
 import 'photo_pages.dart';
 import 'plan_page.dart';
@@ -131,6 +132,12 @@ class MorePage extends StatelessWidget {
                 child: group(
                   title: t('more.farm'),
                   tiles: [
+                    tile(
+                      '',
+                      Icons.route_outlined,
+                      'organise.title',
+                      () => OrganisePage(farm: farm),
+                    ),
                     if (farm.sees('machine'))
                       tile(
                         '',

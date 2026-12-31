@@ -183,7 +183,7 @@ typedef Spot = ({
   String note,
 });
 
-const spotKinds = ['stone', 'wet', 'weeds', 'boar', 'other'];
+const spotKinds = ['stone', 'wet', 'shade', 'weeds', 'boar', 'other'];
 const damageKinds = ['game', 'weather'];
 
 extension Spots on Farm {

@@ -39,6 +39,7 @@ Android · Linux · Windows — działa bez internetu, dane zostają u Ciebie.
 | 🧴 **Prace i ewidencja** | opryski z karencją i rejestrem środków, nawożenie, siew, zaprawianie, PDF i CSV na kontrolę |
 | 🐄 **Obora** | plan budynków, przenosiny, karta sztuki, leczenie, mleko i przyrosty, terminy IRZplus |
 | 📦 **Magazyn i pieniądze** | zapasy, faktury i paragony ze zdjęcia, koszty i zysk, mieszanie pasz, skaner kodów |
+| 🗓️ **Organizacja** | kolejka prac, kontrakty i silosy, plan do wniosku, plan a wykonanie, pliki KML dla ciągnika |
 | 📅 **Terminy** | ekoschematy, przeglądy, opłaty, ubezpieczenia, powiadomienia na telefonie |
 | 🔁 **Synchronizacja** | własny serwer, konta z rolami, codzienne kopie |
 

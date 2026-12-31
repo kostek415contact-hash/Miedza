@@ -23,6 +23,7 @@ import 'work_pages.dart';
 import 'add_sheet.dart';
 import 'journal_page.dart';
 import 'mock.dart';
+import 'organise_page.dart';
 import 'rotation_page.dart';
 import 'soil_pages.dart';
 
@@ -141,6 +142,12 @@ class FieldsPage extends StatelessWidget {
                         JournalPage(farm: farm),
                       ),
                       ('soil', 'field', t('soil.title'), SoilPage(farm: farm)),
+                      (
+                        'organise',
+                        Icons.route_outlined,
+                        t('organise.title'),
+                        OrganisePage(farm: farm),
+                      ),
                     ])
                   TourMark(
                     'fields.$id',

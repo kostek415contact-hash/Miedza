@@ -39,8 +39,44 @@ List<Widget> _facts(BuildContext context, Farm farm) {
     for (final parcel in farm.parcels)
       if (_acid(farm, parcel.id)) parcel.number,
   ];
+  final home = farm.rotationRule('home');
+  final joined = mergeable([
+    for (final (parcel, key, _) in fields)
+      (parcel: parcel.number, crop: key, rings: parseOutline(parcel.outline)),
+  ]);
+  final far = home['lat'] is num
+      ? farHeavy(
+          [
+            for (final (parcel, key, area) in fields)
+              (
+                parcel: parcel.number,
+                crop: key,
+                area: area,
+                at: centreOf(parseOutline(parcel.outline)),
+              ),
+          ],
+          (
+            lat: (home['lat']! as num).toDouble(),
+            lon: (home['lon']! as num).toDouble(),
+          ),
+        )
+      : const <(String, String, int)>[];
   return [
     if (when != null) _remark(context, t('rotation.crowded.${when.name}')),
+    for (final (key, a, b) in joined)
+      _remark(
+        context,
+        t('organise.merge', {'crop': _nameOf(key), 'a': a, 'b': b}),
+      ),
+    for (final (number, key, metres) in far)
+      _remark(
+        context,
+        t('organise.far', {
+          'crop': _nameOf(key),
+          'number': number,
+          'km': (metres / 1000).toStringAsFixed(1).replaceAll('.', ','),
+        }),
+      ),
     Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -105,6 +141,17 @@ bool _acid(Farm farm, String id) {
   }.contains(limeNeed(ph, test.category));
 }
 
+const _rootCrops = {
+  'crops.potato',
+  'crops.sugar_beet',
+  'crops.fodder_beet',
+  'crops.carrot',
+  'crops.onion',
+};
+
+/// Crops which leave the ground bare between wide rows.
+const _rowCrops = {..._rootCrops, 'crops.maize'};
+
 /// What the rotation and the ground say about a crop on a parcel; nothing is
 /// changed by it. [soil] is the value of the ground under it, when known.
 List<String> cropHints(
@@ -146,6 +193,7 @@ List<String> cropHints(
   final machine = [
     farm.seederWidth ?? 0,
     farm.sprayerWidth ?? 0,
+    if (_combined(key)) farm.headerWidth ?? 0,
   ].reduce((a, b) => a > b ? a : b);
   final declared = {
     for (final d in farm.declarations)
@@ -163,7 +211,22 @@ List<String> cropHints(
       t('rotation.hint.herbicide', {'list': herbicides.join(', ')}),
     if (steepest != null && steepest >= 10)
       t('outside.slope_hint', {'max': steepest.round()}),
-    if (parcel.water != NearWater.none) t('draw.hint.water'),
+    if (parcel.water == NearWater.near)
+      t('organise.water.near', {
+        'm': parcel.slope ? 10 : 5,
+        'slurry': parcel.slope ? 15 : 10,
+      }),
+    if (parcel.water == NearWater.large)
+      t('organise.water.large', {'m': parcel.slope ? 25 : 20}),
+    if ((parcel.slope || (steepest ?? 0) >= 10) && _rowCrops.contains(key))
+      t('organise.erosion'),
+    for (final kind in {
+      for (final s in farm.spots)
+        if (s.parcelId == parcel.id) s.kind,
+    })
+      if (kind == 'shade' ||
+          (kind == 'wet' || kind == 'stone') && _rootCrops.contains(key))
+        t('organise.spot.$kind'),
     if (wide != null && machine > 0 && wide < machine)
       t('draw.hint.narrow', {
         'width': wide.round(),
