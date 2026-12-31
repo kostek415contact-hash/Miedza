@@ -9,6 +9,7 @@ import 'cut.dart';
 import 'geo.dart';
 import 'models.dart';
 import 'rotation.dart';
+import 'soil.dart';
 import 'shapes.dart';
 
 /// What a plan leans towards: how the farmer split his parcels before, the
@@ -27,6 +28,12 @@ class PlanField {
     this.before = const {},
     this.shares = const [],
     this.grown = const {},
+    this.soil,
+    this.breaks = defaultBreaks,
+    this.acid = false,
+    this.banned = const {},
+    this.fixed = false,
+    this.set,
   });
 
   final String id;
@@ -53,6 +60,17 @@ class PlanField {
 
   /// Crops which grew here in earlier seasons.
   final Set<String> grown;
+
+  /// What the crop rotation knows of the parcel.
+  final SoilCategory? soil;
+  final Map<CropGroup, int> breaks;
+  final bool acid, fixed;
+
+  /// Crops which must not go here.
+  final Set<String> banned;
+
+  /// The crop the farmer has set here by hand in the rotation.
+  final String? set;
 }
 
 /// One crop on one parcel.
@@ -390,7 +408,9 @@ FieldPlan planFields({
 }) {
   final strips = [
     for (final f in fields)
-      if (f.ground.isNotEmpty && f.area > 0) _Strip(f, along: along),
+      // a parcel left out of the rotation is not planned at all
+      if (f.ground.isNotEmpty && f.area > 0 && !f.fixed)
+        _Strip(f, along: along),
   ];
   // what is still free of every parcel, in ares from its start
   final free = {for (final s in strips) s: (0.0, s.field.area.toDouble())};
@@ -402,6 +422,9 @@ FieldPlan planFields({
         season: season,
         history: s.field.history,
         wanted: [crop],
+        soil: s.field.soil,
+        breaks: s.field.breaks,
+        acid: s.field.acid,
       ).firstOrNull?.score.toDouble() ??
       0;
 
@@ -421,6 +444,12 @@ FieldPlan planFields({
         final (lo, hi) = free[s]!;
         final room = hi - lo;
         if (room < 1) continue;
+        if (s.field.banned.contains(crop)) continue;
+        // an orchard or grass of some years stays as it is
+        if (stays(season, s.field.history) &&
+            s.field.history[season - 1] != crop) {
+          continue;
+        }
         // a pin to a parcel which is not there holds nothing
         if (pin != null &&
             pin != s.field.id &&
@@ -462,7 +491,8 @@ FieldPlan planFields({
               take / 100 -
               ground * max(0.0, need - value) -
               ground / 5 * max(0.0, value - need) +
-              rotation(s, crop) / 2 +
+              rotation(s, crop) +
+              (s.field.set == crop ? 500 : 0) +
               (s.field.before.contains(crop) ? 40 : 0);
           if (best == null || score > best.$5) best = (s, crop, a, b, score);
         }

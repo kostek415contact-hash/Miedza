@@ -898,6 +898,13 @@ const polish = <String, String>{
   'planner.usable': 'Do dyspozycji: {area} ha',
   'planner.across': 'Kawałki w poprzek',
   'planner.along': 'Pasy wzdłuż',
+  'planner.from_rotation': 'Uzupełnij z płodozmianu',
+  'planner.no_rotation':
+      'Płodozmian nie ma propozycji na ten sezon. Wybierz w nim rośliny.',
+  'rotation.split': 'Kilka roślin na tej działce…',
+  'rotation.split.one': 'Jedna roślina',
+  'rotation.split.left': 'Zostaje {area} ha',
+  'rotation.split.over': 'Za dużo o {area} ha',
   'planner.pin': 'Przypnij do działki',
   'planner.pin_none': 'Bez przypięcia',
   'planner.style.habit': 'Jak zwykle',

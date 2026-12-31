@@ -133,6 +133,15 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
         ground: parseOutline(p.eligible.isEmpty ? p.outline : p.eligible),
         classes: [for (final s in readClassMap(p.classMap)) (s.name, s.rings)],
         history: _historyOf(farm, p.id),
+        soil: _soilOf(farm, p.id),
+        breaks: breaksFor(_breaksOn(farm), _diseasesOn(farm, p.id)),
+        acid: _acid(farm, p.id),
+        banned: farm.rotationFields[p.id]?.banned ?? const {},
+        // left out by the farmer, or a lease which ends before the season
+        fixed:
+            (farm.rotationFields[p.id]?.fixed ?? false) ||
+            ((_parcelRule(farm, p.id)['until'] as int?) ?? _season) < _season,
+        set: farm.rotationPins[_season]?[p.id],
         access: switch (_accessOf(p)) {
           [final a, final b] => (a, b),
           _ => null,
@@ -143,6 +152,45 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
         },
       ),
   ];
+
+  /// The hectares of every crop as the crop rotation proposes them.
+  void _fromRotation() {
+    final picked = _planOf(farm, Variant.habit)[_season] ?? const [];
+    final areas = <String, Ares>{};
+    for (final f in picked) {
+      // the share of the parcel which can be farmed
+      final part = f.parcel.area == 0
+          ? 0
+          : (f.area * f.parcel.usable / f.parcel.area).round();
+      areas[f.key] = (areas[f.key] ?? 0) + part;
+    }
+    if (areas.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t('planner.no_rotation'))));
+      return;
+    }
+    setState(() {
+      _wanted
+        ..clear()
+        ..addAll({
+          for (final e in areas.entries)
+            e.key: TextEditingController(text: formatHectares(e.value)),
+        });
+      _variants = [];
+    });
+  }
+
+  /// What the rotation has to say about a piece.
+  List<Advice> _remarks(PlanField field, String crop) =>
+      proposals(
+        season: _season,
+        history: field.history,
+        wanted: [crop],
+        soil: field.soil,
+        breaks: field.breaks,
+        acid: field.acid,
+      ).firstOrNull?.advice ??
+      const [];
 
   void _lay() {
     final wanted = <String, Ares>{};
@@ -399,6 +447,11 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                       ],
                     ),
                   ),
+                OutlinedButton.icon(
+                  onPressed: _fromRotation,
+                  icon: const Icon(Icons.autorenew),
+                  label: Text(t('planner.from_rotation')),
+                ),
                 PopupMenuButton<String>(
                   onSelected: (key) =>
                       setState(() => _wanted[key] = TextEditingController()),
@@ -493,6 +546,14 @@ class _FieldPlannerPageState extends State<FieldPlannerPage> {
                               for (final x in plan.pieces)
                                 if (x.field == p.id)
                                   '${t(x.crop)}: ${formatArea(x.area * 100)}',
+                              for (final x in plan.pieces)
+                                if (x.field == p.id)
+                                  for (final a in _remarks(
+                                    _fields.firstWhere((f) => f.id == p.id),
+                                    x.crop,
+                                  ))
+                                    '${t(x.crop)}: '
+                                        '${t('rotation.advice.${a.name}')}',
                               if (plan.idle[p.id] case final free?)
                                 t('map.free_here', {
                                   'area': formatArea(free * 100),

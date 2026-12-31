@@ -54,11 +54,12 @@ class RotationPlanPage extends StatelessWidget {
     };
     final planned = [
       for (final year in plan.entries)
-        for (final f in year.value) _crop(year.key, f.parcel, f.key),
+        for (final f in year.value)
+          _crop(year.key, f.parcel, f.key, area: f.area),
       for (final year in catches.entries)
         for (final p in parcels)
           if (year.value.contains(p.id))
-            _crop(year.key, p, 'crops.mustard', CropKind.catchCrop),
+            _crop(year.key, p, 'crops.mustard', kind: CropKind.catchCrop),
     ];
     final all = [...farm.crops, ...planned];
     final met = [
@@ -91,8 +92,15 @@ class RotationPlanPage extends StatelessWidget {
                   .firstOrNull
                   ?.key;
               final pinned = farm.rotationPins[year]?[p.id];
+              final planned = [
+                for (final f in plan[year]!)
+                  if (f.parcel.id == p.id) f.key,
+              ];
               return (
                 key: key ?? _historyOf(farm, p.id)[year],
+                text: _together(
+                  planned.isEmpty ? _cropsIn(farm, p.id, year) : planned,
+                ),
                 marked: pinned != null,
                 icon: pinned != null
                     ? Icons.push_pin
@@ -166,7 +174,7 @@ class RotationPlanPage extends StatelessWidget {
     var counted = 0, fields = 0;
     for (final year in _planOf(farm, v).values) {
       for (final f in year) {
-        final ha = f.parcel.area / 100;
+        final ha = f.area / 100;
         final profit = _profitOf(farm, f.key);
         fields++;
         humus += humusOf(f.key) * ha;
@@ -211,15 +219,20 @@ class RotationPlanPage extends StatelessWidget {
       plan[year]?.where((f) => f.parcel.id == parcel).firstOrNull?.key ??
       _historyOf(farm, parcel)[year];
 
-  Crop _crop(int year, Parcel p, String key, [CropKind kind = CropKind.main]) =>
-      Crop(
-        id: Store.newId(),
-        name: t(key),
-        season: year,
-        kind: kind,
-        eppo: cropCatalog[key] ?? '',
-        parts: [CropPart(p.id, p.area)],
-      );
+  Crop _crop(
+    int year,
+    Parcel p,
+    String key, {
+    CropKind kind = CropKind.main,
+    Ares? area,
+  }) => Crop(
+    id: Store.newId(),
+    name: t(key),
+    season: year,
+    kind: kind,
+    eppo: cropCatalog[key] ?? '',
+    parts: [CropPart(p.id, area ?? p.area)],
+  );
 
   Widget _fromData(BuildContext context) {
     final parcels = farm.parcels;
@@ -299,7 +312,7 @@ class RotationPlanPage extends StatelessWidget {
     List<Crop> all,
   ) {
     final theme = Theme.of(context);
-    final planned = [for (final f in fields) (f.key, f.parcel.area)];
+    final planned = [for (final f in fields) (f.key, f.area)];
     final notes = <String>[];
     final warnings = <String>[];
     if (fields.isNotEmpty) {
@@ -330,13 +343,13 @@ class RotationPlanPage extends StatelessWidget {
         final r = farm.rotationRule('crop:${f.key}');
         final rate = (r['seed'] as num?)?.toDouble() ?? seedRates[f.key];
         if (rate != null) {
-          seed[f.key] = (seed[f.key] ?? 0) + rate * f.parcel.area / 100;
+          seed[f.key] = (seed[f.key] ?? 0) + rate * f.area / 100;
         }
         final y = r['yield'] as num?;
         if (y != null) {
           final need = needs(
             f.key,
-            f.parcel.area,
+            f.area,
             y.toDouble(),
             _soilOf(farm, f.parcel.id),
           );
@@ -448,6 +461,11 @@ class RotationPlanPage extends StatelessWidget {
       context: context,
       builder: (context) => ListView(
         children: [
+          ListTile(
+            leading: const Icon(Icons.call_split),
+            title: Text(t('rotation.split')),
+            onTap: () => Navigator.pop(context, '+'),
+          ),
           if (pinned != null)
             ListTile(
               leading: const Icon(Icons.auto_awesome),
@@ -465,6 +483,16 @@ class RotationPlanPage extends StatelessWidget {
       ),
     );
     if (chosen == null) return;
+    if (chosen == '+') {
+      if (!context.mounted) return;
+      final split = await _askSplit(
+        context,
+        parcel,
+        farm.rotationSplits[year]?[parcel.id] ?? _halves(parcel, pinned),
+      );
+      if (split != null) farm.setRotationSplit(year, parcel.id, split);
+      return;
+    }
     farm.setRotationPin(year, parcel.id, chosen.isEmpty ? null : chosen);
   }
 
@@ -490,7 +518,7 @@ class RotationPlanPage extends StatelessWidget {
             for (final f in y.value)
               [
                 f.parcel.number,
-                formatHectares(f.parcel.area),
+                formatHectares(f.area),
                 t(f.key),
                 (catches[y.key]?.contains(f.parcel.id) ?? false) ? '✓' : '',
               ],

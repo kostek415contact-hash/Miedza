@@ -203,4 +203,25 @@ void main() {
       'b',
     );
   });
+
+  test('the rotation keeps crops off parcels', () {
+    const box = 'POLYGON((17 52,17.001 52,17.001 52.006,17 52.006,17 52))';
+    final plan = planFields(
+      season: 2027,
+      fields: [
+        PlanField(
+          id: 'a',
+          area: 400,
+          ground: parseOutline(box),
+          banned: const {'crops.maize'},
+        ),
+        PlanField(id: 'b', area: 400, ground: parseOutline(box), fixed: true),
+      ],
+      wanted: {'crops.maize': 200, 'crops.winter_rye': 200},
+    );
+    expect(plan.pieces.map((p) => (p.field, p.crop)), [
+      ('a', 'crops.winter_rye'),
+    ]);
+    expect(plan.missing['crops.maize'], 200);
+  });
 }

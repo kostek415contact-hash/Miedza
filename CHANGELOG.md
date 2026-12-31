@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.65.0
+
+- Płodozmian: na jednej działce można ustawić kilka roślin z hektarami dla każdej, przy propozycjach i w planie na kolejne lata.
+- Tabela płodozmianu pokazuje wszystkie rośliny z działki, nie tylko największą.
+- Planer pól korzysta z płodozmianu: przerwy i choroby na działce, kategoria gleby i pH, rośliny zakazane, działki wyłączone i dzierżawy, uprawy ustawione ręcznie.
+- Przycisk „Uzupełnij z płodozmianu” wpisuje hektary roślin z propozycji.
+- Pod działką w planie są uwagi płodozmianu, np. „ta sama co rok temu”.
+
 ## 0.64.0
 
 - Klasy ziemi: pola z „?” są po aktualizacji odczytywane jeszcze raz same (wystarczy włączyć klasy na mapie). Nazwy już przypisane zostają.

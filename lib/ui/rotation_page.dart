@@ -28,6 +28,7 @@ part 'rotation_map_page.dart';
 part 'rotation_plan_page.dart';
 part 'rotation_planning.dart';
 part 'rotation_settings_pages.dart';
+part 'rotation_split.dart';
 
 /// The catalogue key of a crop name; the name itself when it is not there.
 String cropKey(String name) =>
@@ -47,6 +48,20 @@ Map<CropGroup, int> _breaksOn(Farm farm) => {
   for (final e in defaultBreaks.entries)
     e.key: farm.rotationBreaks[e.key.name] ?? e.value,
 };
+
+/// The keys of all main crops of a parcel in a season, the largest first.
+List<String> _cropsIn(Farm farm, String parcel, int season) {
+  final ids = farm.lineage(parcel);
+  final areas = <String, int>{};
+  for (final c in farm.crops) {
+    if (c.season != season || c.kind != CropKind.main) continue;
+    final area = ids.fold(0, (sum, id) => sum + c.areaOn(id));
+    if (area > 0) {
+      areas[cropKey(c.name)] = (areas[cropKey(c.name)] ?? 0) + area;
+    }
+  }
+  return areas.keys.toList()..sort((a, b) => areas[b]!.compareTo(areas[a]!));
+}
 
 /// The key of the largest main crop of a parcel in every season.
 Map<int, String> _historyOf(Farm farm, String parcel) {
@@ -82,7 +97,17 @@ Color rotationColor(String key) => switch (key) {
 String _nameOf(String key) => cropCatalog.containsKey(key) ? t(key) : key;
 
 /// A field of a table of crops.
-typedef _Cell = ({String? key, bool marked, IconData? icon, VoidCallback? tap});
+typedef _Cell = ({
+  String? key,
+  String? text,
+  bool marked,
+  IconData? icon,
+  VoidCallback? tap,
+});
+
+/// All crops of a field of the table, or nothing for one or none.
+String? _together(List<String> keys) =>
+    keys.length < 2 ? null : keys.map(_nameOf).join(' + ');
 
 /// Parcels in rows, seasons in columns.
 class _CropTable extends StatelessWidget {
@@ -139,7 +164,7 @@ class _CropTable extends StatelessWidget {
   Widget _box(BuildContext context, _Cell c) {
     final scheme = Theme.of(context).colorScheme;
     final key = c.key;
-    final text = key == null ? '—' : _nameOf(key);
+    final text = c.text ?? (key == null ? '—' : _nameOf(key));
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Material(
@@ -162,10 +187,10 @@ class _CropTable extends StatelessWidget {
                     child: Text(
                       text,
                       textAlign: TextAlign.center,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: c.text == null ? 11 : 9.5,
                         height: 1.15,
                         fontWeight: FontWeight.w800,
                         color: key == null ? scheme.onSurface : Colors.black,
@@ -245,6 +270,9 @@ class _RotationState extends State<RotationPage> {
   /// The proposal picked for a parcel; the best one when none was.
   final _picked = <String, String>{};
 
+  /// Parcels on which several crops were chosen instead.
+  final _split = <String, Map<String, Ares>>{};
+
   Farm get farm => widget.farm;
 
   @override
@@ -292,6 +320,7 @@ class _RotationState extends State<RotationPage> {
           parcels: parcels,
           cell: (year, p) => (
             key: history[p.id]![year],
+            text: _together(_cropsIn(farm, p.id, year)),
             marked: year == season,
             icon: null,
             tap: null,
@@ -446,6 +475,39 @@ class _RotationState extends State<RotationPage> {
                   ),
               ],
             ),
+            if (_split[parcel.id] case final split?)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  split.entries
+                      .map((e) => '${t(e.key)} ${formatHectares(e.value)} ha')
+                      .join(' + '),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            Wrap(
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.call_split),
+                  label: Text(t('rotation.split')),
+                  onPressed: () async {
+                    final split = await _askSplit(
+                      context,
+                      parcel,
+                      _split[parcel.id] ?? _halves(parcel, choice),
+                    );
+                    if (split != null && mounted) {
+                      setState(() => _split[parcel.id] = split);
+                    }
+                  },
+                ),
+                if (_split.containsKey(parcel.id))
+                  TextButton(
+                    onPressed: () => setState(() => _split.remove(parcel.id)),
+                    child: Text(t('rotation.split.one')),
+                  ),
+              ],
+            ),
             if (advice.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -461,24 +523,31 @@ class _RotationState extends State<RotationPage> {
   }
 
   Future<void> _add(BuildContext context, List<(Parcel, String)> chosen) async {
+    final parts = [
+      for (final (parcel, key) in chosen)
+        for (final e in (_split[parcel.id] ?? {key: parcel.area}).entries)
+          (parcel, e.key, e.value),
+    ];
     final yes = await confirm(
       context,
       t('rotation.add_chosen'),
       t('rotation.add_chosen.question', {
         'season': farm.season,
-        'list': chosen.map((c) => '${c.$1.number}: ${t(c.$2)}').join('\n'),
+        'list': parts
+            .map((c) => '${c.$1.number}: ${t(c.$2)} ${formatHectares(c.$3)} ha')
+            .join('\n'),
       }),
       t('rotation.add'),
     );
     if (!yes) return;
-    for (final (parcel, key) in chosen) {
+    for (final (parcel, key, area) in parts) {
       farm.saveCrop(
         Crop(
           id: Store.newId(),
           name: t(key),
           season: farm.season,
           eppo: cropCatalog[key]!,
-          parts: [CropPart(parcel.id, parcel.area)],
+          parts: [CropPart(parcel.id, area)],
         ),
       );
     }

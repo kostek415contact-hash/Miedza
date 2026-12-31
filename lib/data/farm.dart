@@ -527,6 +527,28 @@ class Farm extends ChangeNotifier {
   void setRotationPin(int season, String parcel, String? crop) =>
       _rule('pin:$season:$parcel', {'crop': ?crop});
 
+  /// Several crops set on one parcel: season, parcel id, crop key to ares.
+  Map<int, Map<String, Map<String, Ares>>> get rotationSplits {
+    final out = <int, Map<String, Map<String, Ares>>>{};
+    for (final e in store.all('rotation_rule').entries) {
+      final id = e.key.split(':');
+      final split = e.value['split'];
+      if (id.first == 'pin' && split is Map) {
+        (out[int.parse(id[1])] ??= {})[id[2]] = Map<String, int>.from(split);
+      }
+    }
+    return out;
+  }
+
+  /// The largest of them is also the pin, which the automatic choice sees.
+  void setRotationSplit(int season, String parcel, Map<String, Ares> split) =>
+      _rule('pin:$season:$parcel', {
+        if (split.isNotEmpty) ...{
+          'crop': split.entries.reduce((a, b) => b.value > a.value ? b : a).key,
+          'split': split,
+        },
+      });
+
   void _rule(String id, Map<String, Object?> data) {
     if (data.isNotEmpty) {
       _put('rotation_rule', id, data);

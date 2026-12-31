@@ -11,6 +11,7 @@
 ## Do zrobienia
 
 - [x] Planer: przypinanie roślin do działek, warianty, uczenie z poprzednich lat
+- [x] Płodozmian w planerze pól
 - [ ] Planer: przesuwanie granicy palcem z hektarami na żywo
 - [ ] Planer: pasy jako wielokrotność szerokości siewnika i opryskiwacza
 - [ ] Planer: potrzeby kukurydzy i zbóż z liczby zwierząt

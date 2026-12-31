@@ -51,7 +51,7 @@ Set<String> _planCrops(Farm farm) {
   return wanted;
 }
 
-typedef PlannedField = ({Parcel parcel, String key});
+typedef PlannedField = ({Parcel parcel, String key, Ares area});
 
 /// The plan of one variant for all parcels.
 Map<int, List<PlannedField>> _planOf(Farm farm, Variant variant) {
@@ -126,13 +126,17 @@ Map<int, List<PlannedField>> _planOf(Farm farm, Variant variant) {
       );
     },
   );
+  final splits = farm.rotationSplits;
   return {
     for (final y in plan.entries)
       y.key: [
         for (final p in parcels)
           if (y.value[p.id] case final key?)
             // a lease which has ended is not planned
-            if ((until(p.id) ?? y.key) >= y.key) (parcel: p, key: key),
+            if ((until(p.id) ?? y.key) >= y.key)
+              for (final part
+                  in (splits[y.key]?[p.id] ?? {key: p.area}).entries)
+                (parcel: p, key: part.key, area: part.value),
       ],
   };
 }

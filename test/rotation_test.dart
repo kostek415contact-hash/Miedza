@@ -186,6 +186,14 @@ void main() {
     farm.setRotationPin(2028, 'a', 'crops.potato');
     expect(farm.rotationLimits['crops.maize'], (min: 200, max: null));
     expect(farm.rotationPins[2028], {'a': 'crops.potato'});
+    farm.setRotationSplit(2029, 'a', {'crops.potato': 4, 'crops.maize': 90});
+    expect(farm.rotationPins[2029], {'a': 'crops.maize'});
+    expect(farm.rotationSplits[2029]!['a'], {
+      'crops.potato': 4,
+      'crops.maize': 90,
+    });
+    farm.setRotationSplit(2029, 'a', {});
+    expect(farm.rotationSplits[2029], isNull);
     await tester.pumpWidget(MaterialApp(home: RotationPlanPage(farm: farm)));
     final save = find.widgetWithText(FilledButton, 'Przyjmij ten plan');
     await tester.ensureVisible(save);
