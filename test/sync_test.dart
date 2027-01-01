@@ -653,6 +653,54 @@ void main() {
     await onPhone.changePassword(next, password);
   });
 
+  test('a scanned code lets a device in once the other agrees', () async {
+    if (real == null) return; // the handshake lives on the server
+    final farm = Farm(Store.memory());
+    addTearDown(farm.store.close);
+    final fresh = Sync(farm);
+    const every = Duration(milliseconds: 100);
+    // an earlier test changed the password, which ended the saved session
+    await onPhone.login(url, email, password);
+
+    final secret = await onPhone.openPairing();
+    expect(await onPhone.pairingAsked(secret), isNull);
+    final joined = fresh.joinByCode(url, email, secret, every: every);
+    String? name;
+    while ((name = await onPhone.pairingAsked(secret)) == null) {
+      await Future<void>.delayed(every);
+    }
+    expect(name, contains(' · '));
+    expect(fresh.loggedIn, isFalse);
+    // a second one with the same code is not let in
+    await expectLater(
+      Sync(farm).joinByCode(url, email, secret, every: every),
+      throwsA(isA<ServerException>()),
+    );
+    await onPhone.answerPairing(secret, yes: true);
+    expect(await joined, isTrue);
+    expect(fresh.loggedIn, isTrue);
+    await fresh.run();
+    // used up
+    await expectLater(
+      onPhone.pairingAsked(secret),
+      throwsA(isA<ServerException>()),
+    );
+
+    // refused
+    final other = await onPhone.openPairing();
+    final farm2 = Farm(Store.memory());
+    addTearDown(farm2.store.close);
+    final refused = expectLater(
+      Sync(farm2).joinByCode(url, email, other, every: every),
+      throwsA(isA<ServerException>()),
+    );
+    while (await onPhone.pairingAsked(other) == null) {
+      await Future<void>.delayed(every);
+    }
+    await onPhone.answerPairing(other, yes: false);
+    await refused;
+  });
+
   test('plain http only at home', () {
     expect(normalizeServer('192.168.1.101:8095'), 'http://192.168.1.101:8095');
     expect(normalizeServer('https://example.com/x'), 'https://example.com');

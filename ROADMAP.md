@@ -183,7 +183,7 @@ Przed 1.0.0, w tej kolejności:
 
 - [x] 1. Wpisy przygotowane przez model z dłuższej wypowiedzi, zawsze do zatwierdzenia (do sprawdzenia na prawdziwym modelu).
 - [x] 2. Model w telefonie: silnik w aplikacji, pobieranie i usuwanie modelu (do sprawdzenia na Samsungu A16).
-- [x] 3. Podpowiedź ze zdjęcia (choroby, szkodniki, chwasty, niedobory) jako funkcja próbna (trafność do sprawdzenia na zdjęciach z pola).
+- [x] 3. Podpowiedź ze zdjęcia: usunięta w 1.0.3, mały model odpowiadał zbyt niedokładnie.
 - [x] 4. Przegląd kodu i testów, podział na moduły, wydajność, dokumentacja i wydanie 1.0.0.
 - [ ] Testy na urządzeniach i poprawki po nich (po wydaniu, w wersjach 1.0.x).
 
@@ -203,7 +203,6 @@ Zasady:
 
 - AI można wyłączyć w ustawieniach, osobno na telefonie i na komputerze. Po wyłączeniu model się nie uruchamia, przyciski AI znikają, a model można usunąć, żeby zwolnić miejsce.
 - Każdy zapis przygotowany przez AI czeka na zatwierdzenie.
-- Rozpoznanie ze zdjęcia to podpowiedź, nie diagnoza. Środek i dawkę wybiera człowiek według etykiety.
 - Terminy i limity liczy kod aplikacji, nie model.
 - Aplikacja działa w całości także bez AI.
 - Przed wysłaniem danych poza własny serwer aplikacja pyta o zgodę.

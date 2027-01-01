@@ -159,7 +159,8 @@ const guideTexts = <String, String>{
   'tour.profit.left.text':
       'Przychody minus wydatki. Liczy się z zapisanych faktur.',
   'tour.due.filter.title': 'Które terminy',
-  'tour.due.filter.text': 'Wybierz kiedy i czego dotyczy. Liczba mówi, ile jest terminów.',
+  'tour.due.filter.text':
+      'Wybierz kiedy i czego dotyczy. Liczba mówi, ile jest terminów.',
   'tour.due.list.title': 'Termin',
   'tour.due.list.text': 'Co i do kiedy. Widać, ile dni zostało.',
   'tour.due.links.title': 'Skąd są terminy',

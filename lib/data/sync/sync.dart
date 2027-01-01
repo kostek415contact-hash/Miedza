@@ -1,3 +1,7 @@
+import 'package:crypto/crypto.dart';
+
+import 'dart:math';
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -265,6 +269,80 @@ class Sync {
       '$_users/auth-with-password',
       body: {'identity': email.trim(), 'password': password},
     );
+    await _signedIn(url, email, r);
+  }
+
+  /// A new one-time code for letting another device in; returns its secret.
+  /// Throws [ServerException] 404 on a server which cannot do that yet.
+  Future<String> openPairing() async {
+    await unlock();
+    final secret = _random(32);
+    await _call('POST', '$_pair/open', body: {'key': _hash(secret)});
+    return secret;
+  }
+
+  /// The name of the device which asks to be let in with [secret], or null
+  /// while none does. Throws [ServerException] 404 once the code is used up.
+  Future<String?> pairingAsked(String secret) async {
+    await unlock();
+    final r = await _call('POST', '$_pair/state', body: {'key': _hash(secret)});
+    return r['asked'] == true ? '${r['name']}' : null;
+  }
+
+  Future<void> answerPairing(String secret, {required bool yes}) async {
+    await unlock();
+    await _call(
+      'POST',
+      '$_pair/answer',
+      body: {'key': _hash(secret), 'yes': yes},
+    );
+  }
+
+  /// This device's side: asks to be let in with the [secret] of a scanned code
+  /// until the other one answers. False when [wanted] gave up first; throws
+  /// [ServerException] 404 when refused or the code is no longer good.
+  Future<bool> joinByCode(
+    String address,
+    String email,
+    String secret, {
+    bool Function()? wanted,
+    Duration every = const Duration(seconds: 2),
+  }) async {
+    final url = normalizeServer(address);
+    final by = _random(16);
+    final name =
+        '${Platform.operatingSystem} · ${_store.device.substring(0, 4)}';
+    while (wanted?.call() ?? true) {
+      final r = await callServer(
+        url,
+        'POST',
+        '$_pair/take',
+        body: {'secret': secret, 'by': by, 'name': name},
+      );
+      if (r['token'] != null) {
+        await _signedIn(url, email, r);
+        return true;
+      }
+      await Future<void>.delayed(every);
+    }
+    return false;
+  }
+
+  static const _pair = '/api/miedza/pair';
+
+  static String _random(int bytes) {
+    final random = Random.secure();
+    return base64Url.encode(List.generate(bytes, (_) => random.nextInt(256)));
+  }
+
+  static String _hash(String secret) =>
+      sha256.convert(utf8.encode(secret)).toString();
+
+  Future<void> _signedIn(
+    String url,
+    String email,
+    Map<String, Object?> r,
+  ) async {
     final account = '$url ${(r['record'] as Map)['id']}';
     if (_store.local('account') != account) {
       _store.forgetServer();

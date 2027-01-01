@@ -479,8 +479,7 @@ Future<void> savePdf(
   final bold = await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf');
   final bytes = await recordsPdf(
     title: title,
-    footer: (page, pages) =>
-        '${t('pdf.disclaimer')}   ${t('pdf.page', {'page': page, 'pages': pages})}',
+    footer: (page, pages) => t('pdf.page', {'page': page, 'pages': pages}),
     sections: sections,
     font: font,
     boldFont: bold,

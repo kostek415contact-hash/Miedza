@@ -16,8 +16,7 @@ import '../../domain/assistant/assistant.dart';
 
 const _hub = 'https://huggingface.co';
 
-/// A model to choose: Bielik speaks Polish, Qwen3-VL also sees pictures
-/// (both Apache 2.0).
+/// A model to choose: both speak Polish (Bielik, Apache 2.0).
 enum AiModel {
   small(
     '$_hub/second-state/Bielik-1.5B-v3.0-Instruct-GGUF/resolve/main',
@@ -28,25 +27,18 @@ enum AiModel {
     '$_hub/second-state/Bielik-4.5B-v3.0-Instruct-GGUF/resolve/main',
     'Bielik-4.5B-v3.0-Instruct-Q4_K_M.gguf',
     2880,
-  ),
-  vision(
-    '$_hub/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main',
-    'Qwen3VL-2B-Instruct-Q4_K_M.gguf',
-    1560,
-    eyes: 'mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf',
   );
 
-  const AiModel(this.base, this.file, this.megabytes, {this.eyes});
+  const AiModel(this.base, this.file, this.megabytes);
   final String base, file;
-
-  /// Of all its files together.
   final int megabytes;
-
-  /// The part which reads pictures.
-  final String? eyes;
-
-  List<String> get files => [file, ?eyes];
 }
+
+/// Files of a model the app no longer uses (reading pictures, until 1.0.2).
+const _retired = [
+  'Qwen3VL-2B-Instruct-Q4_K_M.gguf',
+  'mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf',
+];
 
 /// The server files of a release which fit this system.
 RegExp enginePattern(String os, {required bool graphics}) {
@@ -200,15 +192,20 @@ class AiEngine {
   Future<File> modelFile(AiModel model) async =>
       File(p.join((await folder).path, model.file));
 
-  /// Whether all files are there. [file] is the user's own model, which takes
-  /// the place of a text one.
-  Future<bool> hasModel(AiModel model, {String file = ''}) async {
-    if (file.isNotEmpty && model.eyes == null) return File(file).exists();
+  /// Whether the model is there. [file] is the user's own model, which takes
+  /// its place.
+  Future<bool> hasModel(AiModel model, {String file = ''}) async =>
+      file.isNotEmpty ? File(file).exists() : (await modelFile(model)).exists();
+
+  /// Removes what an earlier version fetched and nothing reads any more.
+  Future<void> removeRetired() async {
     final dir = (await folder).path;
-    for (final name in model.files) {
-      if (!await File(p.join(dir, name)).exists()) return false;
+    for (final name in _retired) {
+      for (final file in [name, '$name.part']) {
+        final f = File(p.join(dir, file));
+        if (await f.exists()) await f.delete();
+      }
     }
-    return true;
   }
 
   /// Where Android unpacks the programs the APK holds.
@@ -252,16 +249,13 @@ class AiEngine {
   }
 
   Future<void> downloadModel(AiModel model, [Received? onBytes]) async {
-    final dir = (await folder).path;
-    for (final name in model.files) {
-      final file = File(p.join(dir, name));
-      if (await file.exists()) continue;
-      await fetchFile(Uri.parse('${model.base}/$name'), file, onBytes);
-      final head = await file.openRead(0, 4).first;
-      if (ascii.decode(head, allowInvalid: true) != 'GGUF') {
-        await file.delete();
-        throw const FormatException('gguf');
-      }
+    final file = await modelFile(model);
+    if (await file.exists()) return;
+    await fetchFile(Uri.parse('${model.base}/${model.file}'), file, onBytes);
+    final head = await file.openRead(0, 4).first;
+    if (ascii.decode(head, allowInvalid: true) != 'GGUF') {
+      await file.delete();
+      throw const FormatException('gguf');
     }
   }
 
@@ -319,12 +313,9 @@ class AiEngine {
 
   Future<void> delete(AiModel model) async {
     stop();
-    final dir = (await folder).path;
-    for (final name in model.files) {
-      for (final file in [name, '$name.part']) {
-        final f = File(p.join(dir, file));
-        if (await f.exists()) await f.delete();
-      }
+    final path = (await modelFile(model)).path;
+    for (final file in [path, '$path.part']) {
+      if (await File(file).exists()) await File(file).delete();
     }
   }
 
@@ -345,18 +336,11 @@ class AiEngine {
     final random = Random.secure();
     _key = base64Url.encode(List.generate(24, (_) => random.nextInt(256)));
     final dir = (await folder).path;
-    final eyes = model.eyes;
     final server = await Process.start(
       binary,
       [
         '-m',
-        file.isEmpty || eyes != null ? p.join(dir, model.file) : file,
-        if (eyes != null) ...[
-          '--mmproj',
-          p.join(dir, eyes),
-          '--image-max-tokens',
-          '1024',
-        ],
+        file.isEmpty ? p.join(dir, model.file) : file,
         '--host',
         '127.0.0.1',
         '--port',
@@ -419,19 +403,6 @@ class AiEngine {
   /// The answer to [question], word by word.
   Stream<String> ask(String facts, String question) =>
       _chat(assistantPrompt(facts), question, phone ? 300 : 500);
-
-  /// What the picture model says about [picture].
-  Stream<String> look(List<int> picture, String question) => _chat(
-    picturePrompt,
-    [
-      {
-        'type': 'image_url',
-        'image_url': {'url': 'data:image/jpeg;base64,${base64Encode(picture)}'},
-      },
-      {'type': 'text', 'text': question},
-    ],
-    phone ? 250 : 400,
-  );
 
   /// The entries a longer sentence holds, as the model reads them: JSON which
   /// the caller checks against the sentence.

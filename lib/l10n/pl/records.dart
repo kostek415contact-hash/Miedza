@@ -467,7 +467,6 @@ const recordsTexts = <String, String>{
   'record.preset': 'Zestaw',
   'treatment.save': 'Zapisz oprysk',
   'fert.save': 'Zapisz nawożenie',
-  'pdf.disclaimer': 'Z wpisów użytkownika programu Miedza.',
   'mix.check_label':
       'Wyliczenie z wpisanej dawki. Przed zabiegiem porównaj z etykietą.',
 };

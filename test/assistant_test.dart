@@ -214,16 +214,10 @@ void main() {
       ).single.kind,
       'mowing',
     );
-    // pictures need both files of their model
-    expect(await engine.hasModel(AiModel.vision, file: own.path), isFalse);
-    for (final name in AiModel.vision.files) {
-      File('${dir.path}/$name').writeAsStringSync('GGUF');
-    }
-    expect(await engine.hasModel(AiModel.vision), isTrue);
-    await engine.start(AiModel.vision, own: own.path);
-    expect(
-      await engine.look([1, 2, 3], 'co?').join(),
-      'data:image/jpeg;base64,co?',
-    );
+    // what an earlier version fetched for reading pictures goes away
+    final old = File('${dir.path}/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf')
+      ..writeAsStringSync('GGUF');
+    await engine.removeRetired();
+    expect(old.existsSync(), isFalse);
   }, skip: !Platform.isLinux);
 }

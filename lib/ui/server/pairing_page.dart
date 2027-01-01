@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
@@ -6,6 +7,7 @@ import 'package:qr/qr.dart';
 
 import '../../data/sync/local_server.dart';
 import '../../data/sync/pairing.dart';
+import '../../data/sync/server_api.dart';
 import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
 import '../common/live_code_page.dart';
@@ -25,10 +27,80 @@ class PairingPage extends StatefulWidget {
 class _PairingPageState extends State<PairingPage> {
   late String _server = widget.sync.home;
 
+  /// Empty on a server which cannot let a device in by the code alone.
+  String? _secret;
+  String? _asking;
+
+  /// The text of the end: confirmed, refused or too old.
+  String? _end;
+  Timer? _poll;
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
     _ownAddress();
+    _open();
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _open() async {
+    _poll?.cancel();
+    setState(() {
+      _secret = null;
+      _asking = null;
+      _end = null;
+    });
+    var secret = '';
+    try {
+      secret = await widget.sync.openPairing();
+    } on Object {
+      // the code still carries the address and the account
+    }
+    if (!mounted) return;
+    setState(() => _secret = secret);
+    if (secret.isNotEmpty) {
+      _poll = Timer.periodic(const Duration(seconds: 2), (_) => _look());
+    }
+  }
+
+  void _finish(String end) {
+    _poll?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _asking = null;
+      _end = end;
+    });
+  }
+
+  Future<void> _look() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final name = await widget.sync.pairingAsked(_secret!);
+      if (mounted && _end == null) setState(() => _asking = name);
+    } on ServerException catch (e) {
+      if (e.status == 404) _finish('pair.expired');
+    } on Object {
+      // the next turn tries again
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _answer(bool yes) async {
+    _poll?.cancel();
+    try {
+      await widget.sync.answerPairing(_secret!, yes: yes);
+      _finish(yes ? 'pair.done' : 'pair.refused');
+    } on Object {
+      _finish('pair.expired');
+    }
   }
 
   /// Another device cannot use "127.0.0.1" of this one.
@@ -47,11 +119,31 @@ class _PairingPageState extends State<PairingPage> {
     ),
     body: PageBody(
       children: [
-        Text(t('pair.about')),
-        gap,
-        Center(child: QrView(pairingText(_server, widget.sync.email))),
-        gap,
-        SelectableText('$_server\n${widget.sync.email}'),
+        if (_end case final end?) ...[
+          Text(t(end)),
+          gap,
+          OutlinedButton(onPressed: _open, child: Text(t('pair.again'))),
+        ] else if (_asking case final name?) ...[
+          Text(t('pair.ask', {'name': name})),
+          gap,
+          FilledButton(
+            onPressed: () => _answer(true),
+            child: Text(t('pair.yes')),
+          ),
+          TextButton(
+            onPressed: () => _answer(false),
+            child: Text(t('pair.no')),
+          ),
+        ] else if (_secret case final secret?) ...[
+          Text(t(secret.isEmpty ? 'pair.about.old' : 'pair.about')),
+          gap,
+          Center(
+            child: QrView(pairingText(_server, widget.sync.email, secret)),
+          ),
+          gap,
+          SelectableText('$_server\n${widget.sync.email}'),
+        ] else
+          const Center(child: CircularProgressIndicator()),
       ],
     ),
   );
@@ -105,7 +197,7 @@ class _QrPainter extends CustomPainter {
 bool get canScan => Platform.isAndroid;
 
 /// Reads the code from the camera; null when left without one.
-Future<({String server, String email})?> scanPairing(
+Future<({String server, String email, String secret})?> scanPairing(
   BuildContext context,
 ) async {
   final value = await scanCode(

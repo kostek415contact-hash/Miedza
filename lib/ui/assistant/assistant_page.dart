@@ -13,7 +13,6 @@ import '../../l10n/strings.dart';
 import '../home/add_sheet.dart';
 import 'ai_fetch.dart';
 import 'heard_page.dart';
-import 'photo_hint_page.dart';
 import 'said.dart';
 import '../common/stage.dart';
 import '../home/start_page.dart';
@@ -87,6 +86,7 @@ class _AssistantState extends State<AssistantPage> with AiFetch {
   Future<void> look() async {
     if (!_engine.supported) return;
     try {
+      await _engine.removeRetired();
       final has = {
         for (final m in AiModel.values)
           if (await _engine.hasModel(m, file: _file)) m,
@@ -341,16 +341,6 @@ class _AssistantState extends State<AssistantPage> with AiFetch {
               ActionChip(
                 label: Text(t('assistant.coming')),
                 onPressed: () => _quick('assistant.coming', comingUp(farm)),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.local_florist_outlined),
-                label: Text(t('photo_hint.title')),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => PhotoHintPage(farm: farm),
-                  ),
-                ),
               ),
               ActionChip(
                 label: Text(t('assistant.lacking')),

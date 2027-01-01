@@ -114,6 +114,25 @@ class SyncStatus extends ChangeNotifier {
     if (sync.loggedIn) await now();
   }
 
+  /// Signs in with the code another device shows, once that one agrees.
+  Future<void> join(
+    String address,
+    String email,
+    String secret, {
+    bool Function()? wanted,
+  }) async {
+    await _attempt(() async {
+      await sync.joinByCode(address, email, secret, wanted: wanted);
+      return null;
+    });
+    // "not found" here means refused, used up or too old
+    if (!sync.loggedIn && message != null) {
+      message = (key: 'pair.failed', args: const {});
+      notifyListeners();
+    }
+    if (sync.loggedIn) await now();
+  }
+
   Future<void> createAccount(
     String address,
     String email,

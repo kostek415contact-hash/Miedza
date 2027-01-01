@@ -6,8 +6,7 @@ const assistantTexts = <String, String>{
   'say.day.yesterday': 'wczoraj',
   'say.day.before': 'przedwczoraj',
   'say.day.tomorrow': 'jutro',
-  'say.ask.first':
-      'kiedy,co,jak,ile,czy,gdzie,który,która,które,którą,jaki,jaka,jakie,jaką,dlaczego,czemu,pokaż',
+  'say.ask.first': 'kiedy,co,jak,ile,czy,gdzie,który,która,które,którą,jaki,jaka,jakie,jaką,dlaczego,czemu,pokaż',
   'say.ask.any': 'mogę,można,powinienem,powinnam',
   'say.units': 'l,litr*,kg,kilo*,t,tona,tony,ton,tonę',
   'heard.title': 'Dobrze zrozumiałem?',
@@ -86,9 +85,4 @@ const assistantTexts = <String, String>{
   'assistant.prepared': 'Przygotowałem wpisy. Dotknij, sprawdź i zapisz każdy:',
   'assistant.setup.phone': 'Silnik jest w aplikacji. Pobierz model przez Wi-Fi (ok. 1 GB). Telefon odpowiada wolno, czasem ponad minutę.',
   'assistant.no_engine': 'Na tym urządzeniu nie ma silnika AI. Na komputerze pobierz go w Asystencie; telefon musi być 64-bitowy.',
-  'photo_hint.title': 'Co to za choroba?',
-  'photo_hint.warning': 'Funkcja próbna. Mały model często się myli, zwłaszcza przy chorobach i chwastach. Traktuj odpowiedź jak podpowiedź do sprawdzenia, nie rozpoznanie. Środek dobierz z doradcą i według etykiety.',
-  'photo_hint.shoot': 'Zrób zdjęcie',
-  'photo_hint.pick': 'Wybierz zdjęcie',
-  'photo_hint.looking': 'Oglądam zdjęcie… na słabszym sprzęcie to kilka minut.',
 };

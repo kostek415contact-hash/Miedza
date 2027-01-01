@@ -1,5 +1,15 @@
 # Zmiany
 
+## 1.0.3
+
+- Usunięte rozpoznawanie chorób ze zdjęcia: odpowiedzi były zbyt niedokładne. Pobrany wcześniej model zdjęć kasuje się po otwarciu asystenta.
+- Kod QR loguje od razu: po zeskanowaniu potwierdzasz na urządzeniu, które pokazuje kod, i telefon jest zalogowany. Wymaga zaktualizowanego serwera.
+
+## 1.0.2
+
+- Na wydrukach w stopce został tylko numer strony.
+- Podpowiedź ze zdjęcia: cofnięta zmiana polecenia dla modelu z 1.0.1, po której odpowiadał gorzej.
+
 ## 1.0.1
 
 Poprawki po testach.

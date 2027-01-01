@@ -77,8 +77,7 @@ class _DeadlinesState extends State<DeadlinesPage> {
       final all = farm.dueDates;
       final shown = [
         for (final d in all)
-          if (inFilter(d, _when, farm.today) &&
-              inFilter(d, _about, farm.today))
+          if (inFilter(d, _when, farm.today) && inFilter(d, _about, farm.today))
             d,
       ];
       // each chip says how many it would show with the other row as it is
@@ -132,10 +131,7 @@ class _DeadlinesState extends State<DeadlinesPage> {
             if (shown.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  t('due.filter.empty'),
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(t('due.filter.empty'), textAlign: TextAlign.center),
               ),
             for (final (title, group) in [
               ('due.filter.passed', shown.where((d) => _days(d) < 0)),

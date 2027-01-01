@@ -18,7 +18,14 @@ void main() {
     expect(readPairing(text), (
       server: 'http://192.168.1.102:8095',
       email: 'a@example.com',
+      secret: '',
     ));
+    final one = pairingText(
+      'http://192.168.1.102:8095',
+      'a@example.com',
+      'x_-1',
+    );
+    expect(readPairing(one)?.secret, 'x_-1');
     expect(readPairing('https://example.com'), isNull);
     expect(readPairing('miedza://pair?server=file:///etc'), isNull);
   });

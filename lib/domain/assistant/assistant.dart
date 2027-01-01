@@ -165,13 +165,3 @@ List<Said> onlyNamed(
         s,
   ];
 }
-
-const picturePrompt =
-    'Jesteś pomocą dla rolnika oglądającego roślinę na zdjęciu. Odpowiadaj po '
-    'polsku, krótko. Napisz: co widać, najwyżej trzy możliwe przyczyny '
-    '(choroba, szkodnik, chwast albo niedobór) i po czym je odróżnić w polu. '
-    'Bądź konkretny: podaj nazwy chorób, szkodników i chwastów, opisz kolor, '
-    'kształt i miejsce zmian, które widzisz. Nie pisz ogólnych rad o '
-    'pielęgnacji. '
-    'Jeśli zdjęcie nie wystarcza, powiedz, że nie wiadomo. Nie polecaj '
-    'środków ani dawek.';

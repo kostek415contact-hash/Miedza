@@ -34,6 +34,9 @@ class _SyncPageState extends State<SyncPage> {
     super.dispose();
   }
 
+  /// A scanned code is waiting for the other device to agree.
+  bool _waiting = false;
+
   Future<void> _login() async {
     await widget.status.login(_server.text, _email.text, _password.text);
     if (mounted && widget.status.sync.loggedIn) _password.clear();
@@ -219,6 +222,16 @@ class _SyncPageState extends State<SyncPage> {
     if (!mounted || found == null) return;
     _server.text = found.server;
     _email.text = found.email;
+    // an older code or server: only the fields are filled in
+    if (found.secret.isEmpty) return;
+    setState(() => _waiting = true);
+    await widget.status.join(
+      found.server,
+      found.email,
+      found.secret,
+      wanted: () => mounted && _waiting,
+    );
+    if (mounted) setState(() => _waiting = false);
   }
 
   List<Widget> _loginForm() => [
@@ -232,6 +245,13 @@ class _SyncPageState extends State<SyncPage> {
             label: Text(t('pair.scan')),
             onPressed: widget.status.busy ? null : _scan,
           ),
+        if (_waiting) ...[
+          Text(t('pair.waiting')),
+          TextButton(
+            onPressed: () => setState(() => _waiting = false),
+            child: Text(t('pair.cancel')),
+          ),
+        ],
         _field(_server, 'sync.server', keyboard: TextInputType.url),
         _field(_email, 'sync.email', keyboard: TextInputType.emailAddress),
         _field(_password, 'sync.password', hidden: true),
