@@ -13,7 +13,7 @@ AUTO=${AUTO_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/
 BACKUP=${BACKUP_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-kopia.sh}
 HOOKS=${HOOKS_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/server/pb_hooks}
 PANEL=${PANEL_URL:-https://raw.githubusercontent.com/kostek415contact-hash/Miedza/main/tools/serwer-panel.sh}
-MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js 1798600000_roles.js 1798700000_levels.js 1798800000_herd_rules.js 1798900000_device_version.js 1799000000_presets.js"
+MIGRATIONS="1798000000_miedza.js 1798100000_first_account.js 1798200000_photos.js 1798300000_files.js 1798400000_changes.js 1798500000_security.js 1798600000_roles.js 1798700000_levels.js 1798800000_herd_rules.js 1798900000_device_version.js 1799000000_presets.js 1799100000_password8.js"
 
 fail() { echo "BŁĄD: $*" >&2; exit 1; }
 [ -e /etc/pve ] && fail "to jest host Proxmox. Wejdź do kontenera: pct enter NUMER"
@@ -80,7 +80,7 @@ done
 printf 'E-mail konta do aplikacji (sam Enter = bez konta, pierwsze utworzysz w aplikacji): '
 read -r email || email=""
 if [ -n "$email" ]; then
-  printf 'Hasło (minimum 15 znaków, nie będzie widoczne): '
+  printf 'Hasło (minimum 8 znaków, nie będzie widoczne): '
   stty -echo; read -r pass; stty echo; echo
   json() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
   # konto techniczne tylko na czas skryptu: hasło losowane, nigdzie nie zapisane

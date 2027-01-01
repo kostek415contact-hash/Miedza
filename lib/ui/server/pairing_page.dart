@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
@@ -9,10 +8,11 @@ import '../../data/sync/local_server.dart';
 import '../../data/sync/pairing.dart';
 import '../../data/sync/sync.dart';
 import '../../l10n/strings.dart';
+import '../common/live_code_page.dart';
 import '../common/widgets.dart';
 import '../common/stage.dart';
 
-/// The code another phone photographs to learn the server and the account.
+/// The code another phone scans to learn the server and the account.
 class PairingPage extends StatefulWidget {
   const PairingPage({super.key, required this.sync});
 
@@ -104,23 +104,14 @@ class _QrPainter extends CustomPainter {
 /// Reading the code needs the camera and ML Kit, which only the phone has.
 bool get canScan => Platform.isAndroid;
 
-/// Photographs a code; null when nothing was taken or it is not ours.
-Future<({String server, String email})?> scanPairing() async {
-  final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-  if (photo == null) return null;
-  final scanner = BarcodeScanner(formats: [BarcodeFormat.qrCode]);
-  try {
-    final found = await scanner.processImage(
-      InputImage.fromFilePath(photo.path),
-    );
-    for (final code in found) {
-      final pairing = readPairing(code.rawValue ?? '');
-      if (pairing != null) return pairing;
-    }
-    return null;
-  } finally {
-    await scanner.close();
-    final file = File(photo.path);
-    if (file.existsSync()) file.deleteSync();
-  }
+/// Reads the code from the camera; null when left without one.
+Future<({String server, String email})?> scanPairing(
+  BuildContext context,
+) async {
+  final value = await scanCode(
+    context,
+    formats: [BarcodeFormat.qrCode],
+    wanted: (v) => readPairing(v) != null,
+  );
+  return value == null ? null : readPairing(value);
 }

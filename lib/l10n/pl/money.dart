@@ -157,7 +157,6 @@ const moneyTexts = <String, String>{
   'pack.typed': 'Kod (wpisz lub czytnik USB i Enter)',
   'pack.new': 'Nowy kod. Wpisz, co to jest, a zapamiętam go na następny raz.',
   'pack.known': 'Znam ten kod.',
-  'pack.none': 'Nie widzę kodu na zdjęciu. Zrób je z bliska i prosto.',
   'pack.label_read':
       'Odczytane z etykiety. Sprawdź nazwę i wielkość opakowania.',
   'pack.label_none': 'Nie rozpoznałem nazwy na etykiecie. Wpisz ją ręcznie.',

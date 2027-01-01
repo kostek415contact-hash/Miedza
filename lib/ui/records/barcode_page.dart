@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,6 +21,7 @@ import 'fertilisation_form.dart';
 import 'treatment_form.dart';
 import '../common/widgets.dart';
 import '../common/stage.dart';
+import '../common/live_code_page.dart';
 
 const _form = 'barcode';
 
@@ -115,24 +115,11 @@ class _BarcodeState extends State<BarcodePage> {
     }
   }
 
-  Future<void> _scan() => _photo((path) async {
-    final scanner = BarcodeScanner();
-    try {
-      final codes = await scanner.processImage(InputImage.fromFilePath(path));
-      final read = [for (final c in codes) ?c.rawValue];
-      if (!mounted) return;
-      if (read.isEmpty) return setState(() => _note = 'pack.none');
-      // the number of a product before any other code on the package
-      _take(
-        read.firstWhere(
-          (c) => validCode(productCode(c)),
-          orElse: () => read.first,
-        ),
-      );
-    } finally {
-      await scanner.close();
-    }
-  });
+  Future<void> _scan() async {
+    // the number of a product before any other code on the package
+    final read = await scanCode(context);
+    if (read != null && mounted) _take(read);
+  }
 
   Future<void> _label() => _photo((path) async {
     final text = (await readRows(File(path))).join('\n');

@@ -215,13 +215,8 @@ class _SyncPageState extends State<SyncPage> {
   );
 
   Future<void> _scan() async {
-    final found = await scanPairing();
-    if (!mounted) return;
-    if (found == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(t('pair.nothing'))));
-      return;
-    }
+    final found = await scanPairing(context);
+    if (!mounted || found == null) return;
     _server.text = found.server;
     _email.text = found.email;
   }

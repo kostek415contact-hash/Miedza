@@ -635,7 +635,7 @@ void main() {
     other.store.close();
   });
 
-  test('a new password needs 15 characters and ends the old one', () async {
+  test('a new password needs 8 characters and ends the old one', () async {
     await expectLater(
       onPhone.changePassword(password, 'short'),
       throwsA(isA<FormatException>()),

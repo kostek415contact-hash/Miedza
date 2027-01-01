@@ -81,3 +81,12 @@ List<T> mentioned<T>(
   }
   return found;
 }
+
+/// True when the sentence asks about something, with or without the question
+/// mark: it starts with one of [starts] or holds one of [anywhere].
+bool asksAbout(String sentence, List<String> starts, List<String> anywhere) {
+  final said = _wordsOf(sentence);
+  return sentence.trim().endsWith('?') ||
+      said.isNotEmpty && starts.contains(said.first) ||
+      said.any(anywhere.contains);
+}

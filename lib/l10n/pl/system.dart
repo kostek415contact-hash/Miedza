@@ -59,7 +59,7 @@ const systemTexts = <String, String>{
   'sync.password': 'Hasło',
   'sync.login': 'Zaloguj i synchronizuj',
   'sync.create': 'Utwórz pierwsze konto',
-  'sync.error.create': 'Konto nie powstało. Jeśli serwer ma już konto, zaloguj się. Na nowym serwerze sprawdź e-mail i hasło (minimum 15 znaków).',
+  'sync.error.create': 'Konto nie powstało. Jeśli serwer ma już konto, zaloguj się. Na nowym serwerze sprawdź e-mail i hasło (minimum 8 znaków).',
   'sync.bar.ok': 'Zsynchronizowano {time}',
   'sync.bar.off': 'Nie zalogowano: pracujesz na lokalnej kopii',
   'sync.now': 'Synchronizuj teraz',
@@ -69,7 +69,7 @@ const systemTexts = <String, String>{
   'sync.error.old_server': 'Serwer jest w starszej wersji. Poczekaj kilkanaście minut na jego aktualizację albo zaktualizuj go ręcznie.',
   'sync.error.too_many': 'Za dużo prób. Odczekaj minutę i spróbuj ponownie.',
   'sync.error.password_short':
-      'Hasło musi mieć co najmniej 15 znaków. Dobre jest kilka słów.',
+      'Hasło musi mieć co najmniej 8 znaków. Dobre jest kilka słów.',
   'security.title': 'Zabezpieczenia',
   'security.lock': 'Blokada aplikacji',
   'security.lock_about':
@@ -85,7 +85,7 @@ const systemTexts = <String, String>{
   'security.password': 'Zmień hasło i wyloguj inne urządzenia',
   'security.password_about': 'Po zgubieniu telefonu zmień hasło: pozostałe urządzenia będą musiały zalogować się od nowa.',
   'security.old_password': 'Obecne hasło',
-  'security.new_password': 'Nowe hasło (minimum 15 znaków)',
+  'security.new_password': 'Nowe hasło (minimum 8 znaków)',
   'security.password_changed':
       'Hasło zmienione. Zaloguj się na pozostałych urządzeniach.',
   'security.devices': 'Urządzenia',
@@ -339,7 +339,6 @@ const systemTexts = <String, String>{
   'pair.show': 'Sparuj telefon kodem QR',
   'pair.about': 'Na drugim telefonie: Synchronizacja → Dane → „Zeskanuj kod”. Kod zawiera adres i e-mail, hasła nie.',
   'pair.scan': 'Zeskanuj kod z drugiego urządzenia',
-  'pair.nothing': 'Nie widzę na zdjęciu kodu Miedzy.',
   'pve.connect': 'Połącz z Proxmox',
   'pve.about': 'Potrzebny token API z Proxmoxa (Centrum danych → Uprawnienia → Tokeny API) z uprawnieniami do kontenera. Token zostaje na tym urządzeniu.',
   'pve.host': 'Adres Proxmox, np. 192.168.1.100',

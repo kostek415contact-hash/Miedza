@@ -1,5 +1,17 @@
 # Zmiany
 
+## 1.0.1
+
+Poprawki po testach.
+
+- Wykaz działań z xlsx nie zakrywa narysowanych upraw i nie tworzy drugiej uprawy, gdy różni się tylko litera albo dłuższa nazwa.
+- Wydruki nie mają już dopisku o sprawdzeniu.
+- Kody z opakowań, kolczyków i parowanie QR czytają się z podglądu aparatu, bez robienia zdjęcia.
+- Terminy: dwa rzędy filtrów (kiedy i czego dotyczy) z liczbami, przy każdym terminie ikona i rodzaj.
+- Widżet: terminy oddzielone, z wyróżnionym czasem.
+- Hasło od 8 znaków (serwer dostaje nową migrację).
+- Asystent: pytanie bez znaku zapytania nie otwiera już zbioru; nie dodaje prac, których nie było w zdaniu; przy zdjęciu odpowiada konkretniej.
+
 ## 1.0.0
 
 Pierwsze pełne wydanie.

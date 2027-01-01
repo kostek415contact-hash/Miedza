@@ -46,6 +46,28 @@ Parcel? _parcelFor(Farm farm, ListRow r) => farm.allParcels
     )
     .firstOrNull;
 
+/// The crop of the farm a group of rows is about, so that no second one is
+/// made over it. [alone]: the list names this crop once on the parcel, so the
+/// letter may differ.
+Crop? _same(List<Crop> there, ListRow r, {required bool alone}) {
+  final name = r.crop.toLowerCase();
+  final named = there.where((c) => c.name.toLowerCase() == name).toList();
+  final lettered = named.where(
+    (c) => c.plotLabel.toUpperCase() == r.label.toUpperCase(),
+  );
+  if (lettered.isNotEmpty) return lettered.first;
+  final unlettered = named.where((c) => c.plotLabel.isEmpty);
+  if (unlettered.isNotEmpty) return unlettered.first;
+  if (alone && named.length == 1) return named.single;
+  // "pszenica" and "pszenica ozima" under the same letter
+  if (r.label.isEmpty) return null;
+  return there.where((c) {
+    final other = c.name.toLowerCase();
+    return c.plotLabel.toUpperCase() == r.label.toUpperCase() &&
+        (other.startsWith('$name ') || name.startsWith('$other '));
+  }).firstOrNull;
+}
+
 /// Saves the list; returns how many entries were not there before.
 int saveFieldList(Farm farm, List<ListRow> rows) {
   // parcels first: as large as the most their agricultural parcels need
@@ -93,16 +115,26 @@ int saveFieldList(Farm farm, List<ListRow> rows) {
     final kind = first.catchCrop ? CropKind.catchCrop : CropKind.main;
     final sown = group.where((r) => r.kind == ListKind.sowing).firstOrNull;
     final harvest = group.where((r) => r.kind == ListKind.harvest).firstOrNull;
-    final before = farm.crops
+    final twins = crops.values
         .where(
-          (c) =>
-              c.season == first.season &&
-              c.kind == kind &&
-              c.areaOn(parcel.id) > 0 &&
-              c.name.toLowerCase() == first.crop.toLowerCase() &&
-              (c.plotLabel == first.label || c.plotLabel.isEmpty),
+          (g) =>
+              g.first.season == first.season &&
+              g.first.crop.toLowerCase() == first.crop.toLowerCase() &&
+              g.first.catchCrop == first.catchCrop &&
+              _parcelFor(farm, g.first)!.id == parcel.id,
         )
-        .firstOrNull;
+        .length;
+    final before = _same(
+      [
+        for (final c in farm.crops)
+          if (c.season == first.season &&
+              c.kind == kind &&
+              c.areaOn(parcel.id) > 0)
+            c,
+      ],
+      first,
+      alone: twins == 1,
+    );
     final key = cropCatalog.keys
         .where((k) => t(k).toLowerCase() == first.crop.toLowerCase())
         .firstOrNull;

@@ -84,6 +84,8 @@ String entriesPrompt(Iterable<String> crops) =>
     'kind: spray (oprysk), fertilisation (nawożenie), ploughing (orka), '
     'cultivation (uprawki), harrowing (bronowanie), rolling (wałowanie), '
     'sowing (siew), mowing (koszenie), harvest (zbiór). '
+    'Wypisz tylko prace nazwane w zdaniu. Nie dodawaj prac, które zwykle im '
+    'towarzyszą, na przykład bronowania po orce. '
     'text: dokładnie ten fragment zdania, słowo w słowo. crop: roślina, '
     'parcel: numer działki, product: nazwa środka lub nawozu. Gdy czegoś nie '
     'powiedziano, wpisz pusty napis. Uprawy w gospodarstwie: '
@@ -140,9 +142,36 @@ List<Said> readEntries(String answer, String sentence) {
   return out;
 }
 
+/// The entries the farmer really named. [named] tells whether the words of a
+/// kind of work are in a sentence. An entry the words do not show is kept only
+/// when it stands on its own fragment: a model likes to add the works which
+/// usually go with the one said. When nothing is recognised, all are left for
+/// the farmer to judge.
+List<Said> onlyNamed(
+  List<Said> said,
+  bool Function(String kind, String sentence) named,
+  String sentence,
+) {
+  final sure = [
+    for (final s in said)
+      if (named(s.kind, sentence)) s,
+  ];
+  if (sure.isEmpty) return said;
+  final taken = {for (final s in sure) ..._words(s.text)};
+  return [
+    for (final s in said)
+      if (sure.contains(s) ||
+          s.text.isNotEmpty && !_words(s.text).any(taken.contains))
+        s,
+  ];
+}
+
 const picturePrompt =
     'Jesteś pomocą dla rolnika oglądającego roślinę na zdjęciu. Odpowiadaj po '
     'polsku, krótko. Napisz: co widać, najwyżej trzy możliwe przyczyny '
     '(choroba, szkodnik, chwast albo niedobór) i po czym je odróżnić w polu. '
+    'Bądź konkretny: podaj nazwy chorób, szkodników i chwastów, opisz kolor, '
+    'kształt i miejsce zmian, które widzisz. Nie pisz ogólnych rad o '
+    'pielęgnacji. '
     'Jeśli zdjęcie nie wystarcza, powiedz, że nie wiadomo. Nie polecaj '
     'środków ani dawek.';

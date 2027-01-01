@@ -78,7 +78,7 @@ Aplikacja używa go, gdy nie widzi serwera pod adresem domowym.
 ## Zabezpieczenia
 - **Więcej → Więcej narzędzi → Zabezpieczenia:** PIN (i odcisk na Androidzie) przy otwieraniu i po
   minucie w tle. PIN nie szyfruje bazy. Zapomniany PIN usuwa hasło do serwera.
-- Nowe hasło ma co najmniej 15 znaków. Zmiana hasła wylogowuje pozostałe
+- Nowe hasło ma co najmniej 8 znaków. Zmiana hasła wylogowuje pozostałe
   urządzenia, więc zrób ją po zgubieniu telefonu.
 - Na Androidzie sesja jest zaszyfrowana kluczem systemu; na komputerze leży w bazie.
 

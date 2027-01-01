@@ -121,7 +121,7 @@ class Account {
 }
 
 /// The shortest password a new or changed account may have.
-const minPassword = 15;
+const minPassword = 8;
 
 class SyncDevice {
   const SyncDevice(

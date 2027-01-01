@@ -6,6 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -22,6 +29,9 @@ class MiedzaWidget : AppWidgetProvider() {
     companion object {
         private const val PREFS = "widget"
         private const val KEY = "data"
+        private const val SPAN = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        private val SOON = Color.parseColor("#FFFFD54F")
+        private val LATER = Color.parseColor("#FFB7E4C7")
 
         fun store(context: Context, data: String) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -63,7 +73,7 @@ class MiedzaWidget : AppWidgetProvider() {
         }
 
         /** Days are counted in UTC, where each of them has 24 hours. */
-        private fun lines(data: JSONObject): String {
+        private fun lines(data: JSONObject): CharSequence {
             val utc = TimeZone.getTimeZone("UTC")
             val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             format.timeZone = utc
@@ -76,9 +86,10 @@ class MiedzaWidget : AppWidgetProvider() {
                 now.get(Calendar.DAY_OF_MONTH),
             )
             val items = data.getJSONArray("items")
-            val out = ArrayList<String>()
+            val out = SpannableStringBuilder()
+            var shown = 0
             for (i in 0 until items.length()) {
-                if (out.size == 6) break
+                if (shown == 5) break
                 val item = items.getJSONObject(i)
                 val date = format.parse(item.getString("date")) ?: continue
                 val days = ((date.time - today.timeInMillis) / 86400000L).toInt()
@@ -88,9 +99,25 @@ class MiedzaWidget : AppWidgetProvider() {
                     days == 1 -> data.getString("tomorrow")
                     else -> data.getString("days").replace("#", days.toString())
                 }
-                out.add("$time: ${item.getString("text")}")
+                // a low empty line keeps one date apart from the next
+                if (shown > 0) {
+                    val gap = out.length
+                    out.append("\n \n")
+                    out.setSpan(RelativeSizeSpan(0.4f), gap + 1, out.length, SPAN)
+                }
+                val from = out.length
+                out.append("● $time")
+                out.setSpan(StyleSpan(Typeface.BOLD), from, out.length, SPAN)
+                out.setSpan(
+                    ForegroundColorSpan(if (days <= 1) SOON else LATER),
+                    from,
+                    out.length,
+                    SPAN,
+                )
+                out.append("\n").append(item.getString("text"))
+                shown++
             }
-            return if (out.isEmpty()) data.getString("none") else out.joinToString("\n")
+            return if (shown == 0) data.getString("none") else out
         }
     }
 }

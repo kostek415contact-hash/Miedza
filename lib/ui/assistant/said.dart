@@ -40,7 +40,12 @@ List<Prepared> prepare(Farm farm, List<Said> said, String sentence) {
   final numbers = {for (final p in farm.allParcels) p.id: p.number};
   final units = t('say.units').split(',');
   return [
-    for (final s in said)
+    for (final s in onlyNamed(
+      said,
+      (kind, text) =>
+          entryOf(text, {kind: t('say.words.$kind').split(',')}) != null,
+      sentence,
+    ))
       () {
         var crops = growing(farm);
         if (s.crop.isNotEmpty) {

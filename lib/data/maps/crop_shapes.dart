@@ -19,11 +19,14 @@ Rings barrenOf(Parcel p) => p.eligible.isEmpty || p.outline.isEmpty
       );
 
 final _barren = <(String, String), Rings>{};
+final _remaining = <(String, String), Rings>{};
 
 /// Splitting and merging drawn crops, as on the map of eWniosekPlus.
 extension CropShapes on Farm {
   /// The drawn outline of a crop. A crop filling its parcels whole has their
-  /// outlines; null when nobody knows where on a parcel the crop lies.
+  /// outlines without what other crops are drawn on, so that an entry added
+  /// later (say from a list) never hides a drawing; null when nobody knows
+  /// where on a parcel the crop lies.
   Rings? geometryOf(Crop crop) {
     if (crop.shape.isNotEmpty) return parseOutline(crop.shape);
     final out = <List<GeoPoint>>[];
@@ -34,9 +37,36 @@ extension CropShapes on Farm {
           part.area < parcel.usable) {
         return null;
       }
-      out.addAll(farmable(parcel));
+      out.addAll(_left(parcel, crop));
     }
     return out.isEmpty ? null : out;
+  }
+
+  /// The ground of [parcel] not drawn as another crop of the same season.
+  Rings _left(Parcel parcel, Crop crop) {
+    final ground = farmable(parcel);
+    final taken = [
+      for (final c in crops)
+        if (c.id != crop.id &&
+            c.season == crop.season &&
+            c.kind == crop.kind &&
+            !c.ended &&
+            c.shape.isNotEmpty &&
+            c.areaOn(parcel.id) > 0)
+          c.shape,
+    ];
+    if (taken.isEmpty) return ground;
+    final key = (
+      parcel.eligible.isEmpty ? parcel.outline : parcel.eligible,
+      taken.join(';'),
+    );
+    return _remaining[key] ??= () {
+      var left = ground;
+      for (final shape in taken) {
+        left = without(left, parseOutline(shape));
+      }
+      return areaOf(left) < 100 ? const <List<GeoPoint>>[] : left;
+    }();
   }
 
   /// The crops growing at the same time on ground which [shape] of [crop]

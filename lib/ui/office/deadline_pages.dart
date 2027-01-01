@@ -26,25 +26,39 @@ int soon(Farm farm) {
       .length;
 }
 
-class DeadlinesPage extends StatelessWidget {
+class DeadlinesPage extends StatefulWidget {
   const DeadlinesPage({super.key, required this.farm});
 
   final Farm farm;
 
-  int _days(Deadline d) {
-    final now = farm.today;
-    return DateTime.utc(
-      d.date.year,
-      d.date.month,
-      d.date.day,
-    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
-  }
+  @override
+  State<DeadlinesPage> createState() => _DeadlinesState();
+}
+
+const _whens = ['all', 'passed', 'soon', 'month'];
+const _abouts = ['all', 'money', 'fields', 'animals', 'machines'];
+
+const _icons = {
+  'money': Icons.description_outlined,
+  'fields': Icons.grass,
+  'animals': Icons.pets,
+  'machines': Icons.agriculture,
+};
+
+class _DeadlinesState extends State<DeadlinesPage> {
+  var _when = 'all', _about = 'all';
+
+  Farm get farm => widget.farm;
+
+  int _days(Deadline d) => daysTo(d, farm.today);
 
   Widget _card(Deadline d) {
     final days = _days(d);
+    final kind = dueKind(d);
     return InfoCard(
+      leading: Icon(_icons[kind]),
       title: t(d.key, d.args),
-      sub: formatDate(d.date),
+      sub: '${formatDate(d.date)} · ${t('due.filter.$kind')}',
       trailing: days < 0
           ? t('due.passed')
           : days == 0
@@ -61,7 +75,38 @@ class DeadlinesPage extends StatelessWidget {
     listenable: farm,
     builder: (context, _) {
       final all = farm.dueDates;
-      var filter = 'all';
+      final shown = [
+        for (final d in all)
+          if (inFilter(d, _when, farm.today) &&
+              inFilter(d, _about, farm.today))
+            d,
+      ];
+      // each chip says how many it would show with the other row as it is
+      int count(String filter, String other) => all
+          .where(
+            (d) =>
+                inFilter(d, filter, farm.today) &&
+                inFilter(d, other, farm.today),
+          )
+          .length;
+      Widget row(
+        List<String> filters,
+        String selected,
+        String other,
+        ValueChanged<String> pick,
+      ) => Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final f in filters)
+            ChoiceChip(
+              label: Text('${t('due.filter.$f')} (${count(f, other)})'),
+              showCheckmark: false,
+              selected: selected == f,
+              onSelected: (_) => setState(() => pick(f)),
+            ),
+        ],
+      );
       return Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -72,121 +117,86 @@ class DeadlinesPage extends StatelessWidget {
             : null,
         body: PageBody(
           children: [
-            StatefulBuilder(
-              builder: (context, set) {
-                final shown = [
-                  for (final d in all)
-                    if (inFilter(d, filter, farm.today)) d,
-                ];
-                Widget chip(String f, String label) => ChoiceChip(
-                  label: Text(t(label)),
-                  showCheckmark: false,
-                  selected: filter == f,
-                  onSelected: (_) => set(() => filter = f),
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TourMark(
-                      'due.filter',
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          chip('soon', 'due.filter.14'),
-                          chip('all', 'due.filter.all'),
-                          chip('passed', 'due.filter.passed'),
-                        ],
-                      ),
+            TourMark(
+              'due.filter',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Head(t('due.when')),
+                  row(_whens, _when, _about, (f) => _when = f),
+                  Head(t('due.about')),
+                  row(_abouts, _about, _when, (f) => _about = f),
+                ],
+              ),
+            ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  t('due.filter.empty'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            for (final (title, group) in [
+              ('due.filter.passed', shown.where((d) => _days(d) < 0)),
+              ('due.week', shown.where((d) => _days(d) >= 0 && _days(d) <= 7)),
+              ('due.later', shown.where((d) => _days(d) > 7)),
+            ])
+              if (group.isNotEmpty) ...[
+                Head(t(title)),
+                for (final d in group)
+                  d == shown.first
+                      ? TourMark('due.list', child: _card(d))
+                      : _card(d),
+              ],
+            gap,
+            TourMark(
+              'due.links',
+              child: LinkRow(
+                label: t('due.my_schemes'),
+                onTap: () => _open(context, SchemesPage(farm: farm)),
+              ),
+            ),
+            LinkRow(
+              label: t('due.my_gear'),
+              onTap: () => _open(context, CertificatesPage(farm: farm)),
+            ),
+            Fold(
+              title: t('due.more_filters'),
+              children: [
+                Text(t('due.note')),
+                gap,
+                Text(
+                  farm.schedule == null
+                      ? t('calls.none')
+                      : t('calls.from', {
+                          'date': formatDate(farm.schedule!.fetched),
+                        }),
+                ),
+                if (farm.scheduleError != null)
+                  Text(
+                    t('calls.error', {'error': farm.scheduleError!}),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
-                    if (shown.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text(
-                          t('due.filter.empty'),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    for (final (title, group) in [
-                      ('due.filter.passed', shown.where((d) => _days(d) < 0)),
-                      (
-                        'due.week',
-                        shown.where((d) => _days(d) >= 0 && _days(d) <= 7),
-                      ),
-                      ('due.later', shown.where((d) => _days(d) > 7)),
-                    ])
-                      if (group.isNotEmpty) ...[
-                        Head(t(title)),
-                        for (final d in group)
-                          d == shown.first
-                              ? TourMark('due.list', child: _card(d))
-                              : _card(d),
-                      ],
-                    TourMark(
-                      'due.links',
-                      child: LinkRow(
-                        label: t('due.my_schemes'),
-                        onTap: () => _open(context, SchemesPage(farm: farm)),
-                      ),
-                    ),
-                    LinkRow(
-                      label: t('due.my_gear'),
-                      onTap: () => _open(context, CertificatesPage(farm: farm)),
-                    ),
-                    Fold(
-                      title: t('due.more_filters'),
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            chip('fields', 'due.filter.fields'),
-                            chip('animals', 'due.filter.animals'),
-                            chip('machines', 'due.filter.machines'),
-                          ],
-                        ),
-                        gap,
-                        Text(t('due.note')),
-                        gap,
-                        Text(
-                          farm.schedule == null
-                              ? t('calls.none')
-                              : t('calls.from', {
-                                  'date': formatDate(farm.schedule!.fetched),
-                                }),
-                        ),
-                        if (farm.scheduleError != null)
-                          Text(
-                            t('calls.error', {'error': farm.scheduleError!}),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        for (final m in farm.schedule?.moved ?? const [])
-                          InfoCard(
-                            title: m.name,
-                            sub: t('calls.moved', {
-                              'was': formatDate(m.was),
-                              'now': formatDate(m.now),
-                            }),
-                          ),
-                        TextButton(
-                          onPressed: farm.scheduleBusy
-                              ? null
-                              : () => farm.refreshSchedule(force: true),
-                          child: Text(
-                            t(
-                              farm.scheduleBusy
-                                  ? 'calls.busy'
-                                  : 'calls.refresh',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
+                  ),
+                for (final m in farm.schedule?.moved ?? const [])
+                  InfoCard(
+                    title: m.name,
+                    sub: t('calls.moved', {
+                      'was': formatDate(m.was),
+                      'now': formatDate(m.now),
+                    }),
+                  ),
+                TextButton(
+                  onPressed: farm.scheduleBusy
+                      ? null
+                      : () => farm.refreshSchedule(force: true),
+                  child: Text(
+                    t(farm.scheduleBusy ? 'calls.busy' : 'calls.refresh'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -195,29 +205,52 @@ class DeadlinesPage extends StatelessWidget {
   );
 }
 
-/// The filters of the list of deadlines, by the keys of their texts.
-bool inFilter(Deadline d, String filter, DateTime today) {
-  final days = DateTime.utc(
-    d.date.year,
-    d.date.month,
-    d.date.day,
-  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+/// Calendar days from [today] to the date.
+int daysTo(Deadline d, DateTime today) => DateTime.utc(
+  d.date.year,
+  d.date.month,
+  d.date.day,
+).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+
+/// What a deadline is about: 'money', 'fields', 'animals' or 'machines'.
+String dueKind(Deadline d) {
   bool starts(List<String> prefixes) => prefixes.any(d.key.startsWith);
-  final animals = starts(['due.herd_', 'due.report', 'due.census', 'due.dose']);
-  final machines = starts([
+  if (starts(['due.herd_', 'due.report', 'due.census', 'due.dose'])) {
+    return 'animals';
+  }
+  if (starts([
     'due.sprayer',
     'due.newSprayer',
     'due.training',
     'due.inspection',
     'due.insurance',
     'due.service',
-  ]);
+  ])) {
+    return 'machines';
+  }
+  if (starts([
+    'due.application_',
+    'due.call_',
+    'due.pay',
+    'due.krus',
+    'due.tax',
+    'due.excise',
+    'due.policy',
+    'due.buyer',
+  ])) {
+    return 'money';
+  }
+  return 'fields';
+}
+
+/// The filters of the list of deadlines, by the keys of their texts.
+bool inFilter(Deadline d, String filter, DateTime today) {
+  final days = daysTo(d, today);
   return switch (filter) {
     'soon' => days >= 0 && days <= 14,
+    'month' => days >= 0 && days <= 30,
     'passed' => days < 0,
-    'animals' => animals,
-    'machines' => machines,
-    'fields' => !animals && !machines,
+    'money' || 'fields' || 'animals' || 'machines' => dueKind(d) == filter,
     _ => true,
   };
 }

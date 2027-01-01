@@ -7,6 +7,7 @@ import '../../data/ai/ai_engine.dart';
 import '../../data/ai/assistant_facts.dart';
 import '../../data/core/farm.dart';
 import '../../domain/assistant/assistant.dart';
+import '../../domain/assistant/command.dart';
 import '../../domain/records/field_work.dart';
 import '../../l10n/strings.dart';
 import '../home/add_sheet.dart';
@@ -122,7 +123,11 @@ class _AssistantState extends State<AssistantPage> with AiFetch {
     final text = _field.text.trim();
     if (text.isEmpty || busy != null) return;
     _field.clear();
-    final question = text.endsWith('?');
+    final question = asksAbout(
+      text,
+      t('say.ask.first').split(','),
+      t('say.ask.any').split(','),
+    );
     final choice = spokenEntry(text);
     // a longer account of work is cut into entries by the model
     final long = text.split(RegExp(r'\s+')).length >= 8;

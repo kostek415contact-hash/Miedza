@@ -6,6 +6,9 @@ const assistantTexts = <String, String>{
   'say.day.yesterday': 'wczoraj',
   'say.day.before': 'przedwczoraj',
   'say.day.tomorrow': 'jutro',
+  'say.ask.first':
+      'kiedy,co,jak,ile,czy,gdzie,który,która,które,którą,jaki,jaka,jakie,jaką,dlaczego,czemu,pokaż',
+  'say.ask.any': 'mogę,można,powinienem,powinnam',
   'say.units': 'l,litr*,kg,kilo*,t,tona,tony,ton,tonę',
   'heard.title': 'Dobrze zrozumiałem?',
   'heard.hint': 'Dotknij, żeby poprawić.',

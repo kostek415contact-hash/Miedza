@@ -1,15 +1,12 @@
-import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../data/core/farm.dart';
 import '../../domain/animals/herd.dart';
-import '../../l10n/strings.dart';
+import '../common/live_code_page.dart';
 import 'animal_card.dart';
 import '../records/records_page.dart';
 
@@ -70,35 +67,14 @@ Future<void> printQrSheet(BuildContext context, Farm farm) async {
   if (context.mounted) await saveToFile(context, 'miedza-qr.pdf', bytes);
 }
 
-/// Photographs a label and opens the card of its animal. Phones only.
+/// Reads a label with the camera and opens the card of its animal. Phones only.
 Future<void> scanAnimal(BuildContext context, Farm farm) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-  if (photo == null) return;
-  final scanner = BarcodeScanner();
-  Animal? found;
-  try {
-    for (final code in await scanner.processImage(
-      InputImage.fromFilePath(photo.path),
-    )) {
-      found ??= animalOfCode(farm, code.rawValue ?? '');
-    }
-  } catch (e) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(t('file.error', {'error': e}))),
-    );
-    return;
-  } finally {
-    await scanner.close();
-    final file = File(photo.path);
-    if (file.existsSync()) file.deleteSync();
-  }
-  if (!context.mounted) return;
-  final animal = found;
-  if (animal == null) {
-    messenger.showSnackBar(SnackBar(content: Text(t('qr.unknown'))));
-    return;
-  }
+  final value = await scanCode(
+    context,
+    wanted: (v) => animalOfCode(farm, v) != null,
+  );
+  if (value == null || !context.mounted) return;
+  final animal = animalOfCode(farm, value)!;
   await Navigator.push(
     context,
     MaterialPageRoute<void>(
